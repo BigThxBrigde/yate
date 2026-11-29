@@ -1,7 +1,7 @@
 """Architecture guards: the narrow-interface rules must not regress.
 
 These tests enforce the boundaries documented in
-``.trae/rules/architecture-boundaries.md`` (R1-R12) and
+``.trae/rules/architecture-boundaries.md`` (R1-R15) and
 ``.trae/documents/app-layering-refactoring-plans/overview.md`` (section 4,
 "dependency rules (hard)"):
 
@@ -268,6 +268,13 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.explorer",
         "yate.editor_components.file_manager.screen",
     },
+    # quickfix-nav wave-c: registered (R11) BEFORE the flow gained its
+    # editor_components import -- quickfix panel coupling is frozen up front.
+    "flows/quickfix_flows.py": {
+        "yate.editor_components",
+        "yate.editor_components.find_replace",
+        "yate.editor_components.quickfix_panel",
+    },
     # lsp-navigation wave-4: registered (R11) after the fact -- the flow was
     # wired first, this whitelist entry retro-records its editor_components
     # coupling (commandline / hover_popup / lsp_chooser / panes).
@@ -397,16 +404,17 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 })
 
 #: Measured ``splitlines()`` counts mirrored from architecture-boundaries.md
-#: section 3.7 (2026-11-20 full-repo sweep).  The rule table is the readable
+#: section 3.7 (quickfix-nav wave-c re-measure: ``vim.py`` 1729,
+#: ``editor.py`` 868).  The rule table is the readable
 #: source; this map is the executable half of the two-way sync guard.
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
-    "keymaps/vim.py": 1718,
+    "keymaps/vim.py": 1729,
     "editor_components/file_manager/screen.py": 1017,
     "editor_components/view.py": 891,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1248,
-    "editor.py": 848,
+    "editor.py": 875,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
@@ -1787,6 +1795,64 @@ def test_lsp_navigation_keys_are_shared_and_identical() -> None:
         vim_hover = VimKeymap().lookup(parse_key(key))
         assert vim_hover is not None
         assert vim_hover.action == "show_hover_docs", key
+
+
+def test_quickfix_keys_are_shared_and_identical() -> None:
+    """Quickfix keys are named once (keymaps/keys.py) in both keymaps.
+
+    AST part: ``vsc.py`` / ``vim.py`` ``build_bindings`` reference all three
+    ``QUICKFIX_*_KEY`` constants and never spell ``"<alt-j>"`` /
+    ``"<alt-k>"`` / ``"<alt-q>"`` literally, so a one-sided key edit fails
+    here.  Runtime part: each raw key resolves to the same action name in
+    both keymaps.
+    """
+    from yate.keymaps.keys import (
+        QUICKFIX_NEXT_KEY,
+        QUICKFIX_PANEL_KEY,
+        QUICKFIX_PREV_KEY,
+    )
+    from yate.keymaps.vim import VimKeymap
+    from yate.keymaps.vsc import VscKeymap
+
+    required = {
+        "vsc.py": {
+            "QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY",
+        },
+        "vim.py": {
+            "QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY",
+        },
+    }
+    forbidden = {"<alt-j>", "<alt-k>", "<alt-q>"}
+    for name, constants in required.items():
+        path = YATE / "keymaps" / name
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        fn = next(
+            node for node in ast.walk(tree)
+            if isinstance(node, ast.FunctionDef)
+            and node.name == "build_bindings"
+        )
+        source_names = {
+            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
+        }
+        assert constants <= source_names, name
+        literals = {
+            node.value for node in ast.walk(fn)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str)
+        }
+        assert not literals & forbidden, name
+
+    expect = (
+        (QUICKFIX_NEXT_KEY, "quickfix_next"),
+        (QUICKFIX_PREV_KEY, "quickfix_prev"),
+        (QUICKFIX_PANEL_KEY, "quickfix_open"),
+    )
+    for key, action in expect:
+        vsc_binding = VscKeymap().lookup(key)
+        assert vsc_binding is not None
+        assert vsc_binding.action == action, (key, "vsc")
+        vim_binding = VimKeymap().lookup(key)
+        assert vim_binding is not None
+        assert vim_binding.action == action, (key, "vim")
 
 
 def test_macro_keys_are_shared_and_identical() -> None:

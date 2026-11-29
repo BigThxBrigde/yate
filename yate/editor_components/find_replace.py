@@ -52,7 +52,9 @@ SNIPPET_CONTEXT: int = 40
 SCAN_FILE_CAP: int = 5_000
 
 #: Reveal callback: focus (path, row, col) after the document opens.
-type RevealFn = Callable[[Path, int, int], None]
+#: Returns ``True`` on success; ``False`` when the target could not be
+#: opened (never creating a buffer for a nonexistent path).
+type RevealFn = Callable[[Path, int, int], bool]
 
 #: Message-line callback (text + severity kind, as ``Editor.message``).
 type MessageFn = Callable[[str, str], None]
@@ -137,6 +139,7 @@ class FindReplaceScreen(ModalScreen[None]):
         message: MessageFn,
         readonly_notice: Callable[[], None],
         refresh: Callable[[], None],
+        on_results: Callable[[list[FileMatch]], None] | None = None,
     ) -> None:
         """Store the injected collaborators (no App handle reaches here).
 
@@ -144,6 +147,9 @@ class FindReplaceScreen(ModalScreen[None]):
         *reveal* focuses the match inside it once open (``None`` keeps the
         open-only behaviour until the wiring wave supplies one); *message* /
         *readonly_notice* / *refresh* are the usual editor feedback hooks.
+        *on_results* receives the flat result list after every successful
+        scan (and ``[]`` on clear) so a quickfix provider can mirror the
+        hits (``None`` keeps the screen standalone).
         """
         super().__init__()
         self._workspace = workspace
@@ -154,6 +160,8 @@ class FindReplaceScreen(ModalScreen[None]):
         self._readonly_notice = readonly_notice
         # named apart from ``Widget.refresh`` (palette precedent)
         self._refresh_ui = refresh
+        # quickfix mirror hook: fired on every successful scan and clear
+        self._on_results = on_results
         self._case = False
         self._word = False
         self._regex = False
@@ -397,6 +405,12 @@ class FindReplaceScreen(ModalScreen[None]):
         self._flat = [(fm.path, m) for fm in results for m in fm.matches]
         self._cursor = 0
         self._render_results()
+        self._notify_results()
+
+    def _notify_results(self) -> None:
+        """Publish the current result list to the quickfix mirror hook."""
+        if self._on_results is not None:
+            self._on_results(list(self._results))
 
     def _clear_results(self) -> None:
         """Drop every hit and repaint the empty results pane."""
@@ -406,6 +420,7 @@ class FindReplaceScreen(ModalScreen[None]):
         self._cursor = 0
         self._truncated = False
         self._render_results()
+        self._notify_results()
 
     def _cancel_debounce(self) -> None:
         """Cancel a pending debounce timer, if any."""
@@ -486,7 +501,18 @@ class FindReplaceScreen(ModalScreen[None]):
         self.dismiss()
         self._open_path(path)
         if self._reveal is not None:
-            self._reveal(path, match.row, match.start)
+            # Capture the jump origin before the reveal lands the cursor
+            # elsewhere, but push only after a successful reveal (single
+            # push contract, same shape as QuickFixFlows.jump_to): a
+            # failed reveal leaves the jump stacks untouched and reports
+            # why instead of recording a jump that never happened.
+            origin = self._session.doc
+            row = origin.buffer.row
+            col = origin.buffer.col
+            if self._reveal(path, match.row, match.start):
+                self._session.push_jump(origin, row=row, col=col)
+            else:
+                self._message(f"cannot open {path}", "error")
 
     # -------------------------------------------------------------- replace
 
