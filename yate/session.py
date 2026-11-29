@@ -189,6 +189,81 @@ class JumpList:
         return (list(self._back), list(self._forward))
 
 
+@dataclass(frozen=True)
+class QuickFixEntry:
+    """One quickfix result row: pure display data, positions 0-based."""
+
+    provider: str
+    path: Path
+    row: int
+    col: int
+    label: str
+    detail: str = ""
+    severity: str = ""
+
+
+class QuickFixList:
+    """Session-level quickfix result set: per-provider batches plus a
+    cursor (L1, pure data -- no widget, document, callback or server
+    reference).
+
+    Producers call :meth:`replace` with a provider tag; entries of the
+    same provider are dropped before the new batch is appended, so
+    refreshes never duplicate rows.  :meth:`step` wraps around at both
+    ends and is empty-safe.
+    """
+
+    def __init__(self) -> None:
+        self.entries: tuple[QuickFixEntry, ...] = ()
+        self.selected: int = 0
+        self.label: str = ""
+
+    def replace(
+        self, provider: str, entries: list[QuickFixEntry], label: str
+    ) -> None:
+        """Replace every prior entry of *provider* with *entries*.
+
+        The new batch takes the display position of the dropped batch
+        (a brand-new provider's batch is appended); the selection resets
+        to ``0`` only when it would point past the end.
+        """
+        starts = [i for i, e in enumerate(self.entries) if e.provider == provider]
+        kept = [e for e in self.entries if e.provider != provider]
+        at = min(starts) if starts else len(kept)
+        kept[at:at] = list(entries)
+        self.entries = tuple(kept)
+        self.label = label
+        if self.selected >= len(self.entries):
+            self.selected = 0
+
+    def clear(self) -> None:
+        """Drop every entry, the label and the cursor."""
+        self.entries = ()
+        self.selected = 0
+        self.label = ""
+
+    def at(self, index: int) -> QuickFixEntry | None:
+        """The entry at *index*, or ``None`` when out of range."""
+        if 0 <= index < len(self.entries):
+            return self.entries[index]
+        return None
+
+    def current(self) -> QuickFixEntry | None:
+        """The selected entry, or ``None`` when the list is empty."""
+        return self.at(self.selected)
+
+    def step(self, delta: int) -> QuickFixEntry | None:
+        """Move the cursor by *delta* with wrap-around; ``None`` if empty."""
+        if not self.entries:
+            return None
+        self.selected = (self.selected + delta) % len(self.entries)
+        return self.entries[self.selected]
+
+    def snapshot(self) -> tuple[QuickFixEntry, ...]:
+        """A copy of the current entries in display order."""
+        return self.entries
+
+
 log = tracing.get_logger(__name__)
 
 
@@ -361,8 +436,8 @@ class EditorSession:
         """Record the position a jump leaves behind (the single push contract).
 
         Defaults capture the active document's cursor.  Jump producers --
-        mark jumps, ``:42``/ctrl-g line jumps, and the future LSP
-        goto-definition flow -- call only this; the stacks are L1-internal.
+        mark jumps and ``:42``/ctrl-g line jumps -- call only this; the
+        stacks are L1-internal.
         """
         origin_doc = doc if doc is not None else self.doc
         r = origin_doc.buffer.row if row is None else row
