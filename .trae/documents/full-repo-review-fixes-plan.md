@@ -173,6 +173,9 @@ git --no-pager diff --check
 | 门禁（重验收） | — | §二.7 要求 major 回炉后重跑六道门禁，全部 exit 0 | pyright 0 / pytest 4121 收集·0 failed / 架构 48 / 覆盖率 92.78% / 冒烟 128·1559 / changelog 0 |
 | D-7 收尾 | `35d19133`（11-27 06:43） | 用户要求「完成未完成的任务」；LSP 服务器 stderr 改 `PIPE` + 排空日志任务，`_cleanup` 取消；补源码钉与 caplog 功能用例 | LSP 87 条测试通过、pyright 0；全量门禁重跑见下 |
 | 同步复核回炉 | `966cc11c`（11-27） | 两名同步 `code-review-expert` 交付最终报告；闭合 D-14 major（Lua 注释内 `[[` 静默失效）+ 同批 minor；D-15/D-16 登记待办 | 定点 23 条测试通过、随包 Lua lint 0 issue；全量门禁见 §八 |
+| pr-review 修复波 | `66d97279` | 闭合 3 MAJOR：回滚隔离、tag -d 用例、D-6 订正（见来源记录下行） | 全绿见 §八 |
+
+修复波来源记录：[2026-11-28 pr-review](../reviews/2026-11-28-pr-review-enh-full-repo-review.md)。
 
 ## 七、偏离记录（回填）
 
@@ -183,7 +186,7 @@ git --no-pager diff --check
 | D-3 | 波次 C 新增测试的 21 处 pyright 诊断 | lambda 未标注 / 未用导入 / 可选 Pillow 无 stub；由主代理在 `ce86af67`、`26af5c07` 修正 |
 | D-4 | 波次 A/B 改动触发豁免文件行数固定值漂移 | `vim.py` 1726、`manager.py` 1249、`editor.py` 854；测试映射与架构规则表三处同步（`82eb2ef4`），未放宽守卫 |
 | D-5 | 全量 pytest 暴露 8 条回归 | `BufferReadOnlyError` 领域异常保留传播、宏计数上界抬至 100000（>`MAX_MACRO_KEYS`）、缺失信任存储静默、wiki push 桩适配 `--porcelain`、saveas 契约更新；`02c8ab20` 修正，未改断言掩盖 |
-| D-6 | 子代理越界提交 | 历史中出现两笔 `Merge branch 'master'`（`b19b283d`、`2afd0057`）与两笔 `chore`（agents 模型、translate 默认模型 `ee446b8b`、`ac47f7d1`），均署名 i77，内容超出本轮范围且违反「不合并 / 子代理不提交」。因已入历史且门禁全绿，主代理不重写历史；**请用户在合并本分支前裁决是否拆分/回退这四笔** |
+| D-6 | 「越界提交」归因订正（2026-11-28 pr-review） | 原记载称两笔 `Merge branch 'master'`（`b19b283d`、`2afd0057`）与两笔 `chore`（`ee446b8b`、`ac47f7d1`）为子代理越界产出。经 `git merge-base --is-ancestor` 实测订正：`ee446b8b`（agents 模型）与 `ac47f7d1`（translate 默认模型）**本就在 master 主线**，非本分支产出；`b19b283d`、`2afd0057` 是分支本地合并提交（第二父分别为 `81170b8b`、`ac47f7d1`），即把 master 同步进特性分支的常规操作。**本分支无越界提交**，原「请用户裁决拆分/回退」前提不成立，已撤回；合并前只需核对 master 上这两笔模型配置改动本身 |
 | D-7 | m2 的 stderr 丢弃（**已闭合**） | 11-27 用户要求完成剩余任务：`client.py:296` 改 `stderr=PIPE`，新增 `_start_stderr_drain()` 逐行写入 trace 日志并在 `_cleanup` 取消；`tests/test_lsp.py` 的源码钉 + caplog 功能用例为回归。UI 侧 `error_for()` 仍未被状态栏消费，保持 SUGGESTION（不属于 D-7） |
 | D-8 | 全量 pytest 出现一条 `PytestUnraisableExceptionWarning` | Textual `active_message_pump` ContextVar 跨 Context（测试清理阶段），退出码 0、无失败用例；按 load-sensitive 环境噪声登记，不修改测试掩盖 |
 | D-9 | 独立审核员产出不对称 | `code-reviewer-tools` 在关闭握手时交付完整报告（13 闭合 / 5 部分闭合、1 major + 9 minor），已全部处置；`code-reviewer-product` 被运行时停止且无报告（`shutdown_response` 自动确认），由主代理按 §五.6 自查 A/B 波次并以全量门禁补位。此前 D-9 曾记作「两名零产出」，据实际回音更正 |
@@ -195,18 +198,24 @@ git --no-pager diff --check
 | D-15 | M2/M3 性能残留（登记待办） | 同步产品审核实测：`diff.py:124` 单行 cap=2000 生效，但 1999 字符空白密集行 ×200 对仍约 77 s（UI 线程）；`vim.py:1015,1022` 的 `p`/`P` 在 100000 上限下约 1 s / 30 万行。原 MAJOR 主诉（无界/数十分钟）已解决，主诉级别降为 minor；按 §二.7 仅登记待办，不继续扩大本轮范围。候选修法：行对总量预算 / cap 降至约 500；`p`/`P` 单独设较小上界并保留宏告警路径 |
 | D-16 | 同步审核的其他 minor | `mask_strings`/`strip_comments` docstring 单边过时与 `release` 的 `ValueError` 无用例已随 `966cc11c` 修正；`tests/test_theme_reset_fixture.py:22-28` 断言 `theme._listeners` 私有全局，属测试与实现耦合（行为正确），登记后续改为公共 API 哨兵断言 |
 
-## 八、当前状态（2026-11-27 更新）
+## 八、当前状态（2026-11-29 更新）
 
 - **代码级任务：无 blocker / major 未闭合**。33 条原始 findings、S5 独立审核的
-  1 major + 9 minor、D-7（LSP stderr）以及同步复核发现的 D-14 major 均已修复并有
-  回归用例；D-15 的 2 条性能残留与 D-16 的 theme 测试耦合按 §二.7 仅登记待办。
-- **最近一次全量门禁（同步复核回炉后，主代理亲跑、全部 exit 0）**：pyright 四路径 0 errors；
-  `pytest tests/ -q -n auto` 4127 收集 · 0 failed；架构 48 passed；覆盖率 **92.82%**
-  （阈值 75）；冒烟 128/128 场景 · 1559/1559 检查；`tools.changelog check` 0。
+  1 major + 9 minor、D-7（LSP stderr）、同步复核发现的 D-14 major 以及 2026-11-28
+  pr-review 的 3 条 MAJOR（`66d97279`）均已修复并有回归用例；D-15 的 2 条性能残留与
+  D-16 的 theme 测试耦合按 §二.7 仅登记待办。
+- **最近一次全量门禁（pr-review 修复波后，主代理亲跑、全部 exit 0）**：pyright 四路径
+  0 errors；`pytest tests/ -q -n auto` 4129 收集（4119 passed · 10 skipped）· 0 failed；
+  架构 48 passed；覆盖率 **92.79%**（阈值 75）；冒烟 128/128 场景；
+  `tools.changelog check` 0；`git diff --check` 0。
 - **分支状态**：worktree `yate-full-repo-review` / 分支 `feature/enh-full-repo-review`，
-  HEAD `966cc11c`（代码）+ 本节的文档回填提交；**未推送、未合并**，工作树干净。
+  HEAD `66d97279`（pr-review 修复波代码）+ 本节的文档回填提交；**未推送**；经用户
+  2026-11-29 批准（「执行闭环修复」），本分支随本节提交合入 `master`。
 - **仅剩待用户裁决项**（非代码缺陷，主代理不擅自处理）：
-  1. D-6 的四笔越界提交（两次 master 合并 + 两笔模型配置 chore）是否拆分 / 回退；
+  1. ~~D-6 的四笔「越界提交」是否拆分 / 回退~~（2026-11-28 订正：两笔 chore 来自
+     master、两笔合并为常规 master 同步，无分支本地越界提交，本项撤销，见 D-6；
+     合并前只需核对 master 上两笔模型配置改动本身）；
   2. D-11 的 M4 退出语义（受控 exit 1 vs 原样 `raise` 的 130）是否调整；
-  3. 何时把本分支并入 `master` 与是否推送（闭环内禁止自行 push / merge）。
+  3. ~~何时把本分支并入 `master` 与是否推送~~（2026-11-29 用户批准合入 `master`，
+     合并提交见分支历史；是否推送 `origin` 仍待用户显式指示）。
 - 四名团队成员均已收到并确认关闭请求；无在跑成员。
