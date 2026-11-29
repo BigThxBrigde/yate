@@ -346,6 +346,9 @@ def _abort_with_rollback(
     Any pre-existing staged changes elsewhere end up unstaged -- their
     content survives.  Rollback is skipped once the branch push succeeded:
     the commits are already public, so only instructions are printed.
+    Each undo step is isolated: a failing ``tag -d`` never skips the reset
+    or the file restore; incomplete steps are collected and reported for
+    manual recovery.
     """
     print(f"error: {exc}", file=sys.stderr)
     if state.branch_pushed:
@@ -357,20 +360,37 @@ def _abort_with_rollback(
             file=sys.stderr,
         )
         return 1
+    failures: list[str] = []
     if state.tag_created:
-        gitdata.run_git(["tag", "-d", f"v{version}"], repo=repo)
-    gitdata.run_git(["reset", "--mixed", orig_head], repo=repo)
+        try:
+            gitdata.run_git(["tag", "-d", f"v{version}"], repo=repo)
+        except gitdata.GitError as undo_exc:
+            failures.append(f"tag delete failed: {undo_exc}")
+    try:
+        gitdata.run_git(["reset", "--mixed", orig_head], repo=repo)
+    except gitdata.GitError as undo_exc:
+        failures.append(f"reset failed: {undo_exc}")
     for rel, data in snapshots.items():
         path = repo / rel
-        if data is None:
-            path.unlink(missing_ok=True)
-        else:
-            path.write_bytes(data)
-    print(
-        f"rolled back: tag removed, branch reset to {orig_head[:7]}, "
-        "files restored",
-        file=sys.stderr,
-    )
+        try:
+            if data is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_bytes(data)
+        except OSError as undo_exc:
+            failures.append(f"restore {rel} failed: {undo_exc}")
+    if failures:
+        print(
+            "rollback incomplete -- recover manually:\n  "
+            + "\n  ".join(failures),
+            file=sys.stderr,
+        )
+    else:
+        print(
+            f"rolled back: tag removed, branch reset to {orig_head[:7]}, "
+            "files restored",
+            file=sys.stderr,
+        )
     return 1
 
 
