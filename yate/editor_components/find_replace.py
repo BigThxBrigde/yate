@@ -56,6 +56,13 @@ SCAN_FILE_CAP: int = 5_000
 #: opened (never creating a buffer for a nonexistent path).
 type RevealFn = Callable[[Path, int, int], bool]
 
+#: Search-results callback: receives the flat ``FileMatch`` list after every
+#: successful scan (and ``[]`` on clear) so a quickfix provider can mirror
+#: the hits.  Owned here (the screen fires it); the RevealFn precedent lets
+#: ``flows/overlay_flows.py`` reuse it instead of repeating the inline
+#: spelling (review SD1).
+type SearchResultsFn = Callable[[list[FileMatch]], None]
+
 #: Message-line callback (text + severity kind, as ``Editor.message``).
 type MessageFn = Callable[[str, str], None]
 
@@ -139,7 +146,7 @@ class FindReplaceScreen(ModalScreen[None]):
         message: MessageFn,
         readonly_notice: Callable[[], None],
         refresh: Callable[[], None],
-        on_results: Callable[[list[FileMatch]], None] | None = None,
+        on_results: SearchResultsFn | None = None,
     ) -> None:
         """Store the injected collaborators (no App handle reaches here).
 

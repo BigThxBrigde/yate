@@ -1,8 +1,10 @@
 """L2 behaviour of the docked quickfix panel.
 
-The panel paints one line per entry (or a placeholder), consumes only
-the four handled keys (R10), and wires the R13 theme attach/detach plus
-the R15 scrollbar helper pair exactly once per mount/unmount cycle.
+The panel paints one line per entry (or a placeholder), re-chops on
+every geometry change (including the hidden-to-visible display flip),
+consumes only the four handled keys (R10), and wires the R13 theme
+attach/detach plus the R15 scrollbar helper pair exactly once per
+mount/unmount cycle.
 """
 
 from __future__ import annotations
@@ -174,7 +176,81 @@ def test_narrow_viewport_renders_one_physical_line_per_entry() -> None:
             # row inside the visible range (clamped to the max scroll).
             top = panel.scroll_offset.y
             assert top > 0
-            assert top <= 30 < top + panel.size.height
+            # The reveal viewport is the content region (border rows
+            # excluded), same source the panel itself uses.
+            viewport = panel.scrollable_content_region.height or panel.size.height
+            assert top <= 30 < top + viewport
+
+    asyncio.run(scenario())
+
+
+def test_panel_rechops_after_show_from_hidden_set_results() -> None:
+    """Entries published while hidden are re-chopped once the dock opens.
+
+    The flow paints before flipping ``display``; while hidden the widget
+    reports width 0 so the chop is skipped.  The display flip must
+    therefore trigger a resize repaint, otherwise the long entry renders
+    across several wrapped physical rows and breaks the one-entry-one-
+    row invariant.
+    """
+    async def scenario() -> None:
+        qf = QuickFixList()
+        qf.replace(
+            "diagnostics", [_entry("y" * 120), _entry("short")], "diagnostics"
+        )
+        panel = _panel(qf, [], [])
+        panel.display = False
+        app = _Host(panel)
+        async with app.run_test(size=(40, 10)) as pilot:
+            panel.repaint()  # the pre-show paint: no width, so no chop
+            body = panel.query_one("#quickfix-body", Static)
+            assert len(max(plain_text(body.content).splitlines(), key=len)) > 40
+            panel.display = True
+            assert await wait_until(
+                pilot,
+                lambda: all(
+                    len(line) <= 40 for line in plain_text(body.content).splitlines()
+                ),
+            )
+            assert len(plain_text(body.content).splitlines()) == 2
+
+    asyncio.run(scenario())
+
+
+def test_panel_folds_multiline_labels_to_one_row() -> None:
+    """A label carrying newlines paints as exactly one row (display-only)."""
+    async def scenario() -> None:
+        qf = QuickFixList()
+        qf.replace("diagnostics", [_entry("first\r\nsecond\nthird\rfourth")], "diagnostics")
+        panel = _panel(qf, [], [])
+        app = _Host(panel)
+        async with app.run_test(size=(200, 10)):
+            body = panel.query_one("#quickfix-body", Static)
+            lines = plain_text(body.content).splitlines()
+            assert len(lines) == 1
+            assert "first second third fourth" in lines[0]
+            # The stored label itself is untouched (pure display folding).
+            assert "\n" in qf.entries[0].label
+
+    asyncio.run(scenario())
+
+
+def test_panel_omits_empty_severity_segment() -> None:
+    """A blank severity (search-provider shape) leaves no dangling bar."""
+    async def scenario() -> None:
+        qf = QuickFixList()
+        qf.replace(
+            "search",
+            [QuickFixEntry(provider="search", path=Path("src/app.py"),
+                           row=4, col=2, label="needle")],
+            "project search",
+        )
+        panel = _panel(qf, [], [])
+        app = _Host(panel)
+        async with app.run_test(size=(100, 10)):
+            text = plain_text(panel.query_one("#quickfix-body", Static).content)
+            assert " |  | " not in text
+            assert "search | needle @ app.py:5:3" in text
 
     asyncio.run(scenario())
 
@@ -208,6 +284,17 @@ def test_panel_attaches_theme_and_scrollbar_helpers(monkeypatch: pytest.MonkeyPa
         app = _Host(panel)
         async with app.run_test(size=(100, 30)):
             pass
-        assert calls == ["slim", "scrollbar_theme", "attach", "detach"]
+        # Mount wires slim -> paint -> attach and unmount detaches, each
+        # exactly once.  The mount-time layout settles with a Resize whose
+        # repaint may add further paints between attach and detach (the
+        # on_resize repaint path added for the hidden-panel stale-width
+        # invariant).
+        assert calls[0] == "slim"
+        assert calls[1] == "scrollbar_theme"
+        assert calls[2] == "attach"
+        assert calls[-1] == "detach"
+        assert calls.count("attach") == 1
+        assert calls.count("detach") == 1
+        assert set(calls[3:-1]) <= {"scrollbar_theme"}
 
     asyncio.run(scenario())

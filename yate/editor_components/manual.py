@@ -397,6 +397,10 @@ class MarkdownDocScreen(ModalScreen[None]):
         # resize rerender: only the last event inside the debounce window
         # may schedule work (a live drag must not queue N full rerenders)
         self._rerender_timer: Timer | None = None
+        # width the last resize requested; an in-flight render at another
+        # width is dropped against it (review M9: comparing only against the
+        # rendered width let a jitter back to the old width land stale rows)
+        self._pending_width: int | None = None
 
     @override
     def compose(self) -> ComposeResult:
@@ -561,7 +565,10 @@ class MarkdownDocScreen(ModalScreen[None]):
         body = self._doc_body()
         if body is None or not body.source:
             return
-        if self._body_width() == body.render_width:
+        # record the request even when nothing is scheduled: it is the
+        # freshness reference an in-flight :meth:`_rerender` checks against
+        self._pending_width = self._body_width()
+        if self._pending_width == body.render_width:
             return
         if self._rerender_timer is not None:
             self._rerender_timer.stop()
@@ -576,6 +583,7 @@ class MarkdownDocScreen(ModalScreen[None]):
         if body is None or not body.source:
             return
         width = self._body_width()
+        self._pending_width = width
         if width == body.render_width:
             return
         self.run_worker(
@@ -599,6 +607,11 @@ class MarkdownDocScreen(ModalScreen[None]):
         )
         rows = await self._render_or_failure(source, width)
         if not self.is_attached:
+            return
+        if self._pending_width is not None and self._pending_width != width:
+            # a newer resize landed while this render ran: its own timer /
+            # worker owns the next apply, storing these rows now would leave
+            # the body wrapped for a width it no longer has (review M9)
             return
         body.set_document(source, rows, width)
         if self._query:

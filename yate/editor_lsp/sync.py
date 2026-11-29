@@ -91,9 +91,11 @@ async def dispatch_change(
     *is_shutting_down* its shutdown probe; both are re-consulted before
     the notify and again after it so a document closed mid-flight never
     advances stale state.  Lock entries are retired centrally by the
-    manager's ``on_document_closed``: popping one here while a reopened
-    document's senders still hold the old lock reference let a second lock
-    run concurrently for the same uri (review 2026-11-26 m4).
+    manager's ``_close_uri`` -- reached from ``on_document_closed`` and
+    from both close paths of ``on_document_retargeted`` (the save-as
+    previous URI and the URI another tab owns): popping one here while a
+    reopened document's senders still hold the old lock reference let a
+    second lock run concurrently for the same uri (review 2026-11-26 m4).
     """
     lock = change_locks.get(uri)
     if lock is None:

@@ -521,6 +521,23 @@ def test_yy_yanks_and_p_pastes_below_and_above() -> None:
     assert editor.buffer.lines == ["one", "one", "one", "two"]
 
 
+def test_paste_repeat_count_is_clamped_to_the_paste_bound(
+    fake_clip: _FakeClip,
+) -> None:
+    """A huge typed count pastes at most ``_MAX_PASTE_REPEAT`` times (M8/D-15)."""
+    fake_clip.paste_result = None  # keep the yanked line in the register
+    editor, keymap, ctx = _setup("one\ntwo")
+    _press(keymap, ctx, "y", "y")
+    for _ in range(7):
+        _press(keymap, ctx, "9")
+    assert keymap.count_str == str(vim_module._MAX_COUNT)
+    _press(keymap, ctx, "p")
+    assert keymap.count_str == ""
+    assert editor.buffer.lines == (
+        ["one"] * (1 + vim_module._MAX_PASTE_REPEAT) + ["two"]
+    )
+
+
 def test_delete_word_operator_with_count() -> None:
     """dw deletes over the motion; a count repeats the motion."""
     editor, keymap, ctx = _setup("hello world")

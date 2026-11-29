@@ -2,10 +2,11 @@
 
 Extracted from :mod:`yate.editor` (review 20260926 #5).  The worker
 dispatch (didClose / didOpen), the repaint-on-manager-event callback, the
-diagnostic echo on the message line and the ``:diagnostics`` overlay are
-one flow that only needs the collaborators given to :class:`LspSync` --
-no editor state beyond them.  Like :class:`~yate.flows.completion_flows.CompletionFlows`
-this module is constructed by the editor and never imports upward.
+diagnostic echo on the message line and the ``:diagnostics`` quickfix
+publication are one flow that only needs the collaborators given to
+:class:`LspSync` -- no editor state beyond them.  Like
+:class:`~yate.flows.completion_flows.CompletionFlows` this module is
+constructed by the editor and never imports upward.
 """
 
 from __future__ import annotations
@@ -21,6 +22,10 @@ from yate.editor_lsp.manager import LspManager
 from yate.flows import MessageFn, SetQuickFixFn, SpawnFn, StateQuery
 from yate.services.events import DiagnosticsUpdated, EditorEvent, EventHub
 from yate.session import EditorSession, QuickFixEntry
+
+#: LSP severity code -> quickfix severity label (the ``:diagnostics``
+#: entries' ``severity`` field; unknown codes fall back to ``"unknown"``).
+_SEVERITY_LABELS: dict[int, str] = {1: "error", 2: "warning", 3: "info", 4: "hint"}
 
 
 class LspSync:
@@ -123,23 +128,27 @@ class LspSync:
         """
         doc = self.session.doc
         diags = self.lsp.diagnostics_for(doc)
-        labels = {1: "error", 2: "warning", 3: "info", 4: "hint"}
         if not diags:
             self._message("no diagnostics", "ok")
             self._set_quickfix("diagnostics", [], "no diagnostics")
             return
+        # loop invariant: one fallback path for the whole batch, not one
+        # Path() per entry
+        doc_path = doc.path if doc.path is not None else Path(doc.name)
         entries = [
             QuickFixEntry(
                 provider="diagnostics",
-                path=doc.path if doc.path is not None else Path(doc.name),
+                path=doc_path,
                 row=d.start_row,
                 col=d.start_col,
                 label=d.message,
                 detail=f"[{d.source}]" if d.source else "",
-                severity=labels.get(d.severity, "unknown"),
+                severity=_SEVERITY_LABELS.get(d.severity, "unknown"),
             )
             for d in diags
         ]
-        errors, warnings = self.lsp.counts_for(doc)
+        # counts_for would copy and rescan the table again; diags is it.
+        errors = sum(1 for d in diags if d.is_error)
+        warnings = sum(1 for d in diags if d.is_warning)
         title = f"diagnostics — {errors} error(s), {warnings} warning(s)"
         self._set_quickfix("diagnostics", entries, title)

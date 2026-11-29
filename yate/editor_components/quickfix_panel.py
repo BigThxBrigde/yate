@@ -1,4 +1,4 @@
-"""Docked quickfix panel: an inert L2 view over a shared :class:`QuickFixList`.
+"""Docked quickfix panel: an inert L2 view over a shared :class:`~yate.session.QuickFixList`.
 
 The panel is driven entirely by the injected pure-data
 :class:`~yate.session.QuickFixList` and two callbacks -- ``on_pick``
@@ -23,7 +23,7 @@ from rich.cells import chop_cells
 from rich.text import Text
 from textual.app import ComposeResult
 from textual.containers import VerticalScroll
-from textual.events import Key
+from textual.events import Key, Resize
 from textual.widgets import Static
 
 from yate.editor_components import theme
@@ -85,6 +85,20 @@ class QuickFixPanel(VerticalScroll):
         else:
             self._on_close()
 
+    def on_resize(self, event: Resize) -> None:
+        """Re-chop the entry lines when the panel geometry changes.
+
+        Entry text is chopped to the laid-out content width, so every
+        size change needs a repaint -- including the hidden-to-visible
+        display flip (verified on Textual 8.2.8: showing a ``display:
+        none`` widget posts a Resize once layout settles).  A zero size
+        means the widget is not laid out yet; the settling layout will
+        post the Resize that paints.
+        """
+        if event.size.width <= 0:
+            return
+        self._paint()
+
     def repaint(self) -> None:
         """Repaint the body and the scrollbar palette from current state."""
         self._paint()
@@ -104,6 +118,10 @@ class QuickFixPanel(VerticalScroll):
         aligned with the physical scroll rows used by
         :meth:`_reveal_selection`.  The chop applies to the rendered
         text only -- ``QuickFixEntry.label`` itself is never trimmed.
+        Labels get display-only newline folding (an LSP diagnostic
+        message may span rows) and empty severity segments are dropped
+        so the ``provider | severity`` prefix never leaves a dangling
+        separator.
         """
         entries = self._entries.snapshot()
         if not entries:
@@ -120,7 +138,10 @@ class QuickFixPanel(VerticalScroll):
             style = f"bold {t.on_accent} on {t.accent}" if selected else t.fg_bright
             marker = "> " if selected else "  "
             location = f"{entry.path.name}:{entry.row + 1}:{entry.col + 1}"
-            line = f"{entry.provider} | {entry.severity} | {entry.label} @ {location}"
+            label = entry.label.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+            parts = [p for p in (entry.provider, entry.severity) if p]
+            parts.append(f"{label} @ {location}")
+            line = " | ".join(parts)
             if inner_width > 0:
                 # chop_cells yields one or more width-bounded rows; keep
                 # only the first so each entry stays a single physical line.
@@ -131,7 +152,9 @@ class QuickFixPanel(VerticalScroll):
 
     def _reveal_selection(self) -> None:
         """Scroll only when the selected line falls outside the viewport."""
-        height = self.size.height
+        # The content region excludes the border rows; a hidden widget
+        # reports zero everywhere and the guard below early-exits.
+        height = self.scrollable_content_region.height or self.size.height
         if height <= 0:
             return
         top = self.scroll_offset.y

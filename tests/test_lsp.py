@@ -1166,6 +1166,42 @@ def test_configuration_response_has_one_entry_per_requested_item() -> None:
     asyncio.run(scenario())
 
 
+def test_configuration_response_entries_do_not_share_nested_tables() -> None:
+    """Per-item settings copies are deep: nested env tables are not shared."""
+    from types import SimpleNamespace
+    from typing import cast
+
+    from yate.editor_lsp.client import LspClient
+
+    async def scenario() -> None:
+        client = cast(Any, object.__new__(LspClient))
+        client.config = SimpleNamespace(settings={"env": {"PATH": "/bin"}})
+        sent: list[dict[str, Any]] = []
+
+        async def fake_write(payload: dict[str, Any]) -> None:
+            sent.append(payload)
+
+        def spawn(coro: Any) -> None:
+            asyncio.create_task(coro)
+
+        client._write_raw = fake_write
+        client._spawn_bg = spawn
+        client._handle_server_request({
+            "id": 12,
+            "method": "workspace/configuration",
+            "params": {"items": [{}, {}]},
+        })
+        await asyncio.sleep(0)
+        assert len(sent) == 1
+        first, second = sent[0]["result"]
+        assert first["env"] is not second["env"]
+        first["env"]["PATH"] = "mutated"
+        assert second["env"]["PATH"] == "/bin"
+        assert client.config.settings["env"]["PATH"] == "/bin"
+
+    asyncio.run(scenario())
+
+
 def test_diagnostic_index_bounds_wide_span_fanout(tmp_path: Path) -> None:
     """Short spans stay row-indexed; a whole-file span uses the interval fallback."""
 

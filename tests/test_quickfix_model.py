@@ -46,6 +46,17 @@ def test_replace_drops_only_the_same_provider_and_wraps_selection() -> None:
     assert qf.selected == 3
 
 
+def test_replace_keeps_selection_in_range_and_resets_past_the_end() -> None:
+    """A shrinking batch keeps a still-valid cursor; a stale one resets."""
+    qf = QuickFixList()
+    qf.replace("diagnostics", [D1, D2, D3], "diagnostics")
+    qf.selected = 1
+    qf.replace("diagnostics", [D1, D2], "diagnostics")
+    assert qf.selected == 1
+    qf.replace("diagnostics", [D1], "diagnostics")
+    assert qf.selected == 0
+
+
 def test_clear_and_empty_step_are_safe() -> None:
     """Clearing empties the list; stepping an empty list moves nothing."""
     qf = QuickFixList()

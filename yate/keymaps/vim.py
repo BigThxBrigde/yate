@@ -62,6 +62,13 @@ from yate.services.clipboard import copy_text, paste_text
 #: spinning the UI thread for an effectively unbounded number of iterations.
 _MAX_COUNT: int = 100_000
 
+#: Smaller bound for one ``p``/``P`` repetition: each paste rewrites every
+#: line after the cursor, so the loop is O(count * lines) and even
+#: :data:`_MAX_COUNT` would still spin the UI thread for ~1 s on a large
+#: buffer (review M8 / D-15).  A bigger typed count is clamped, not
+#: rejected; the macro replay path keeps its own count warning.
+_MAX_PASTE_REPEAT: int = 1_000
+
 
 class VimMode(str, Enum):
     """The modal states the vim keymap dispatches on."""
@@ -1023,14 +1030,14 @@ class VimKeymap(Keymap):
             self._exit_multi(buf)
             reg = self._take_named_register()
             self._prime_paste(buf, reg)
-            for _ in range(self._take_count()):
+            for _ in range(min(self._take_count(), _MAX_PASTE_REPEAT)):
                 buf.paste(below=True, named=reg)
             return True
         if key == "P":
             self._exit_multi(buf)
             reg = self._take_named_register()
             self._prime_paste(buf, reg)
-            for _ in range(self._take_count()):
+            for _ in range(min(self._take_count(), _MAX_PASTE_REPEAT)):
                 buf.paste(below=False, named=reg)
             return True
         if key == "u":

@@ -44,6 +44,13 @@ type ActionRunner = Callable[[str], bool]
 #: motions.  ``None`` = headless consumer (tests).
 type MoveDisplayLine = Callable[[int, int, bool], None] | None
 
+#: Domain exceptions the generic dispatch handlers re-raise untouched: each
+#: one already has a caller-side handler (the read-only notice), so a
+#: catch-all must not swallow it.  Shared by :meth:`Keymap.dispatch` here
+#: and :meth:`yate.registries.ActionRegistry.execute` (review M3: the list
+#: used to be duplicated in both places).
+DOMAIN_ERRORS: tuple[type[BaseException], ...] = (BufferReadOnlyError,)
+
 
 @dataclass
 class KeyBinding:
@@ -208,8 +215,8 @@ class Keymap:
         if callable(action):
             try:
                 action(ctx)
-            except BufferReadOnlyError:
-                raise  # domain error with an existing caller-side handler
+            except DOMAIN_ERRORS:
+                raise  # domain errors have an existing caller-side handler
             except Exception as exc:  # noqa: BLE001 - one handler must not kill the session
                 log.exception("direct key action failed: %s", exc)
                 ctx.report_error(f"key action failed: {type(exc).__name__}: {exc}")

@@ -76,9 +76,7 @@ def test_diagnostics_publish_entries_including_severity_and_position(
     def _fake_diagnostics(_doc: Document) -> list[Diagnostic]:
         return list(diags)
 
-    monkeypatch.setattr(
-        lsp, "diagnostics_for", _fake_diagnostics, raising=False
-    )
+    monkeypatch.setattr(lsp, "diagnostics_for", _fake_diagnostics)
     calls: list[tuple[str, list[QuickFixEntry], str]] = []
     messages: list[str] = []
     sync = LspSync(
@@ -108,6 +106,46 @@ def test_diagnostics_publish_entries_including_severity_and_position(
     assert [e.detail for e in entries] == ["[ruff]", ""]
     assert [e.label for e in entries] == ["boom", "meh"]
     assert all(e.path == doc.path for e in entries)
+    assert messages == []
+
+
+def test_diagnostics_out_of_range_severity_maps_to_unknown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A severity outside the 1-4 LSP range falls back to ``unknown``."""
+    session, _doc = _diag_session(tmp_path)
+    lsp = LspManager()
+    diags = [
+        Diagnostic(
+            start_row=1, start_col=2, end_row=1, end_col=3,
+            severity=99, message="weird", source="",
+        ),
+    ]
+    def _fake_diagnostics(_doc: Document) -> list[Diagnostic]:
+        return list(diags)
+
+    monkeypatch.setattr(lsp, "diagnostics_for", _fake_diagnostics)
+    calls: list[tuple[str, list[QuickFixEntry], str]] = []
+    messages: list[str] = []
+    sync = LspSync(
+        spawn=cast(Any, MagicMock()),
+        lsp=cast(Any, lsp),
+        session=session,
+        panes=cast(Any, MagicMock()),
+        status_bar=cast(Any, MagicMock()),
+        prompt=cast(Any, MagicMock()),
+        events=cast(Any, MagicMock()),
+        message=lambda text, kind: messages.append(text),
+        mounted=lambda: True,
+        set_quickfix=lambda provider, entries, label: calls.append(
+            (provider, entries, label)
+        ),
+    )
+
+    sync.show_diagnostics()
+
+    assert len(calls) == 1
+    assert [e.severity for e in calls[0][1]] == ["unknown"]
     assert messages == []
 
 

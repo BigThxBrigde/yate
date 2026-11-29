@@ -18,7 +18,10 @@ from yate.editor_components.find_replace import RevealFn
 from yate.editor_components.quickfix_panel import QuickFixPanel
 from yate.editor_core.project_search import FileMatch
 from yate.flows import MessageFn
+from yate.logs import tracing
 from yate.session import EditorSession, QuickFixEntry, QuickFixList
+
+log = tracing.get_logger(__name__)
 
 # ``show()`` / ``hide()`` -- the docked panel display switches (R13: the
 # editor owns the widget and only flips ``display``; no styling here).
@@ -151,10 +154,12 @@ class QuickFixFlows:
         col = origin.buffer.col
         try:
             revealed = self._reveal(entry.path, entry.row, entry.col)
-        except OSError:
+        except OSError as exc:
+            log.warning("quickfix jump: cannot open %s (%s)", entry.path, exc)
             self._message(f"cannot open {entry.path}", "error")
             return
         if not revealed:
+            log.warning("quickfix jump: reveal refused for %s", entry.path)
             self._message(f"cannot open {entry.path}", "error")
             return
         self._session.push_jump(origin, row=row, col=col)
