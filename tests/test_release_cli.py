@@ -1,10 +1,11 @@
 """Regression tests for the release rollback exception coverage (review M4).
 
 ``tests/test_release_tool.py`` owns the general release CLI coverage; this
-module pins the M4 fix only: a mid-run failure that is *not* a
-``RuntimeError`` (``OSError`` from the changelog write, or ``Ctrl+C`` /
-``KeyboardInterrupt``) must trigger the same rollback as a git failure
-instead of escaping with the bumped version committed.
+module pins the M4 fix plus the 2026-11-28 pr-review MAJORs: a mid-run
+failure that is *not* a ``RuntimeError`` (``OSError`` from the changelog
+write, or ``Ctrl+C`` / ``KeyboardInterrupt``) must trigger the same rollback
+as a git failure, a failure *after* tagging must really run ``git tag -d``,
+and a failing undo step must not skip the remaining rollback steps.
 """
 
 # _CHANGELOG_FILES and _stub-style collaborators are module-private but are
@@ -133,3 +134,94 @@ def test_release_rolls_back_on_non_runtime_error_failure(
     for rel in cli._CHANGELOG_FILES:
         assert not (work / rel).exists()
     assert cli.gitdata.run_git(["status", "--porcelain"], repo=work) == ""
+
+
+def _stub_pipeline_until_tag_push(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Pipeline that reaches the real ``git_tag`` and then fails on push.
+
+    Unlike :func:`_stub_pipeline` the changelog step succeeds, so the run
+    gets past ``state.tag_created`` and the rollback must delete a tag
+    that really exists.
+    """
+
+    def fake_generate_changelog(repo: Path, *, dry_run: bool = False) -> None:
+        if dry_run:
+            return
+        for rel in cli._CHANGELOG_FILES:
+            path = repo / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(f"changelog stub: {rel}\n", encoding="utf-8")
+
+    def fake_gate(_repo: Path) -> int:
+        return 0
+
+    def fake_tests(_repo: Path) -> int:
+        return 0
+
+    def fake_push(_repo: Path, _refspec: str, *, dry_run: bool = False) -> None:
+        raise OSError("network down during push")
+
+    monkeypatch.setattr(cli, "generate_changelog", fake_generate_changelog)
+    monkeypatch.setattr(cli, "gate_check", fake_gate)
+    monkeypatch.setattr(cli, "run_version_tests", fake_tests)
+    monkeypatch.setattr(cli, "git_push", fake_push)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git executable not available")
+def test_release_rollback_deletes_tag_created_before_push_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A push failure after tagging runs the real ``git tag -d`` (pr-review)."""
+    work = _seed_origin_and_clone(tmp_path)
+    _stub_pipeline_until_tag_push(monkeypatch)
+    _point_release_at(monkeypatch, work)
+    commits_before = _commit_count(work)
+
+    assert cli.release("999.0.0", branch="master") == 1
+
+    out = capsys.readouterr()
+    # "tagged v999.0.0" proves the tag existed at the failure point; the
+    # empty tag list proves the rollback step really removed it.
+    assert "tagged v999.0.0" in out.out
+    assert "rolled back" in out.err
+    assert _tag_names(work) == []
+    assert _commit_count(work) == commits_before
+    assert cli.gitdata.run_git(["status", "--porcelain"], repo=work) == ""
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git executable not available")
+def test_release_rollback_continues_after_tag_delete_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A failed ``tag -d`` must not skip the reset or the file restore."""
+    work = _seed_origin_and_clone(tmp_path)
+    _stub_pipeline_until_tag_push(monkeypatch)
+    _point_release_at(monkeypatch, work)
+    commits_before = _commit_count(work)
+    real_run_git = cli.gitdata.run_git
+
+    def failing_tag_delete(args: list[str], *, repo: Path) -> str:
+        if args[:2] == ["tag", "-d"]:
+            raise cli.gitdata.GitError("simulated tag delete failure")
+        return real_run_git(args, repo=repo)
+
+    monkeypatch.setattr(cli.gitdata, "run_git", failing_tag_delete)
+
+    assert cli.release("999.0.0", branch="master") == 1
+
+    err = capsys.readouterr().err
+    assert "rollback incomplete" in err
+    assert "tag delete failed: simulated tag delete failure" in err
+    # The remaining undo steps still ran: the branch is back at the
+    # original head and every file is restored (only the tag survives).
+    assert _commit_count(work) == commits_before
+    assert _tag_names(work) == ["v999.0.0"]
+    assert '__version__ = "0.1.0"' in (work / "yate" / "__init__.py").read_text(
+        encoding="utf-8"
+    )
+    for rel in cli._CHANGELOG_FILES:
+        assert not (work / rel).exists()
