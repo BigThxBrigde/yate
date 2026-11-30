@@ -1,0 +1,238 @@
+# git-integration 总纲（issue IKZ3YP：状态栏分支/脏状态、gutter 变更标记、资源树着色）
+
+- 需求唯一规范来源：[issue-IKZ3YP.md](issue-IKZ3YP.md)（Gitee issue IKZ3YP 逐字整理）
+- 基线：worktree `yate-git-integration`，分支 `feature/enh-git-integration`，起点 master@75602523
+- 本任务按 `plan-before-execute.md` §一 判据为**大任务**（跨 L0/L1/L2/L3/L4、≥3 文件、底层多处修改），
+  按 `doc-conventions.md` §一 拆分为 5 个子计划 + 本总纲。
+
+## 一、目标与非目标
+
+### 目标（P0，issue §二）
+
+1. 新增 L0 叶子服务 `yate/services/git.py`：解析 `git status --porcelain=v2`（含 `?`/`1`/`2`/`u`
+   四类记录与 `--branch` 头）与 `git diff HEAD --unified=0` 的 hunk 信息；runner 与工作区路径
+   构造器注入；模块级零 I/O；UI-free。
+2. 状态栏 git 段：`BRANCH 分支名` + clean/dirty 点（非仓库 / 关闭时不显示）。
+3. 当前 buffer gutter 行级变更标记（新增/修改/删除），与 LSP 诊断同格时**诊断优先、不叠格**。
+4. explorer 与 file manager 资源树按 git 状态着色（增/改/删/未跟踪/冲突），主题切换后随
+   `theme.subscribe` 重绘仍正确。
+5. 轮询生命周期由 L3 驱动（`GitFlows` + `Editor.on_mount` 的 `set_interval`，参照
+   `IdleTracker` 在 app.py:214 的接线模式），频率有上限、在途去重、卸载即停。
+6. yaterc 选项 `git_enable` / `git_poll_interval`（OPTION_SPECS 单一来源 + 双语同步）。
+7. 优雅降级：非 git 目录 / git 缺失 / detached HEAD / 空格与非 ASCII 路径不崩溃不误报。
+8. 文档：`yate/docs/git.{en,zh}.md`（新增）、`yate/resources/manual.{en,zh}.md`（更新）。
+
+### 非目标（issue §四/§五）
+
+- 不做 git 写操作（add/commit/checkout/stash）、不改 buffer、不自动提交；
+- P1 `:git` 命令浮层、P2 lazygit 悬浮终端、P3 blame 均不在本期；
+- 不改动 `workspace_ignores.py` 的 `.git` 隐藏策略与 LSP 根标记逻辑；
+- 不保证 submodules / worktrees / bare repo / 超大仓库的全量精确性（以降级为主）；
+- 不新增 `Protocol` / `TYPE_CHECKING` / `Any` / `# type: ignore`；不新增主题 token
+  （复用 green/yellow/red/orange/accent2/fg_dim）。
+
+## 二、调研事实清单（文件:行号，master@75602523 实测）
+
+| 事实 | 位置 |
+|---|---|
+| L0 纯数据服务注入范例（clock 注入、无 I/O） | yate/services/idle_tracker.py:16-40 |
+| L0 回调别名用 PEP 695 `type` 语句范例 | yate/services/events.py:35-39 |
+| subprocess 执行先例（timeout、tree kill、ShellResult） | yate/services/shell.py:68-164 |
+| services 包"不 re-export"声明 | yate/services/__init__.py:17-22 |
+| Workspace.root 为 resolve() 后路径；set_root/open_target 换根 | yate/services/workspace.py:115-152 |
+| `.git` 在 IGNORED_NAMES（树中无 .git 行，着色不受影响） | yate/services/workspace_ignores.py:35-48 |
+| IdleTracker 轮询接线：`set_interval(1.0, poll_idle)` + 守卫式 poll | yate/app.py:155, 214, 274-301 |
+| Editor 类属性注解区 / 组装顺序 / make_view / on_mount / on_unmount | yate/editor.py:112-155, 199-204, 305-317, 357-397, 399-418 |
+| Editor 是唯一 L3 App 句柄持有者（refresh_ui / set_interval 可用） | yate/editor.py:463-488；architecture-boundaries.md R 能力注入条目 |
+| StatusBar 注入式动态段先例（extension_segments / recording_label / 指纹短路） | yate/editor_components/statusbar.py:88-92, 105-107, 184-205, 210-211 |
+| StatusBar 主题自持（attach/detach） | yate/editor_components/statusbar.py:117-124 |
+| gutter 宽度 = 数字列 + 3（空格/数字/空格/mark 单格） | yate/editor_components/view.py:493-495, 663-666 |
+| gutter 诊断标记块（✖ error / ▲ warning / 空） | yate/editor_components/view.py:640-666 |
+| EditorView 构造注入回调先例（ensure_row / wrap_enabled 均 `Callable`，缺省 None 兼容独立构造） | yate/editor_components/view.py:91-128 |
+| ExplorerTree `_label` 为 staticmethod，主题色内嵌；`_retheme` 逐节点重贴标签 | yate/editor_components/explorer.py:218-226, 272-296 |
+| ExplorerTree 构造注入 open_path/focus_editor 回调 | yate/editor_components/explorer.py:66-84 |
+| file manager 行文本 `build_row_text`（accent/icon_palette 入参，纯函数） | yate/editor_components/file_manager/model.py:177-218 |
+| `FileManagerScreen._rebuild_rows` 调 `build_row_text` | yate/editor_components/file_manager/screen.py:409-431 |
+| FileManagerScreen 由 FileManagerFlows `_build_screen` 构造（注入协作者） | yate/flows/file_manager_flows.py:124-143 |
+| Theme 冻结 dataclass 含 green/yellow/red/orange/accent2/fg_dim 等 token | yate/editor_components/theme/themes.py:66-121 |
+| theme.subscribe/attach/detach 广播机制 | yate/editor_components/theme/__init__.py:137-193 |
+| icons.py 已有 BRANCH 字形（U+E0A0）与 orange 调色 | yate/editor_components/icons.py:83, 111, 164 |
+| OPTION_SPECS 单一来源（config.py），KNOWN_OPTIONS/SET_OPTION_SPECS 派生 | yate/config.py:357-564 |
+| 保存路径发 DOCUMENT_SAVED 并 refresh_tree | yate/flows/document_flows.py:402-436 |
+| 同步阻塞函数进 worker 的先例：async worker + `asyncio.to_thread` | yate/flows/chunked_flows.py:149-158 |
+| 层秩表（services/* 默认 L0；flows/ L3；editor_components/ L2） | tests/test_architecture.py:142-162 |
+| UI_FREE_PACKAGES 含 `services`（git.py 自动受 R4 守卫） | tests/test_architecture.py:178-184 |
+| SIZE_EXEMPT_FILES（7 项）/ SIZE_EXEMPT_LINE_COUNTS（view.py 891、editor.py 881、file_manager/screen.py 1017） | tests/test_architecture.py:397-419 |
+| UPWARD_EDGES_FROZEN 为空集（不得新增向上边） | tests/test_architecture.py:169 |
+| 架构守卫现 49 条；#42 选项单一来源、#46 行数三方一致 | architecture-boundaries.md §六 |
+
+### 与 issue 描述不符的事实（上报）
+
+1. **"删除"状态在树中无行可着色**：porcelain v2 的 `D` 记录对应文件已不在工作区，
+   explorer/file manager 列目录时根本不会出现该行。设计改为：删除状态聚合着色到其**父目录行**
+   （red + strike 语义由目录聚合承载），文件行着色覆盖 `A/M/R/?/U` 五类。issue §二 P0 的
+   "删除条目着色"按此解释落地，不视为缩水。
+2. issue §七 称 `view.py:493-495,640-666` 为 gutter 宽度与诊断标记——实测吻合；
+   但 mark 单元格只有 1 格（view.py:666 单 Segment），git 标记必须复用该格，印证"不叠格"约束的必要性。
+3. issue §二 约束 2 要求"不在 L0 内直接创建 Textual worker"——实测 `run_worker` 对同步函数要求
+   `thread=True`（chunked_flows.py:153 注释），故 L3 采用 async worker + `asyncio.to_thread`
+   既有先例，L0 只暴露阻塞纯函数。
+
+## 三、总体设计
+
+### 3.1 分层与数据流
+
+```mermaid
+flowchart TD
+    subgraph L4["L4 外壳（不改动）"]
+        APP["app.py"]
+    end
+    subgraph L3["L3 调度"]
+        ED["editor.py（新增 git_flows 属性 + set_interval 接线）"]
+        GF["flows/git_flows.py（新增 GitFlows：轮询 tick / 在途去重 / 事件即时刷新）"]
+        FMF["flows/file_manager_flows.py（_build_screen 注入 git_kind 回调）"]
+        COMPOSE["editor_compose.py（_build_git_flows 工厂 + StatusBar/ExplorerTree 回调接线）"]
+    end
+    subgraph L2["L2 组件"]
+        SB["statusbar.py（git_segment 注入回调 + 主题自持着色）"]
+        VIEW["view.py（git_marks 注入回调，gutter 单格诊断优先）"]
+        EXP["explorer.py（status_of 注入回调 + refresh_git_colors）"]
+        FMS["file_manager/screen.py + model.py（git_style 行着色）"]
+    end
+    subgraph L0["L0 叶子"]
+        GIT["services/git.py（新增：porcelain v2 / diff hunk 解析 + 缓存）"]
+        CFG["config.py（OPTION_SPECS 增 git_enable / git_poll_interval）"]
+        WS["services/workspace.py（只读复用 root）"]
+    end
+    ED --> COMPOSE --> SB & EXP & FMS
+    ED --> GF
+    COMPOSE --> GF
+    GF --> GIT
+    GF --> CFG
+    GIT --> WS
+    SB --> GIT
+    VIEW --> GIT
+    EXP --> GIT
+    FMS --> GIT
+    FMF --> FMS
+```
+
+依赖边全部向下（L2→L0、L3→L0/L2 冻结面、L3→L3 flows 域内），`UPWARD_EDGES_FROZEN` 保持空集；
+`services/git.py` 落在 `UI_FREE_PACKAGES=("services",...)` 既有守卫面内（守卫 #8），
+不触发新向上连线。git.py 的类型被 L2 组件 import 属 L2→L0 合法边（先例：explorer.py:23
+import services.workspace）。
+
+### 3.2 轮询与刷新时序
+
+```mermaid
+sequenceDiagram
+    participant T as set_interval(editor.py on_mount)
+    participant F as GitFlows(L3)
+    participant W as async worker(to_thread)
+    participant S as GitService(L0)
+    participant G as git 子进程
+    participant U as StatusBar/EditorView/Explorer/FileManager
+    T->>F: poll()
+    F->>F: 守卫：git_enable / root 非空 / 无在途
+    F->>W: spawn(_refresh_and_apply)
+    W->>S: refresh()（线程内，阻塞 subprocess 有 timeout）
+    S->>G: git status --porcelain=v2 --branch -z
+    G-->>S: 输出（非仓库/失败 → None 降级）
+    S-->>W: RepoState | None
+    W->>U: 回事件循环：status_bar.refresh_status / view.content_changed / explorer.refresh_git_colors
+    Note over F,U: DOCUMENT_SAVED / DOCUMENT_ACTIVATED 事件 → 同一 poll 入口即时刷新
+```
+
+### 3.3 关键设计决定
+
+1. **GitService 无状态调度**：只暴露阻塞纯函数（`refresh()` / `line_marks(path)` /
+   `kind_for(path)` / `segment()`），内部缓存 RepoState 与 hunk 解析结果；不建线程、不建 timer、
+   不 import textual。
+2. **runner 注入**：`type GitRunner = Callable[[list[str], Path], tuple[int, str]]`
+   （argv + cwd → returncode + stdout）。缺省实现 `run_git` 用 `subprocess.run`
+   （capture、utf-8 errors=replace、timeout=5.0，OSError/FileNotFoundError → `(-1, "")`）。
+   测试注入 fake runner，全仓单测不依赖真实 git。
+3. **porcelain v2 用 `-z`**：NUL 分隔天然兼容空格与非 ASCII 路径；`2`（rename/copy）记录
+   的 newPath 是紧随其后的独立 NUL 字段。
+4. **行级标记取数**：`git diff HEAD --unified=0 --no-color -- <relpath>`（工作区+索引相对 HEAD，
+   与 VS Code gutter 口径一致）。仅对"已跟踪且有状态"的文件计算；未跟踪文件不做行标记
+   （树着色已覆盖）。hunk 分类：纯增（y==0）→ added 行集；纯删（b==0）→ deleted 标记在
+   相邻行（裁决 1）；两侧均有 → modified 行集。
+5. **gutter 单格优先级**：诊断（✖/▲）> git（`┃` 色条：added=green、modified=yellow、
+   deleted=orange）；同格绝不叠两个 mark（裁决 2：诊断优先固定，不做可配置）。
+6. **状态栏 git 段**：沿用 recording_label 的注入回调先例，`git_segment:
+   Callable[[], GitSegment | None] | None`；GitSegment 为 services/git.py 的 frozen dataclass
+   （label + dirty），非仓库/禁用/未刷新 → None 整段隐藏；纳入指纹短路元组。
+7. **树着色映射**（复用既有 token，零新增）：added=`green`、modified=`yellow`、
+   renamed=`yellow`、untracked=`orange`、unmerged=`bold red`、deleted（目录聚合）=`red strike`；
+   目录取子项"最重"状态。主题切换经 `_retheme`/`_rebuild_rows` 既有重绘路径自动跟随（R13）。
+8. **选项**（裁决 3）：`git_enable`（bool，默认 True——非 git 目录轮询即失败降级，零感知）
+   与 `git_poll_interval`（int，默认 3 秒，domain (1, 300)，上限即频率上限）。
+9. **着色范围**（裁决 4）：explorer 与 file manager 的**文件行与目录行**（目录聚合）；
+   file manager 的盘符行/工作区外路径不着色（`kind_for` 返回 None 自然不命中）。
+
+## 三.5、批准记录
+
+- 2026-11-30：用户以「无人值守，所有问题无须过问」下达本任务（见会话指令），
+  `plan-before-execute.md` §二.3 与 `task-orchestration.md` §二.3 所需的用户批准
+  由该显式预授权覆盖；issue §六 4 个待确认点的裁决见 §五，无人值守下由方案直接定案。
+  批准状态：**已批准（预授权）**，进入【执行】。
+
+## 四、子计划索引与执行波次
+
+| 子计划 | 主题 | wave | 独占文件（源码/测试/文档） |
+|---|---|---|---|
+| [git-integration-service-plan-a.md](git-integration-service-plan-a.md) | L0 `services/git.py` 服务与解析 | wave-1 | yate/services/git.py（新）、yate/services/__init__.py（docstring）、tests/test_git_service.py（新） |
+| [git-integration-config-plan-b.md](git-integration-config-plan-b.md) | yaterc 选项（单一来源 + 双语） | wave-1 | yate/config.py、yate/yaterc.example、yate/docs/yaterc.en.md、yate/docs/yaterc.zh.md、tests/test_git_config.py（新） |
+| [git-integration-components-plan-c.md](git-integration-components-plan-c.md) | L2 四组件着色/标记（回调注入端点） | wave-2 | yate/editor_components/statusbar.py、view.py、explorer.py、file_manager/model.py、file_manager/screen.py、tests/test_git_statusbar.py（新）、tests/test_git_gutter.py（新）、tests/test_git_explorer.py（新）、tests/test_git_file_manager.py（新）、tests/test_architecture.py（view.py/screen.py 行数）、.trae/rules/architecture-boundaries.md（§三.7 表 view/screen 两行） |
+| [git-integration-wiring-plan-d.md](git-integration-wiring-plan-d.md) | L3 GitFlows + 组装接线 + editor.py 体量表同步 | wave-3 | yate/flows/git_flows.py（新）、yate/editor.py、yate/editor_compose.py、yate/flows/file_manager_flows.py、tests/test_git_flows.py（新）、tests/test_architecture.py（editor.py 行数）、.trae/rules/architecture-boundaries.md（§三.7 表 editor.py 行） |
+| [git-integration-docs-plan-e.md](git-integration-docs-plan-e.md) | 用户文档双语（git 手册 + manual） | wave-3 | yate/docs/git.en.md（新）、yate/docs/git.zh.md（新）、yate/resources/manual.en.md、yate/resources/manual.zh.md |
+
+**波次表（task-coordinator 调度唯一依据）**：
+
+- wave-1：plan-a ∥ plan-b（文件互不重叠，可并行）
+- wave-2：plan-c（依赖 plan-a 的类型与 plan-b 的 config 字段读取方在 plan-d，plan-c 本身只依赖 plan-a）
+- wave-3：plan-d ∥ plan-e（plan-e 纯文档，与 plan-d 文件互不重叠）
+- 波间串行：上一波全部子计划验收命令退出码 0 才进入下一波。
+
+体量豁免同步责任（守卫 #46 `test_size_exemption_line_counts_match_rule` 三方一致）：
+**谁改豁免文件，谁同波回填两处表**——plan-c 改 view.py（891→实测 N1）与
+file_manager/screen.py（1017→实测 N2），由其回填 architecture-boundaries.md §三.7 表与
+tests/test_architecture.py `SIZE_EXEMPT_LINE_COUNTS` 对应两行；plan-d 改 editor.py
+（881→实测 N3），回填同一两处表的 editor.py 行。波次串行（wave-2 → wave-3），两波对
+同一文件的先后修改不构成并行冲突。
+
+## 五、issue §六 待确认点裁决（无人值守）
+
+| # | 问题 | 裁决 | 理由 | 对应用例 |
+|---|---|---|---|---|
+| 1 | 删除行标记位置 | 标在 hunk **相邻行**：删除点后的第一行（`@@ +a,0` → 0-based 行 a，越界钳到末行；文件头删除标第 0 行） | 删除行已不在 buffer，唯一稳定锚点是其后继行；钳位避免空 buffer 崩溃 | test_git_service：`test_line_marks_pure_deletion_hunk_marks_adjacent_row`、`test_line_marks_deletion_at_eof_clamps_to_last_row`；test_git_gutter：`test_gutter_deleted_mark_on_adjacent_row` |
+| 2 | git/诊断优先级与字形可配置性 | 诊断优先**固定**，字形**不可配置**（P0） | 单格双 mark 无共存空间，诊断信息量更高；可配置属假设性需求，违反"不为假设预造抽象"（architecture-boundaries §三） | test_git_gutter：`test_gutter_diagnostic_wins_over_git_mark`、`test_gutter_no_double_mark` |
+| 3 | yaterc 选项 | 暴露 `git_enable`（bool，默认 True）与 `git_poll_interval`（int，默认 3，1..300），入 OPTION_SPECS 单一来源 | 默认开启对非 git 用户零感知（轮询静默降级）；间隔上限即"频率有上限"硬约束；命名沿用 snake_case 既有风格 | test_git_config 全部用例 + 守卫 #42 回归 |
+| 4 | 树着色范围 | 文件行 + 目录行（聚合），盘符行不着色 | 删除/重命名发生在目录内时父目录行是唯一可见载体（见"不符事实"1）；盘符无仓库语义 | test_git_explorer：`test_explorer_dir_row_aggregates_child_status`；test_git_file_manager：`test_file_manager_drive_rows_never_colored` |
+
+## 六、风险清单（全局）与回滚
+
+| 风险 | 缓解 | 回滚 |
+|---|---|---|
+| 大仓库 `git status` 慢，worker 在途堆积 | 在途去重（poll 直接跳过）+ subprocess timeout 5s + 间隔下限 1s | `git_enable=false` 即时停用（行为回滚） |
+| porcelain v2 字段随 git 版本漂移 | 解析全按"未知记录跳过"降级；测试锁定 1/2/u/? 四类 | 同上 |
+| view.py 渲染热路径引入开销 | git mark 仅在诊断 mark 为空且回调非 None 时查 dict（O(1)）；缺省 None 零开销 | 注入端点缺省 None，未接线即原行为 |
+| 豁免行数表三方不一致阻塞合并 | plan-d 统一实测回填两处 + 守卫 #46 验证 | 数值改动可独立 revert |
+| 双语手册/选项文档漏同步 | plan-b/plan-e 各自验收含 test_mdlint / test_manual 回归 | 文档改动独立 revert |
+| 主题 token 误新增破坏冻结 dataclass | 设计零新 token（§3.3 条 7）；plan-c 验收含 test_theme_palettes 回归 | revert plan-c |
+
+全局回滚路径：各子计划独立 commit（前缀 `enh(git-integration)`），按 plan-d → plan-c → plan-a/b →
+plan-e 逆序 revert；无 schema/持久化状态，revert 即净。
+
+## 七、门禁口径（所有子计划共用）
+
+解释器一律 `.venv\Scripts\python.exe`（worktree 内）：
+
+```powershell
+.venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/   # 零诊断
+.venv\Scripts\python.exe -m pytest tests/ -q -n auto            # 全绿
+.venv\Scripts\python.exe -m pytest tests/test_architecture.py -q  # 49 passed（本任务不新增守卫，见 plan-d §测试）
+.venv\Scripts\python.exe -m pytest --cov=yate --cov-fail-under=75 -q -n auto
+.venv\Scripts\python.exe -m tools.smoke_test                    # 冒烟全绿
+```
