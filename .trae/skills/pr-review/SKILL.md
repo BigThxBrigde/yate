@@ -21,7 +21,7 @@ Follow this framework every time.
 ## Step 1: Determine Scope
 
 - `$ARGUMENTS` names a mode and optionally a base ref, e.g.
-  `impact main`, `review`, `ask HEAD~3`.
+  `impact master`, `review`, `ask HEAD~3`.
 - No base ref given → diff against the merge-base with `master`
   (`git diff --stat $(git merge-base HEAD master)...HEAD`, the project's
   baseline branch).
@@ -80,7 +80,7 @@ truly has nothing to flag.
 ### 5. Architecture Boundaries (repo-specific)
 Run the self-check list in `../../rules/architecture-boundaries.md` §五
 against the diff. Non-negotiable highlights:
-- Dependency directions R1-R5, R11: no `import yate.app` outside
+- Dependency directions R1–R15: no `import yate.app` outside
   `cli.py`; `editor_components/*` never imports `editor`/`app`; flows modules
   never hold an App handle
 - No new `Protocol` (frozen whitelist only), no `TYPE_CHECKING`, no `Any`

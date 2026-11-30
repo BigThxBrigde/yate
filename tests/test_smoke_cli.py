@@ -19,11 +19,11 @@ actually executed, to prove the ``exit 0`` path end to end.
 
 from __future__ import annotations
 
-import inspect
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 from tools.smoke_test import harness
@@ -268,16 +268,71 @@ def test_run_shard_reseeds_the_worker_process(
     assert [result.name for result in results] == [_LIGHT_SCENARIO]
 
 
-def test_parallel_runner_forwards_the_fuzz_seed_to_shards() -> None:
+def test_parallel_runner_forwards_the_fuzz_seed_to_shards(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Both the worker submit and the in-process retry carry the seed (m12).
 
-    A functional probe would need a real spawned worker whose observable
-    state is the child's module global, so the wiring is pinned on the
-    source text (the same textual-pin convention tests/test_keyproto.py
-    uses for process-bound code).
+    A spy pool invokes the shard call in-process and records the seed every
+    shard actually receives, so the wiring is pinned on observed values
+    instead of source text.  One future fails on purpose to drive the
+    retry path as well.
     """
-    source = inspect.getsource(harness.run_scenarios_parallel)
-    assert source.count("seed=get_seed()") == 2
+    monkeypatch.setattr(harness, "_seed", 777)
+    recorded: list[int] = []
+
+    def spy_run_shard(
+        names: Sequence[str],
+        tmp_root: str,
+        *,
+        svg: bool,
+        invariants: bool,
+        timeout: float,
+        seed: int = harness._DEFAULT_SEED,
+    ) -> tuple[list[ScenarioResult], Coverage]:
+        recorded.append(seed)
+        return [ScenarioResult(name, tags=()) for name in names], Coverage()
+
+    class _SpyPool:
+        def __init__(self, max_workers: int | None = None) -> None:
+            self._submits = 0
+
+        def submit(
+            self, fn: Callable[..., Any], *args: Any, **kwargs: Any
+        ) -> Future[tuple[list[ScenarioResult], Coverage]]:
+            results, cov = fn(*args, **kwargs)
+            future: Future[tuple[list[ScenarioResult], Coverage]] = Future()
+            self._submits += 1
+            if self._submits == 1:
+                future.set_exception(RuntimeError("simulated worker death"))
+            else:
+                future.set_result((results, cov))
+            return future
+
+        def __enter__(self) -> _SpyPool:
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+    monkeypatch.setattr(harness, "ProcessPoolExecutor", _SpyPool)
+    monkeypatch.setattr(harness, "run_shard", spy_run_shard)
+
+    async def _noop_run(tmp: Path) -> ScenarioResult:
+        raise AssertionError("the spy pool never executes real scenarios")
+
+    scenarios = (
+        Scenario(name="a", run=_noop_run, tags=()),
+        Scenario(name="b", run=_noop_run, tags=()),
+    )
+    results, _ = harness.run_scenarios_parallel(
+        scenarios, tmp_path, RunOptions(), jobs=2
+    )
+
+    # Two submits plus the retry of the failed worker, all with seed 777.
+    assert recorded == [777, 777, 777]
+    assert [result.name for result in results] == ["a", "b"]
+    assert "simulated worker death" in capsys.readouterr().err
 
 
 def test_run_one_sweeps_invariants_over_every_tracked_app(

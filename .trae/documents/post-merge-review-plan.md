@@ -42,7 +42,8 @@
 
 ### 2.1 合并增量 13 维评审（diff 口径 `f504aef4..HEAD`）
 
-增量构成（`git diff --stat` 实测，52 文件）：
+增量构成（`git diff --stat` 实测，53 文件——本计划文档自身落盘使 52→53；
+复测口径 `git diff f504aef4..b95167ed --name-only`）：
 
 | 域 | 文件（增删行数） |
 |---|---|
@@ -50,7 +51,7 @@
 | 编辑器接线 | `yate/editor.py` +35、`yate/editor_compose.py` +41、`yate/flows/__init__.py` +7、`yate/flows/overlay_flows.py` +6、`yate/actions.py` +11、`yate/commands.py` +12 |
 | LSP / 搜索 / 键位 | `yate/flows/lsp_sync.py` +44、`yate/flows/lsp_navigation_flows.py` +35、`yate/editor_components/find_replace.py` +30、`yate/keymaps/keys.py` +6、`yate/keymaps/vim.py` +19、`yate/keymaps/vsc.py` +6 |
 | 样式资源 | `yate/resources/app.tcss` +6 |
-| 测试（新增 5 + 改 8） | `tests/test_quickfix_{flow,keys,model,panel,providers}.py`（+271/+206/+71/+213/+309）、`tests/test_architecture.py` +74、`tests/test_action_table.py` +4、`tests/test_app_find_replace.py` +33、`tests/test_app_lsp.py` +11、`tests/test_events.py` +2、`tests/test_lsp_navigation_flows.py` +8、`tests/test_hex_view.py` +2、`tests/test_overlay_flows_hex.py` +2、`tests/test_changelog_view.py` +2 |
+| 测试（新增 5 + 改 9） | `tests/test_quickfix_{flow,keys,model,panel,providers}.py`（+271/+206/+71/+213/+309）、`tests/test_architecture.py` +74、`tests/test_action_table.py` +4、`tests/test_app_find_replace.py` +33、`tests/test_app_lsp.py` +11、`tests/test_events.py` +2、`tests/test_lsp_navigation_flows.py` +8、`tests/test_hex_view.py` +2、`tests/test_overlay_flows_hex.py` +2、`tests/test_changelog_view.py` +2 |
 | 冒烟 | `tools/smoke_test/scenarios/lsp_navigation.py` +104 |
 | 文档 | `yate/docs/lsp.{en,zh}.md`、`yate/resources/manual.{en,zh}.md`、`CHANGELOG.md` / `CHANGELOG.zh.md`、`yate/resources/changelog.{en,zh}.md` |
 | 过程文档 | `.trae/documents/quickfix-nav-*.md`（7 份）、`.trae/reviews/2026-11-26-quickfix-nav*.md`（2 份）、`.trae/reviews/README.md`、`.trae/rules/architecture-boundaries.md` +43 |

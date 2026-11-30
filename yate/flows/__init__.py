@@ -9,10 +9,12 @@ rule 3.5): no re-exports, import every module by its full path, e.g.
 
 The one thing this module *does* declare is the shared vocabulary of the
 capabilities the editor injects into the flows -- it builds those callables
-once and hands the same ones to every flow (issue IKJUWP).  No submodule is
-imported here, so the laziness promise above still holds; the two Textual
-module imports it does make are cheap and every flow submodule needs them
-anyway.
+once and hands the same ones to every flow (issue IKJUWP).  No flows
+submodule is imported here, so the laziness promise above still holds; the
+single ``yate`` import is ``yate.session`` (an L1 module, so a downward --
+never upward -- edge) purely for the ``QuickFixEntry`` alias of
+``SetQuickFixFn``, and the two Textual module imports it also makes are
+cheap and every flow submodule needs them anyway.
 """
 
 from __future__ import annotations

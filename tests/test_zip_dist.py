@@ -113,3 +113,77 @@ def test_archive_stage_when_cleanup_fails_reports_and_keeps_result(
     assert result.path.is_file()
     err = capsys.readouterr().err
     assert "could not remove temporary file" in err
+
+
+def test_archive_stage_first_build_swap_failure_reports_not_replaced(
+    stage: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """No prior archive (backup is None) + failed swap: honest wording (M15).
+
+    The first replace never landed, so stderr must NOT claim the archive was
+    replaced; the rollback's unlink of the never-created archive fails too,
+    driving the backup-is-None branch.
+    """
+    dist = stage.parent
+    archive = dist / f"{stage.name}.zip"
+    real_replace = os.replace
+    real_unlink = Path.unlink
+
+    def failing_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        if Path(dst) == archive:
+            raise OSError("replace failed")
+        real_replace(src, dst)
+
+    def busy_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self == archive:
+            raise OSError("file busy")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(zip_dist.os, "replace", failing_replace)
+    monkeypatch.setattr(Path, "unlink", busy_unlink)
+
+    with pytest.raises(OSError, match="replace failed"):
+        zip_dist.archive_stage(stage, dist)
+
+    err = capsys.readouterr().err
+    assert "rollback failed" in err
+    assert "the archive was not replaced" in err
+
+
+def test_archive_stage_first_build_stale_checksums_reports_replaced(
+    stage: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Archive swapped but the checksum swap and its rollback both fail.
+
+    The other backup-is-None half (M15): with ``replaced`` true the wording
+    is "archive was replaced but checksums were not updated".
+    """
+    dist = stage.parent
+    archive = dist / f"{stage.name}.zip"
+    sums = dist / "SHA256SUMS.txt"
+    real_replace = os.replace
+    real_unlink = Path.unlink
+
+    def failing_replace(src: str | os.PathLike[str], dst: str | os.PathLike[str]) -> None:
+        if Path(dst) == sums:
+            raise OSError("sums replace failed")
+        real_replace(src, dst)
+
+    def busy_unlink(self: Path, missing_ok: bool = False) -> None:
+        if self == archive:
+            raise OSError("file busy")
+        real_unlink(self, missing_ok=missing_ok)
+
+    monkeypatch.setattr(zip_dist.os, "replace", failing_replace)
+    monkeypatch.setattr(Path, "unlink", busy_unlink)
+
+    with pytest.raises(OSError, match="sums replace failed"):
+        zip_dist.archive_stage(stage, dist)
+
+    err = capsys.readouterr().err
+    assert "rollback failed" in err
+    assert "the archive was replaced but checksums were not updated" in err

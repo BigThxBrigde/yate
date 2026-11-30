@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import gc
-import inspect
 import json
 import logging
 import sys
@@ -1106,7 +1105,24 @@ def test_server_stderr_is_drained_into_the_trace_log(
 ) -> None:
     """Server stderr is piped and logged, never discarded (D-7)."""
     monkeypatch.setattr(logging.getLogger("yate"), "propagate", True)
-    assert "stderr=asyncio.subprocess.PIPE" in inspect.getsource(LspClient._connect)
+
+    # Spy on the real spawn call instead of pinning source text (M10): the
+    # keyword below is what the drain behaviour in the _Stream case depends
+    # on, so a refactor that drops PIPE turns this red.
+    spawn_kwargs: dict[str, Any] = {}
+
+    class _SpawnReached(Exception):
+        pass
+
+    async def fake_spawn(*args: Any, **kwargs: Any) -> Any:
+        spawn_kwargs.update(kwargs)
+        raise _SpawnReached()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
+    probe = LspClient(ServerConfig(name="fake", command="x"), Path("."))
+    with pytest.raises(_SpawnReached):
+        asyncio.run(probe._connect())
+    assert spawn_kwargs.get("stderr") is asyncio.subprocess.PIPE
 
     class _Stream:
         def __init__(self) -> None:

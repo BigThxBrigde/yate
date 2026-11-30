@@ -246,8 +246,10 @@ def archive_stage(stage: Path, dist_root: Path, *, posix: bool | None = None) ->
             backup = backup_path
             os.chmod(backup_path, 0o644)
             shutil.copyfile(archive, backup_path)
+        replaced = False
         try:
             os.replace(zip_path, archive)
+            replaced = True
             os.replace(sums_path_tmp, sums_path)
         except OSError:
             kept_backup: Path | None = None
@@ -259,12 +261,19 @@ def archive_stage(stage: Path, dist_root: Path, *, posix: bool | None = None) ->
                     archive.unlink(missing_ok=True)
             except OSError as rollback_exc:
                 if backup is None:
-                    print(
-                        f"zip_dist: rollback failed ({rollback_exc}); the "
-                        f"archive was replaced but checksums were not updated",
-                        file=sys.stderr,
-                    )
-                if backup is not None:
+                    if replaced:
+                        print(
+                            f"zip_dist: rollback failed ({rollback_exc}); the "
+                            f"archive was replaced but checksums were not updated",
+                            file=sys.stderr,
+                        )
+                    else:
+                        print(
+                            f"zip_dist: rollback failed ({rollback_exc}); the "
+                            f"archive was not replaced",
+                            file=sys.stderr,
+                        )
+                else:
                     # A failed rollback must not hide the swap error -- and
                     # the backup of the previous archive is now the only
                     # copy, so keep it on disk for manual recovery.

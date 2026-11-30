@@ -90,6 +90,12 @@ _FUNCTION_PARAMS_RE = re.compile(r"\bfunction[\w.:'\s]*\(([^)]*)\)")
 #: ``require("name")`` / ``require('name')``.
 _REQUIRE_RE = re.compile(r"\brequire\s*\(\s*[\"']([^\"']+)[\"']\s*\)")
 
+#: Head of a require call located in string-masked text: :func:`mask_strings`
+#: blanks literal contents but keeps the quotes, so this only matches calls
+#: that really exist in code (M11).  The module name is then read from the
+#: original line at the same offset.
+_REQUIRE_CALL_RE = re.compile(r"\brequire\s*\(\s*[\"']")
+
 #: Line number inside a lupa syntax error, e.g. ``[string "x"]:12: ...``.
 _SYNTAX_LINE_RE = re.compile(r":(\d+):")
 
@@ -147,9 +153,10 @@ def strip_comments(source: str) -> list[str]:
     """Remove ``--`` and ``--[[ ]]`` comments, preserving the line count.
 
     A textual approximation: a ``--`` sequence inside a string literal ends
-    the line early.  The string-sensitive rules use :func:`mask_strings`
-    output instead, so this affects only ``require`` collection and local
-    declarations; the approximation is pinned by tests instead of hidden.
+    the line early.  :func:`check_source` feeds it :func:`mask_strings`
+    output, where literal contents are already blanked, so the truncation
+    only ever hits real comments; the approximation is pinned by tests
+    instead of hidden.
     """
     stripped: list[str] = []
     in_block = False
@@ -284,8 +291,8 @@ def check_source(
                   "extra blank line at end")
         )
 
-    code_lines = strip_comments(source)
-    for number, raw in enumerate(source.split("\n"), start=1):
+    raw_lines = source.split("\n")
+    for number, raw in enumerate(raw_lines, start=1):
         if "\t" in raw:
             issues.append(Issue(path, number, "tab", "tab character"))
         if raw != raw.rstrip():
@@ -316,10 +323,9 @@ def check_source(
                 {param.strip() for param in params.split(",") if param.strip()}
             )
     depth = 0
-    for number, (code, masked) in enumerate(zip(code_lines, masked_lines), start=1):
+    for number, (raw, masked) in enumerate(zip(raw_lines, masked_lines), start=1):
         # Banned calls scan string-masked text so a literal like
-        # ``"call print(1)"`` cannot trip them; require() must keep the
-        # string contents, so it reads the unmasked line.
+        # ``"call print(1)"`` cannot trip them.
         for pattern in BANNED_CALLS:
             if pattern.search(masked):
                 issues.append(
@@ -353,10 +359,17 @@ def check_source(
                         f"global function: {function.group(1)}",
                     )
                 )
-        for module in _REQUIRE_RE.findall(code):
-            if module not in modules:
+        # Require calls are located on the masked line so a ``require("x")``
+        # written inside a string literal cannot trip the rule (M11); the
+        # module name is read from the original line at the same offset,
+        # since masking keeps every position.
+        for call_head in _REQUIRE_CALL_RE.finditer(masked):
+            call = _REQUIRE_RE.match(raw, call_head.start())
+            if call is None:
+                continue
+            if call.group(1) not in modules:
                 issues.append(
-                    Issue(path, number, "require", f"unknown module: {module}")
+                    Issue(path, number, "require", f"unknown module: {call.group(1)}")
                 )
         depth += masked.count("{") - masked.count("}")
         depth += masked.count("(") - masked.count(")")
