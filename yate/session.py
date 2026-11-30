@@ -264,7 +264,7 @@ class QuickFixList:
         return self.entries[self.selected]
 
     def snapshot(self) -> tuple[QuickFixEntry, ...]:
-        """A copy of the current entries in display order."""
+        """The current entries in display order (the immutable tuple itself)."""
         return self.entries
 
 
