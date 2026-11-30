@@ -138,7 +138,7 @@ class QuickFixPanel(VerticalScroll):
             style = f"bold {t.on_accent} on {t.accent}" if selected else t.fg_bright
             marker = "> " if selected else "  "
             location = f"{entry.path.name}:{entry.row + 1}:{entry.col + 1}"
-            label = entry.label.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+            label = " ".join(entry.label.splitlines())
             parts = [p for p in (entry.provider, entry.severity) if p]
             parts.append(f"{label} @ {location}")
             line = " | ".join(parts)

@@ -18,7 +18,9 @@ the search runs, not what it paints.
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from types import SimpleNamespace
+from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -71,6 +73,40 @@ def test_resize_rerender_debounce_cancels_previous_timer(
     screen._schedule_rerender()
     assert len(timers) == 2
     assert timers[0].stopped and not timers[1].stopped
+
+
+def test_theme_change_claims_the_freshest_width(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A theme repaint during a pending resize claims the newest width.
+
+    The M9 freshness guard discards a finished render whose width no
+    longer matches ``_pending_width``.  The theme path used to render at
+    the stale cached width, so an in-flight resize made the guard drop
+    the repaint and neither colors nor wrapping refreshed until the next
+    resize (post-merge review MAJOR-1).
+    """
+    widths: list[int] = []
+
+    def fake_body(_self: MarkdownDocScreen) -> SimpleNamespace:
+        return SimpleNamespace(source="x", render_width=10)
+
+    def fake_width(_self: MarkdownDocScreen) -> int:
+        return 24
+
+    def fake_worker(_self: MarkdownDocScreen, work: object, **_kw: object) -> None:
+        widths.append(cast("partial[object]", work).args[0])
+
+    screen = MarkdownDocScreen(kind="manual", lang="en", title="t")
+    screen._pending_width = 40  # a resize request is in flight
+    monkeypatch.setattr(MarkdownDocScreen, "_doc_body", fake_body)
+    monkeypatch.setattr(MarkdownDocScreen, "_body_width", fake_width)
+    monkeypatch.setattr(MarkdownDocScreen, "run_worker", fake_worker)
+
+    screen._on_theme_change()
+
+    assert widths == [24]  # rendered at the freshest laid-out width
+    assert screen._pending_width == 24  # and claimed, so the guard keeps it
 
 
 def _install_search_spy(

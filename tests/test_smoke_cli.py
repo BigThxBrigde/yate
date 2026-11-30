@@ -23,6 +23,7 @@ import json
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
@@ -358,3 +359,43 @@ def test_run_one_sweeps_invariants_over_every_tracked_app(
 
     assert swept == [first, second]
     assert [check.label for check in result.checks] == ["invariant:1", "invariant:2"]
+
+
+def test_run_one_sweep_skips_exited_apps_and_dedupes_theme(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An exited non-last app only contributes the crash verdict, and the
+    process-global theme_restored check is recorded once per scenario (M16)."""
+    exited = SimpleNamespace(return_code=0)
+    live1 = SimpleNamespace(return_code=None)
+    last = SimpleNamespace(return_code=None)
+    swept: list[object] = []
+
+    def recording_invariants(app: object, *, theme_before: str) -> list[Check]:
+        swept.append(app)
+        return [
+            Check("invariant:no_crash", True, True, invariant=True, ok_override=True),
+            Check("invariant:theme_restored", True, True, invariant=True, ok_override=True),
+        ]
+
+    async def fake_run(tmp: Path) -> ScenarioResult:
+        harness.track(cast(YateApp, exited))
+        harness.track(cast(YateApp, live1))
+        harness.track(cast(YateApp, last))
+        return ScenarioResult("m16_probe")
+
+    monkeypatch.setattr(harness, "invariant_checks", recording_invariants)
+    scenario = Scenario(name="m16_probe", run=fake_run, tags=("regression",))
+
+    result = harness._run_one(scenario, tmp_path, RunOptions(invariants=True))
+
+    # The exited app is never live-swept; the two live apps are.
+    assert swept == [live1, last]
+    # no_crash for the exited app, then the live sweep with theme_restored
+    # recorded exactly once despite both live apps emitting it.
+    assert [check.label for check in result.checks] == [
+        "invariant:no_crash",
+        "invariant:no_crash",
+        "invariant:theme_restored",
+        "invariant:no_crash",
+    ]

@@ -555,8 +555,15 @@ class MarkdownDocScreen(ModalScreen[None]):
         body = self._doc_body()
         if body is None or not body.source:
             return
+        # Colors need a repaint at the freshest laid-out width no matter
+        # what: claim that width as the pending request first, so an
+        # in-flight resize cannot make the M9 freshness guard discard this
+        # repaint (the old path rendered at the stale cached width and was
+        # dropped, leaving both colors and wrapping unrefreshed).
+        width = self._body_width()
+        self._pending_width = width
         self.run_worker(
-            partial(self._rerender, body.render_width),
+            partial(self._rerender, width),
             group="doc-load", exclusive=True,
         )
 

@@ -11,6 +11,7 @@ import string
 import sys
 import time
 import types
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -368,7 +369,7 @@ class Workspace:
         name = name.strip()
         if not name or name in (".", ".."):
             raise ValueError("empty name")
-        if any(ord(ch) < 32 for ch in name):
+        if any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name):
             raise ValueError("name must not contain control characters")
         if os.name == "nt":
             if name.rstrip(" .") != name:

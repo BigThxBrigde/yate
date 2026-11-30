@@ -63,7 +63,7 @@ def test_validate_name_rejects_console_device_variants(
 
 def test_validate_name_rejects_control_characters() -> None:
     """Embedded control characters are refused on every platform."""
-    for name in ("a\x00b", "tab\there", "nl\nname"):
+    for name in ("a\x00b", "tab\there", "nl\nname", "a\x7fb", "a\x85b", "a\u200bb"):
         with pytest.raises(ValueError, match="control characters"):
             Workspace.validate_name(name)
 
