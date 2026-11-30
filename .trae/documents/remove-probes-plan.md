@@ -1,6 +1,6 @@
 # 移除 tools/probes 探针及其测试实施方案
 
-状态：DRAFT（待用户批准；批准前不删除任何文件）
+状态：DONE（用户 2026-11-30 批准并按方案执行完毕；本节为执行后回填）
 
 来源：用户 2026-11-30 指令「把这 `tools/probes` 和相关的 test 都移除掉」。
 
@@ -21,7 +21,7 @@ parent `master`（基线 `805b8b19`）。主仓保留原有未提交状态，不
    它们作为历史证据保留，PB5/PB6/IKH1RA 的既有结论不因此失效。
 2. 不修改产品源码（`yate/`）行为，不新增功能，不更新 CHANGELOG
    （changelog 门禁只校验已发布段落，Unreleased 允许滞后）。
-3. 不触碰主仓 `d:\Programming\yate` 中的未提交改动与未跟踪临时文件。
+3. 不触碰主仓工作区中的未提交改动与未跟踪临时文件。
 
 ## 二、已取证事实
 
@@ -85,14 +85,60 @@ flowchart LR
 .venv\Scripts\python.exe -m tools.changelog check
 ```
 
-通过判定：六条命令退出码均为 0；架构用例数仍为 48；全仓活跃源码 / 配置 /
-规则中 `tools/probes`、`tools.probes`、`pb6_real_input_harness`、`win32im_probe`、
+通过判定：六条命令退出码均为 0；架构测试退出码 0（实测 49 passed，规则文档
+写 48 属基线存量漂移，见第八节登记）；全仓活跃源码 / 配置 / 规则中
+`tools/probes`、`tools.probes`、`pb6_real_input_harness`、`win32im_probe`、
 `verify_matrix` 零命中（历史 `.trae/reviews/**` 与 `.trae/documents/**` 不计）。
 
 ## 七、偏离记录
 
-按 `task-orchestration.md` §1.2 派发 `plan-architect-designer` 时，运行时报
-`Model "qwen-3.8-flash" not found`；任务书已注明 §1.3 的目标模型但工具无模型参数，
-重试无法改变该静态 frontmatter。依 §三兜底，改由主代理按
-`.trae/agents/plan-architect-designer.md` 剧本完成调研与方案落盘，子代理产出为零。
-本偏离不影响方案内容与后续门禁。
+1. 规划子代理零产出：按 `task-orchestration.md` §1.2 派发 `plan-architect-designer`
+   时，运行时报 `Model "qwen-3.8-flash" not found`；任务书已注明 §1.3 的目标模型
+   但工具无模型参数，重试无法改变该静态 frontmatter。依 §三兜底，改由主代理按
+   `.trae/agents/plan-architect-designer.md` 剧本完成调研与方案落盘，子代理产出为零。
+2. 架构测试计数：方案与子计划原写「48 passed」，实测为 49。复核确认 master 基线
+   已有 49 个测试函数，差异用例 `test_support_mouse_gate_after_forward_would_fail_the_guard`
+   由基线提交 `e06e99b3` 引入，本分支零测试函数增删。属基线存量漂移（规则文档守卫表
+   仍列 48 行），不在本任务范围修正，另案补登；方案判据已改为实测口径。
+3. 评审 minor 三项：`.editorconfig:52` 的悬空注释、`tests/test_architecture.py:437`
+   的 `6 sites` 注释、plan-b 的不可达判据，评审后同批修复并提交 `fbe557e4`；
+   `.editorconfig` 已并入悬空引用验收搜索面。
+4. 评审 skill `python-code-review` 在运行时不可用，评审员按角色剧本内建流程回退，
+   评审未阻塞。
+
+## 八、执行与验收回填
+
+### 提交序列
+
+| 提交 | 内容 |
+|---|---|
+| `7daefe04` | 方案文档（主计划 + 子计划总纲与两波子计划） |
+| `20b9449f` | wave-1：删除 3 个探针脚本、2 个专用测试与物理目录 |
+| `c78cbc2f` | wave-2：清理 pyright 排除项、守卫豁免、注释路径与规则条目数 |
+| `fbe557e4` | 评审 minor 修复：活跃配置与注释一致性 |
+| 本文件所在提交 | 执行结果、偏离记录与评审结论回填 |
+
+### 门禁实测（主代理亲自执行）
+
+| 门禁 | 实测结果 | 退出码 |
+|---|---|---|
+| pyright | `0 errors, 0 warnings, 0 informations` | 0 |
+| pytest 全量（并行） | 无失败；覆盖率轮给出 4142 passed, 10 skipped in 166.04s | 0 |
+| 架构测试 | 49 passed | 0 |
+| 覆盖率（`--cov=yate --cov-branch -n auto`） | TOTAL 22190 语句 / 1235 miss / 682 分支 miss，**92.88%**（阈值 75%） | 0 |
+| 冒烟（`--jobs 4`） | 129/129 场景、1580/1580 checks，93.62s | 0 |
+| changelog check | `released changelog sections are up to date`；Unreleased 滞后属允许 | 0 |
+
+### 评审结论
+
+按 `code-review-expert` 剧本完成合并前评审：**APPROVE，0 blocker / 0 major**。
+三项 minor 已全部修复；一项基线存量漂移（架构守卫表 48 vs 实测 49）登记为另案，
+不在本任务扩大范围。评审记录归档于 `../reviews/2026-11-30-remove-probes.md`。
+
+### 活跃面悬空引用复验
+
+对 `.editorconfig`、`pyproject.toml`、`tests/test_architecture.py`、
+`tests/test_keyproto.py`、`.trae/rules/architecture-boundaries.md` 执行
+`tools/probes|tools\.probes|pb6_real_input_harness|win32im_probe|verify_matrix`
+搜索，零命中；`Test-Path tools/probes` 为 `False`。历史 `.trae/reviews/**` 与
+`.trae/documents/**` 中的 PB5/PB6/IKH1RA 记录按非目标保留。
