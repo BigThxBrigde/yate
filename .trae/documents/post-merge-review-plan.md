@@ -359,11 +359,44 @@ BLOCKER/MAJOR 修复提交后，派 1 名只读 `code-review-expert` 对 fix dif
 
 ## 十、执行日志回填区（执行时填写）
 
-- [ ] wave-1 交付与回读结论：（待回填：各审查员候选数 / 主代理 keep/demote/kill 对账）
-- [ ] wave-2 交付与回读结论：（待回填）
-- [ ] 登记复核清单结果（M1–M19、D-15、D-16、quickfix-nav 两轮）：（待回填）
-- [ ] 门禁实测（测量时点 HEAD `______`）：pyright `__` / pytest `__` / 架构 `__` /
-      覆盖率 `__` / 冒烟 `__` / changelog `__` / diff-check `__`
-- [ ] 裁定表与修复波实际文件清单：（待回填，含偏离计划项及实测依据）
-- [ ] 回炉复审结论：（待回填）
-- [ ] 提交序列：（待回填：各步 commit sha）
+- [x] 合并与冲突解决：`8af42acc`（§三.7 行数表与镜像按合并后实测 1737/881 取
+      master 侧，`test_architecture.py` 49 用例全绿；合并后分支树 == master 树）。
+- [x] wave-1 交付与回读结论：SA 3 keep（2 MAJOR：open 重绘时序缺口、label 换行击穿；
+      1 MINOR：reveal 边框 off-by-one）+ 2 SUGGESTION + 5 kill（均附同行反证）；
+      SB 2 MINOR（lsp_sync 循环不变量/重复复制）+ 1 SUGGESTION + 2 SUSPECT + 4 kill；
+      SC 2 MINOR（用例计数 48→49、包根惰性 docstring）+ 4 SUGGESTION + 2 kill。
+      主代理逐条现读复核全部成立（quickfix_panel/quickfix_flows/lsp_sync/manager/
+      test_architecture/flows_init 现读核实）。
+- [x] wave-2 交付与回读结论：SD 6 MINOR（回调别名缺失、lsp_sync docstring、
+      UI_FROZEN 死登记 modals、QuickFixList 摘要行、面板空 severity 悬空段、
+      quickfix_flows 零 logger）+ 4 SUGGESTION + 1 SUSPECT；SE 4 MINOR
+      （replace 选择契约无钉、push_jump 枚举过期、计划文档计数矛盾、冒烟场景
+      docstring 计数）+ 5 SUGGESTION。D13 素材：新 5 测试文件 collect 28、
+      14 文件合计 260、architecture 49。
+- [x] 登记复核清单结果：2026-11-28 pr-review M1–M19 中 17 条未处置（M18 已闭、
+      M4/M15 部分形态在位），本轮 FW 全量处置；D-15a/D-15b/D-16 复核仍有效并
+      随修复波闭合；D-11 维持待用户裁决；quickfix-nav 轮登记 M1/M2/M3/A-12
+      现读 unchanged 维持；2026-11-26 轮修复形态抽查未回归。
+- [x] 裁定表与修复波实际文件清单：
+      FW-a `76d029be`（26 文件 +499/−80）：产品面 2 MAJOR + 全部当轮 MINOR +
+      pr-review M1–M9 + D-15；偏离：SD1 别名落 `find_replace.py` 而非
+      `flows/__init__.py`（L2 owner 先例 `RevealFn`，放 flows 将迫使 screen 反向
+      import L3 触 `UPWARD_EDGES_FROZEN` 空集守卫）；A1 实测 Textual 8.2.8
+      display 翻转必发 Resize，故未加 `call_after_refresh` 兜底；D-15a 采
+      cap 500+显示宽度候选（累计预算需跨调用状态，弃）；D-15b 采小上界钳制
+      （批量原语需动 `buffer.py`，弃）。
+      FW-b `c71348e8`（16 文件 +389/−81）：M10–M16、M19、SD4、M1 残留
+      （manager.py 注释）、SE4、M17、SC C2、SC date、SC C1、SE3。
+      迭代 `f0da7316`（7 文件 +90/−5）：复轮 MAJOR-1 + MINOR-1..4。
+- [x] 回炉复审结论：`code-review-expert` 对 `76d029be~1..c71348e8` 交付
+      0 BLOCKER / 1 MAJOR / 4 MINOR / 3 SUGGESTION / 1 SUSPECT；闭合对账逐条
+      通过（含 SIZE 三方 vim 1744、R10/R12/R13 守卫、判别力回滚推演 4 例）；
+      MAJOR 与 4 MINOR 已随 `f0da7316` 归零，余项入评审记录 §③/§⑤。
+- [x] 门禁实测（测量时点 HEAD `f0da7316`，全部 exit 0）：pyright 四路径 0 errors；
+      `pytest -n auto` 全绿；架构 49 passed；覆盖率 **92.88%**（4172 passed·10 skipped，
+      阈值 75）；冒烟 129/129 场景（检查数 1579 于 `c71348e8` 实测）；
+      changelog released 段一致（Unreleased 滞后 84 提交，规则容忍）；`diff --check` 0。
+- [x] 提交序列：`8af42acc`（merge）→ `b95167ed` docs(plans) 方案 →
+      `76d029be` fix(review) FW-a → `c71348e8` fix(review) FW-b →
+      `f0da7316` fix(review) 复轮回炉 → docs(review) 评审记录 + 索引 + 本回填
+      （见下一提交）。
