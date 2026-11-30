@@ -179,6 +179,14 @@ class YateConfig:
     #: them at the viewport width.  New key -- existing yaterc files need no
     #: migration.
     wrap: bool = False
+    #: Master switch for the passive git integration (``git_enable = False``
+    #: in yaterc).  On by default: outside a repository every poll degrades
+    #: to "no state" silently, so non-git users pay nothing and see nothing.
+    git_enable: bool = True
+    #: Git status polling interval in seconds (``git_poll_interval = 3``).
+    #: Bounded 1..300: the lower bound is the spawn-rate ceiling (issue
+    #: IKZ3YP acceptance: never one subprocess per keystroke).
+    git_poll_interval: int = 3
     #: Runtime trace log switch (``yate_trace = True`` in yaterc). Off by
     #: default: nothing is written until it is turned on. ``YATE_TRACE``
     #: overrides it per session.
@@ -513,6 +521,29 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         invalid_message="wrap must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="wrap must be True or False, got {value!r}",
         summary="wrap=on|off",
+    ),
+    OptionSpec(
+        name="git_enable",
+        aliases=(),
+        rc_visible=True,
+        settable=True,
+        kind="bool",
+        domain=None,
+        invalid_message="git_enable must be on|off (true/false/1/0/yes/no accepted)",
+        invalid_message_fmt="git_enable must be True or False, got {value!r}",
+        summary="git_enable=on|off",
+    ),
+    OptionSpec(
+        name="git_poll_interval",
+        aliases=(),
+        rc_visible=True,
+        settable=True,
+        kind="int",
+        domain=(1, 300),
+        invalid_message="git_poll_interval must be an integer between 1 and 300",
+        invalid_message_fmt="git_poll_interval must be an integer between 1 and "
+        "300, got {value!r}",
+        summary="git_poll_interval=3",
     ),
     OptionSpec(
         name="yate_trace",

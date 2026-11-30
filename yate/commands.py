@@ -154,6 +154,22 @@ def _apply_wrap(editor: Editor, value: object) -> None:
     editor.set_soft_wrap(cast(bool, value))
 
 
+def _apply_git_enable(editor: Editor, value: object) -> None:
+    """Apply ``:set git_enable`` (off clears the git chrome on repaint)."""
+    enabled = cast(bool, value)
+    editor.config.git_enable = enabled
+    editor.refresh_ui()
+    state = "on (chrome fills within one poll cycle)" if enabled else "off"
+    editor.message(f"git integration {state}", kind="ok")
+
+
+def _apply_git_poll_interval(editor: Editor, value: object) -> None:
+    """Apply ``:set git_poll_interval`` (the next mount applies it)."""
+    interval = cast(int, value)
+    editor.config.git_poll_interval = interval
+    editor.message(f"git poll interval: {interval}s (next mount)", kind="ok")
+
+
 SET_APPLY.update(
     filetype=_apply_filetype,
     keymap=_apply_keymap,
@@ -166,6 +182,8 @@ SET_APPLY.update(
     which_key=_apply_which_key,
     which_key_auto=_apply_which_key_auto,
     wrap=_apply_wrap,
+    git_enable=_apply_git_enable,
+    git_poll_interval=_apply_git_poll_interval,
 )
 
 #: ``:set`` keys whose values are filetype spellings (auto + registry).

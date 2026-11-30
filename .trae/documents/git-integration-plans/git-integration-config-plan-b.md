@@ -111,3 +111,33 @@ loader 入口；断言 `config.git_enable is False`、`config.errors == []`。
 - 风险：yaterc.example 与文档表格式漂移——test_mdlint 仅扫 `yate/docs`，示例文件按既有
   注释风格手写即可。
 - 回滚：revert 本提交（4 文件 + 1 测试），OPTION_SPECS 行数恢复，守卫 #42 无状态残留。
+
+## 七、执行期偏差与主代理批准（2026-11-30，wave-1）
+
+执行者实测发现计划盲点：新增两行 rc_visible+settable 规格**静态必然**触碰三处计划外
+硬编码/注册面（基线实测：改动前相关 5 文件 227 passed，EXIT=0；改动后定向回归 3 条失败）：
+
+1. `tests/test_option_specs.py::test_rc_visible_spec_names_are_yateconfig_fields`
+   硬编码 `len(rc_names) == 14` → 实测 16；
+2. 同文件 `test_option_specs_preserve_master_usage_and_error_order` 的
+   SET_OPTION_SPECS 名序与 rc_visible 名序两个元组需按插入位（`wrap` 之后）补两行；
+3. `tests/test_set_options.py::test_set_option_specs_cover_all_dispatched_options`
+   要求 `SET_APPLY` 键集合覆盖全部 settable 选项 → `yate/commands.py` 必须注册
+   `git_enable` / `git_poll_interval` 两个 apply 处理器（否则 `:set git_enable=on`
+   命中 "no handler" 降级路径，与 settable=True 自相矛盾）。
+
+**主代理裁定：方案 A**——扩授权本计划独占清单，追加
+`yate/commands.py`（两个 `_apply_git_*` 处理器 + `SET_APPLY.update` 两键。
+时序约束：`editor.git_flows` 属性到 plan-d（wave-3）才存在，wave-1 处理器**不得引用**，
+否则 pyright strict 判 Editor 无此属性——
+`git_enable`：写 `config.git_enable` + `editor.refresh_ui()` + ok 消息（仿
+`_apply_which_key` 形态；关闭时各注入端点返回 None，重绘即清空；开启后一个轮询
+周期内 chrome 补齐，消息文案注明）；`git_poll_interval`：写值 + "next mount"
+提示，与 §六 启动快照口径一致。plan-d 如需即时 poll 触发，须把 `commands.py`
+补登进其独占清单后再改）与 `tests/test_option_specs.py`（计数 14→16、两元组补名）。
+`tests/test_set_options.py` 不改（注册后断言自然成立）。
+
+同批批准的放置偏差：端到端用例 `test_yaterc_git_enable_false_loads` 由计划原文的
+`tests/test_yaterc_options.py`（非独占清单）改放新增 `tests/test_git_config.py`，
+三要素不变；`yaterc.example` 实测无 wrap 示例，git 段插在标量区末块
+`which_key_auto` 之后并补 5 行英文引导注释（misc-rules §四），计划两行原文逐字保留。
