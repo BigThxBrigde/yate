@@ -1230,6 +1230,15 @@ shell = "pwsh -NoLogo"
   `api.shell_argv(argv)` 与 Lua 的 `yate.shell_argv(argv)` 改传 argv 向量、
   不解释 shell 元字符——但仍以当前用户的完全权限运行程序。
 
+### Git 状态可视化
+
+yate 还以被动方式可视化 git 状态：状态栏显示分支名与干净/脏圆点，
+gutter 以 `┃` 色条标注行级变更（共享标记格内诊断优先），文件树按
+git 状态着色。集成绝不写仓库——无 `add` / `commit` / `checkout`；
+轮询每数秒一次，非 git 目录静默降级，全量查询仍用 `:!git status`。
+详见 [yate/docs/git.zh.md](../docs/git.zh.md)
+（[English](../docs/git.en.md)）。
+
 ## 15. Python 扩展
 
 扩展是任何暴露 `setup(api)` 的 `.py` 文件（可选 `teardown(api)`）：

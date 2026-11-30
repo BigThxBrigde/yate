@@ -1370,6 +1370,16 @@ The panel height defaults to 12 rows; `terminal_height` accepts `3`–`40`, and
   interpret shell metacharacters -- but they still run programs with your
   full user privileges.
 
+### Git status visualization
+
+yate also visualizes git state passively: the status bar shows the branch
+name with a clean/dirty dot, the gutter marks changed lines with a `┃` bar
+(diagnostics keep priority in the shared cell), and the file trees color
+rows by git status. The integration never writes the repository -- no
+`add` / `commit` / `checkout`; polls run every few seconds and degrade
+silently outside a repo, so `:!git status` remains the full query entry.
+See [yate/docs/git.en.md](../docs/git.en.md) ([中文](../docs/git.zh.md)).
+
 ## 15. Python Extensions
 
 An extension is any `.py` file exposing `setup(api)` (optionally
