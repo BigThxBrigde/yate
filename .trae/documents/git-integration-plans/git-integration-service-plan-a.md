@@ -226,3 +226,22 @@ argv 分派（`status` → 预置 porcelain 文本，`diff` → 预置 diff 文�
 - 风险：`-c core.quotePath=false` 在极老 git（<2.18 无 v2）不可用 → returncode!=0 即整体
   降级 None（不误报）。
 - 回滚：`git revert` plan-a 提交（两文件 + 一测试），无下游依赖时零残留。
+
+## 七、执行期偏差与主代理复核（2026-11-30，wave-1）
+
+执行者以真实 git 2.37 探针实测后修正、主代理复核通过的偏差（意图与测试断言原文不变）：
+
+1. `2`（rename）记录字段位：实测路径布局为 `R100 <newPath>\0<oldPath>\0`，落地为
+   键 = 紧随 token（旧路径）→ RENAMED，`fields[9]` 新路径不入键（计划字面 `fields[8]`
+   会把 `R100` 当路径）；
+2. `u`（unmerged）记录路径在 `fields[10]`（四 mode 字段，计划写 `fields[9]` 会键入哈希）；
+3. fixture `make_service` 返回 `(service, calls)` 二元组以支持 argv 记录断言（#15/#19）；
+4. "unparseable output" 降级判定落地为 `code==0 且输出为空 → None`；
+5. 用例 #14 断言按计划规则 3 口径（该两段 hunk 产生 modified+deleted，added 空）；
+6. `line_marks` 用例先 `refresh()`（服务契约基于缓存态）；
+7. `git.py` 实测 382 行（预估 ≤320，仍远低于 800 阈值，无需豁免）。
+
+移交事实（plan-c 消费面）：无 `-uall` 时纯新目录的未跟踪内容折叠为 `? dir/` 单记录，
+目录内文件行 `kind_for` 返回 None——树着色需按目录聚合口径处理。
+
+主代理独立复核：pyright 零诊断；`test_git_service.py` 21 条全绿；架构 49 passed。

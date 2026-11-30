@@ -10,6 +10,7 @@ Members (each imported from its own submodule):
 * :mod:`yate.services.user_setup` -- one-time ``~/.yate/`` setup and cleanup;
 * :mod:`yate.services.events` -- editor event hub for extension scripts;
 * :mod:`yate.services.idle_tracker` -- idle-input tracking for the screensaver;
+* :mod:`yate.services.git` -- repository status parsing for the editor chrome;
 * :mod:`yate.services.yxp` -- ``.yxp`` package read / verify / install (no
   extension runtime coupling, so it stays out of ``services/extensions/``);
 * :mod:`yate.services.extensions` -- the L3 extension machinery subpackage.
