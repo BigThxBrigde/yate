@@ -301,6 +301,17 @@ def _theme_state_teardown() -> None:
     theme._active = theme.THEMES[theme.DEFAULT_THEME]  # pyright: ignore[reportPrivateUsage]
 
 
+def _theme_state_reset() -> Iterator[None]:
+    """The autouse fixture's generator body (review S4: testable seam).
+
+    ``reset_theme_state`` delegates via ``yield from``, so the wiring test
+    can drive the exact setup/teardown sequence without reaching into
+    pytest-private fixture internals.
+    """
+    yield
+    _theme_state_teardown()
+
+
 @pytest.fixture(autouse=True)
 def reset_theme_state() -> Iterator[None]:
     """Reset the process-global theme state after every test.
@@ -310,14 +321,13 @@ def reset_theme_state() -> Iterator[None]:
     worker whenever its manual restore line is skipped -- a failed
     assertion before the restore leaks too (observed as flaky
     ``theme.active().dark`` failures in worker-parallel runs).  Teardown
-    delegates to :func:`_theme_state_teardown`.
+    delegates to :func:`_theme_state_reset`.
 
     The theme *registry* (``THEMES``) is intentionally left untouched:
     ``tests/test_cli.py`` registers a custom theme at module import time and
     later tests assert its presence.
     """
-    yield
-    _theme_state_teardown()
+    yield from _theme_state_reset()
 
 
 async def wait_until(  # noqa: Any - Textual pilot probe; no stubs

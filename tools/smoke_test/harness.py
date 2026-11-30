@@ -510,9 +510,28 @@ def _run_one(
     if options.invariants:
         # Sweep every app the scenario created (new_app / track), not only
         # the last one: residue on an earlier app (a modal left open, a
-        # worker left uncancelled) must fail the scenario too.
-        for app in _apps:
-            result.checks.extend(invariant_checks(app, theme_before=theme_before))
+        # worker left uncancelled) must fail the scenario too.  M16: an
+        # earlier app the scenario already exit()ed contributes only its
+        # crash verdict (its live widget state is gone), and the
+        # process-global theme_restored check is recorded once per scenario
+        # instead of once per app.
+        theme_recorded = False
+        last_index = len(_apps) - 1
+        for index, app in enumerate(_apps):
+            if index != last_index and getattr(app, "return_code", None) is not None:
+                result.checks.append(
+                    Check(
+                        "invariant:no_crash", True,
+                        app.return_code == 0, invariant=True,
+                    )
+                )
+                continue
+            for check in invariant_checks(app, theme_before=theme_before):
+                if check.label == "invariant:theme_restored":
+                    if theme_recorded:
+                        continue
+                    theme_recorded = True
+                result.checks.append(check)
     # Hygiene: restore the process-global theme even when a scenario drifted,
     # so the *next* scenario starts from a known state (the check above
     # already recorded the drift).

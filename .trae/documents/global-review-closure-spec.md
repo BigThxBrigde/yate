@@ -59,8 +59,9 @@
 
 ### 2.2 #82 —— 已修未销账
 
-3 MAJOR 已由 master 提交 `00620497`（回滚体异常隔离 + tag-deletion 覆盖）与
-`5a69f43d`（D-6 归因订正 + 回填）修复，两提交已验证在 master 历史中。
+3 MAJOR 已修复：master 侧提交 `00620497`（回滚体异常隔离 + tag-deletion 覆盖）
+与 `5a69f43d`（D-6 归因订正 + 回填）；分支侧由 post-merge 闭环轮（#83）以
+`76d029be`/`c71348e8`/`f0da7316` 当轮闭环。
 → 索引行更新为 ✅。
 
 ### 2.3 #51 / #52 / #53 —— 已失效
@@ -79,14 +80,15 @@
 
 | # | 文件 | 变更 |
 |---|---|---|
-| 1 | `.trae/reviews/README.md` | ① #46 行 → ✅（附 2026-11-30 复核销账 + 38/38 结论）；② #82 行 → ✅（附 `00620497`/`5a69f43d`）；③ #51/#52/#53 行 → ⏸ 已失效（分支未合入，功能另案）；④ 增量段新增「2026-11-30 review-closure sweep 增量」说明本轮处置 |
+| 1 | `.trae/reviews/README.md` | ① #46 行 → ✅（附 2026-11-30 复核销账 + 38/38 结论）；② #82 行 → ✅（master 附 `00620497`/`5a69f43d`，分支附 #83 闭环证据）；③ #51/#52/#53 行 → ⏸ 已失效（分支未合入，功能另案）；④ 增量段新增「2026-11-30 review-closure sweep 增量」说明本轮处置 |
 | 2 | `.trae/reviews/2026-10-22-global-review.md` | 文末追加「2026-11-30 复核销账」章：逐条证据表引用 + 结论 38/38 |
 | 3 | `.trae/documents/global-review-closure-spec.md`、`global-review-closure-tasks.md` | 本规格与任务清单（已随本轮创建） |
 
 ## 4. 非目标
 
 - 不修改任何 `yate/`、`tools/`、`tests/`、`pack/` 产品代码。
-- 不触碰 `feature/enh-full-repo-review` 分支（#81 合并时销账）。
+- 本轮文档变更全部落在 `feature/enh-full-repo-review` 分支（经用户纠正后
+  复用现有 worktree，见 §6）；#81 维持 👀，合并回 master 时销账。
 - 不改历史评审记录正文（只追加销账章，不删改原文）。
 
 ## 5. 验证
@@ -96,3 +98,13 @@
 - README 内新增/修改行的链接目标存在；无本机盘符路径、行长符合文档规范。
 - 提交切分：docs(plan)（规格/任务文档）→ docs(review)（索引 + 评审记录销账章）。
 - 不 push。
+
+## 6. 执行偏离登记（纪律 #66 同类）
+
+- 起初违反 `task-orchestration.md` §二.1 直接在 master 提交 docs(plan)
+  （`005783a4`，后被整理为 `3069d046` 随 master 合流推送）；用户纠正
+  「复用当前分支和 worktree」后：master 工作树上未提交的索引编辑已还原
+  （未入库），本轮其余变更全部改在 `feature/enh-full-repo-review` worktree
+  以分支提交完成。
+- master 上的 `3069d046`（纯文档、已推送）不改写历史；本分支的规格副本
+  为准（含 §2.2 分支侧证据与 §6），合并回 master 时以分支版本收敛。

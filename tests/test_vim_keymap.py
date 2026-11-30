@@ -521,6 +521,23 @@ def test_yy_yanks_and_p_pastes_below_and_above() -> None:
     assert editor.buffer.lines == ["one", "one", "one", "two"]
 
 
+def test_paste_repeat_count_is_clamped_to_the_paste_bound(
+    fake_clip: _FakeClip,
+) -> None:
+    """A huge typed count pastes at most ``_MAX_PASTE_REPEAT`` times (M8/D-15)."""
+    fake_clip.paste_result = None  # keep the yanked line in the register
+    editor, keymap, ctx = _setup("one\ntwo")
+    _press(keymap, ctx, "y", "y")
+    for _ in range(7):
+        _press(keymap, ctx, "9")
+    assert keymap.count_str == str(vim_module._MAX_COUNT)
+    _press(keymap, ctx, "p")
+    assert keymap.count_str == ""
+    assert editor.buffer.lines == (
+        ["one"] * (1 + vim_module._MAX_PASTE_REPEAT) + ["two"]
+    )
+
+
 def test_delete_word_operator_with_count() -> None:
     """dw deletes over the motion; a count repeats the motion."""
     editor, keymap, ctx = _setup("hello world")
@@ -1244,6 +1261,38 @@ def test_semicolon_repeats_and_comma_flips_the_last_find() -> None:
     assert editor.buffer.cursor == (0, 1)
     _press(keymap, ctx, ";")
     assert editor.buffer.cursor == (0, 3)
+
+
+def test_counted_semicolon_matches_single_repeats() -> None:
+    """``3;`` lands where three single ``;`` presses land (review G13).
+
+    The repeat is one counted ``find_char`` scan instead of one search per
+    repeat, so the landing must stay identical on a normal line.
+    """
+    editor, keymap, ctx = _setup("a.b.c.d.e")
+    _press(keymap, ctx, "f", ".")
+    for _ in range(3):
+        _press(keymap, ctx, ";")
+    assert editor.buffer.cursor == (0, 7)
+    editor2, keymap2, ctx2 = _setup("a.b.c.d.e")
+    _press(keymap2, ctx2, "f", ".")
+    _press(keymap2, ctx2, "3", ";")
+    assert editor2.buffer.cursor == (0, 7)
+
+
+def test_till_semicolon_repeat_follows_vim_counted_landing() -> None:
+    """``2;`` after ``tx`` lands one before the 2nd match (review G13).
+
+    The first match sits adjacent to the cursor, so the old per-repeat
+    loop aborted on its first till failure; vim's ``2t`` semantics -- the
+    counted scan -- lands one before the second match instead.
+    """
+    editor, keymap, ctx = _setup("a.x x")
+    _press(keymap, ctx, "t", "x")
+    assert editor.buffer.cursor == (0, 1)
+    _press(keymap, ctx, "2", ";")
+    assert editor.buffer.cursor == (0, 3)
+    assert "not found" not in editor.messages
 
 
 def test_df_deletes_through_the_found_char() -> None:

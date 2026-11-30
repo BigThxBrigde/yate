@@ -19,11 +19,12 @@ actually executed, to prove the ``exit 0`` path end to end.
 
 from __future__ import annotations
 
-import inspect
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import Future
 from pathlib import Path
-from typing import cast
+from types import SimpleNamespace
+from typing import Any, cast
 
 import pytest
 from tools.smoke_test import harness
@@ -268,16 +269,71 @@ def test_run_shard_reseeds_the_worker_process(
     assert [result.name for result in results] == [_LIGHT_SCENARIO]
 
 
-def test_parallel_runner_forwards_the_fuzz_seed_to_shards() -> None:
+def test_parallel_runner_forwards_the_fuzz_seed_to_shards(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     """Both the worker submit and the in-process retry carry the seed (m12).
 
-    A functional probe would need a real spawned worker whose observable
-    state is the child's module global, so the wiring is pinned on the
-    source text (the same textual-pin convention tests/test_keyproto.py
-    uses for process-bound code).
+    A spy pool invokes the shard call in-process and records the seed every
+    shard actually receives, so the wiring is pinned on observed values
+    instead of source text.  One future fails on purpose to drive the
+    retry path as well.
     """
-    source = inspect.getsource(harness.run_scenarios_parallel)
-    assert source.count("seed=get_seed()") == 2
+    monkeypatch.setattr(harness, "_seed", 777)
+    recorded: list[int] = []
+
+    def spy_run_shard(
+        names: Sequence[str],
+        tmp_root: str,
+        *,
+        svg: bool,
+        invariants: bool,
+        timeout: float,
+        seed: int = harness._DEFAULT_SEED,
+    ) -> tuple[list[ScenarioResult], Coverage]:
+        recorded.append(seed)
+        return [ScenarioResult(name, tags=()) for name in names], Coverage()
+
+    class _SpyPool:
+        def __init__(self, max_workers: int | None = None) -> None:
+            self._submits = 0
+
+        def submit(
+            self, fn: Callable[..., Any], *args: Any, **kwargs: Any
+        ) -> Future[tuple[list[ScenarioResult], Coverage]]:
+            results, cov = fn(*args, **kwargs)
+            future: Future[tuple[list[ScenarioResult], Coverage]] = Future()
+            self._submits += 1
+            if self._submits == 1:
+                future.set_exception(RuntimeError("simulated worker death"))
+            else:
+                future.set_result((results, cov))
+            return future
+
+        def __enter__(self) -> _SpyPool:
+            return self
+
+        def __exit__(self, *exc: object) -> bool:
+            return False
+
+    monkeypatch.setattr(harness, "ProcessPoolExecutor", _SpyPool)
+    monkeypatch.setattr(harness, "run_shard", spy_run_shard)
+
+    async def _noop_run(tmp: Path) -> ScenarioResult:
+        raise AssertionError("the spy pool never executes real scenarios")
+
+    scenarios = (
+        Scenario(name="a", run=_noop_run, tags=()),
+        Scenario(name="b", run=_noop_run, tags=()),
+    )
+    results, _ = harness.run_scenarios_parallel(
+        scenarios, tmp_path, RunOptions(), jobs=2
+    )
+
+    # Two submits plus the retry of the failed worker, all with seed 777.
+    assert recorded == [777, 777, 777]
+    assert [result.name for result in results] == ["a", "b"]
+    assert "simulated worker death" in capsys.readouterr().err
 
 
 def test_run_one_sweeps_invariants_over_every_tracked_app(
@@ -303,3 +359,43 @@ def test_run_one_sweeps_invariants_over_every_tracked_app(
 
     assert swept == [first, second]
     assert [check.label for check in result.checks] == ["invariant:1", "invariant:2"]
+
+
+def test_run_one_sweep_skips_exited_apps_and_dedupes_theme(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """An exited non-last app only contributes the crash verdict, and the
+    process-global theme_restored check is recorded once per scenario (M16)."""
+    exited = SimpleNamespace(return_code=0)
+    live1 = SimpleNamespace(return_code=None)
+    last = SimpleNamespace(return_code=None)
+    swept: list[object] = []
+
+    def recording_invariants(app: object, *, theme_before: str) -> list[Check]:
+        swept.append(app)
+        return [
+            Check("invariant:no_crash", True, True, invariant=True, ok_override=True),
+            Check("invariant:theme_restored", True, True, invariant=True, ok_override=True),
+        ]
+
+    async def fake_run(tmp: Path) -> ScenarioResult:
+        harness.track(cast(YateApp, exited))
+        harness.track(cast(YateApp, live1))
+        harness.track(cast(YateApp, last))
+        return ScenarioResult("m16_probe")
+
+    monkeypatch.setattr(harness, "invariant_checks", recording_invariants)
+    scenario = Scenario(name="m16_probe", run=fake_run, tags=("regression",))
+
+    result = harness._run_one(scenario, tmp_path, RunOptions(invariants=True))
+
+    # The exited app is never live-swept; the two live apps are.
+    assert swept == [live1, last]
+    # no_crash for the exited app, then the live sweep with theme_restored
+    # recorded exactly once despite both live apps emitting it.
+    assert [check.label for check in result.checks] == [
+        "invariant:no_crash",
+        "invariant:no_crash",
+        "invariant:theme_restored",
+        "invariant:no_crash",
+    ]

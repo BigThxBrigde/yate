@@ -62,6 +62,38 @@ def test_diff_words_short_line_keeps_character_ranges() -> None:
     assert a_ranges != [(0, 11)] and b_ranges != [(0, 11)]
 
 
+def test_diff_words_cap_counts_tab_expanded_columns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The cap is the rendered width, not the character count (review M7)."""
+
+    def boom(*_args: object, **_kwargs: object) -> None:
+        raise AssertionError("over-wide lines must not reach SequenceMatcher")
+
+    monkeypatch.setattr(diff_module.difflib, "SequenceMatcher", boom)
+    # 70 tabs render as 560 columns: past the cap although only 70 chars.
+    a = "\t" * 70
+    b = "\t" * 69 + "x"
+    assert diff_words(a, b) == ([(0, len(a))], [(0, len(b))])
+
+
+def test_diff_words_cap_counts_wide_characters() -> None:
+    """A CJK-dense line hits the cap at half the character count."""
+    a = "\u4e00" * (diff_module.MAX_DIFF_WORD_CHARS // 2 + 1)
+    b = "\u4e00" * (diff_module.MAX_DIFF_WORD_CHARS // 2) + "x"
+    assert len(a) <= diff_module.MAX_DIFF_WORD_CHARS  # chars alone would pass
+    assert diff_words(a, b) == ([(0, len(a))], [(0, len(b))])
+
+
+def test_diff_words_tab_line_within_cap_still_matches_characters() -> None:
+    """A tab line under the column cap keeps the intra-line matcher path."""
+    a = "\t" * 10 + "foo"
+    b = "\t" * 10 + "bar"
+    a_ranges, b_ranges = diff_words(a, b)
+    assert a_ranges and b_ranges
+    assert a_ranges != [(0, len(a))] and b_ranges != [(0, len(b))]
+
+
 # --- diff_lines -------------------------------------------------------------
 
 

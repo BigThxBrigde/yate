@@ -39,6 +39,35 @@ def test_validate_name_rejects_windows_reserved_names_and_trailing_dot(
     assert Workspace.validate_name("plain.txt") == "plain.txt"
 
 
+def test_validate_name_allows_trailing_dot_off_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A trailing dot is only stripped by Win32; POSIX names may end in one."""
+    import yate.services.workspace as workspace_module
+
+    monkeypatch.setattr(workspace_module.os, "name", "posix")
+    assert Workspace.validate_name("foo.") == "foo."
+
+
+def test_validate_name_rejects_console_device_variants(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CONIN$ / CONOUT$ and the superscript COM variants are reserved too."""
+    import yate.services.workspace as workspace_module
+
+    monkeypatch.setattr(workspace_module.os, "name", "nt")
+    for name in ("conin$", "CONOUT$", "com\u00b9.txt"):
+        with pytest.raises(ValueError, match="reserved"):
+            Workspace.validate_name(name)
+
+
+def test_validate_name_rejects_control_characters() -> None:
+    """Embedded control characters are refused on every platform."""
+    for name in ("a\x00b", "tab\there", "nl\nname", "a\x7fb", "a\x85b", "a\u200bb"):
+        with pytest.raises(ValueError, match="control characters"):
+            Workspace.validate_name(name)
+
+
 def test_stat_entry_returns_size_mtime_and_posix_fields(tmp_path: Path) -> None:
     """A 2048-byte file reports its size, a live mtime, and owner fields."""
     target = tmp_path / "blob.bin"

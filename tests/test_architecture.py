@@ -225,7 +225,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
     "flows/lsp_sync.py": {
         "yate.editor_components",
         "yate.editor_components.commandline",
-        "yate.editor_components.modals",
         "yate.editor_components.panes",
         "yate.editor_components.statusbar",
     },
@@ -392,8 +391,9 @@ MAX_SOURCE_LINES: int = 800
 #: macro wiring adds the ``MacroFlows`` class attribute / factory to
 #: ``editor.py``, pushing it past 800 lines; single-duty thin delegate,
 #: registered per section 3.7.
-#: 2026-11-2x lsp-navigation wave-4 re-measure: ``vim.py`` 1704,
-#: ``editor.py`` 848, ``editor_lsp/manager.py`` 1189 (IKX5EP fix round).
+#: 2026-11-30 post-merge re-measure (single current-value note, M19: the
+#: numbers now live in ``SIZE_EXEMPT_LINE_COUNTS`` below -- ``vim.py`` 1771,
+#: ``editor.py`` 881, ``editor_lsp/manager.py`` 1249).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -405,11 +405,11 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 })
 
 #: Measured ``splitlines()`` counts mirrored from architecture-boundaries.md
-#: section 3.7 (master-merge re-measure: ``vim.py`` 1737,
-#: ``editor.py`` 881).  The rule table is the readable
+#: section 3.7 (2026-11-30 post-merge re-measure, same values as the note
+#: above).  The rule table is the readable
 #: source; this map is the executable half of the two-way sync guard.
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
-    "keymaps/vim.py": 1737,
+    "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1017,
     "editor_components/view.py": 891,
     "editor_core/buffer.py": 1565,
@@ -883,8 +883,19 @@ def test_collaborators_keep_widget_coupling_frozen() -> None:
     """The ``flows/`` keys registered in ``UI_FROZEN_FILES`` are
     editor-level collaborators: each may drive its known widgets but never
     depend upward, and a new ``editor_components`` import must be added there
-    first (R11)."""
+    first (R11).  The scan covers every ``yate/flows/*.py`` module, not just
+    the registered keys (review G1): an unregistered flows file importing
+    ``editor_components`` is itself the violation."""
+    for path in sorted((YATE / "flows").glob("*.py")):
+        name = path.relative_to(YATE).as_posix()
+        allowed = UI_FROZEN_FILES.get(name, set())
+        for module in _yate_imports(path):
+            assert not _imports_upward(module), (path, module)
+            if module.startswith("yate.editor_components"):
+                assert module in allowed, (path, module)
     for name, allowed in UI_FROZEN_FILES.items():
+        if name.startswith("flows/"):
+            continue
         path = YATE / name
         for module in _yate_imports(path):
             assert not _imports_upward(module), (path, module)
@@ -993,7 +1004,7 @@ def test_size_exemption_line_counts_match_rule() -> None:
     the executable map and the actual ``splitlines()`` count.
     """
     text = RULES.read_text(encoding="utf-8")
-    start = text.index("Current measured line counts (2026-11-20")
+    start = text.index("Current measured line counts (2026-11-30")
     end = text.index("2026-10-09 复核口径修正", start)
     rows = re.findall(r"\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|", text[start:end])
     parsed = {key: int(count) for key, count in rows}

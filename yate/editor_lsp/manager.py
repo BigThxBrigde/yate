@@ -141,10 +141,10 @@ class LspManager:
         #: the in-flight send's lock and then re-diffs against the advanced
         #: ``last_synced_lines`` -- edits made while a send hung are flushed
         #: as a follow-up patch instead of dropped (review R2 blocker: the
-        #: former skip-gate lost them).  Entries are dropped by the send
-        #: path once the uri no longer maps to the sending state, and by
-        #: ``on_document_closed`` so a reopened document never reuses a
-        #: stale lock (review R3 N5).
+        #: former skip-gate lost them).  Entries are dropped by the send path
+        #: and by ``_close_uri`` -- reached from ``on_document_closed`` and both
+        #: close paths of ``on_document_retargeted`` (save-as previous URI /
+        #: URI another tab owns) -- so a reopened doc never reuses a lock (R3 N5).
         self._change_locks: dict[str, asyncio.Lock] = {}
         #: Cache of ``path_to_uri`` results (a real filesystem call on
         #: Windows); invalidated when a document leaves the session.

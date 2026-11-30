@@ -296,6 +296,27 @@ def test_unknown_require_is_reported(
 
 
 @requires_lupa
+def test_require_inside_string_literal_is_not_reported(
+    tmp_path: Path, compiler: Callable[[str, str], None], modules: set[str]
+) -> None:
+    """A ``require`` written inside a literal must not trip the rule (M11).
+
+    The call head is located on the masked line, so quoted and long-bracket
+    literals are invisible to the rule while real calls (both quote styles)
+    are still checked.
+    """
+    source = (
+        'local hint = "use require(\'nope\') to load"\n'
+        'local doc = [[require("also_nope")]]\n'
+    )
+
+    assert _lint(tmp_path, source, compiler, modules) == []
+
+    reported = _lint(tmp_path, "local m = require('nope')\n", compiler, modules)
+    assert [issue.rule for issue in reported] == ["require"]
+
+
+@requires_lupa
 def test_main_reports_exit_codes(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

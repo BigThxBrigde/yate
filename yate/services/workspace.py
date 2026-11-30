@@ -11,6 +11,7 @@ import string
 import sys
 import time
 import types
+import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,10 +25,13 @@ from yate.services.workspace_ignores import (
 #: Windows device names: ``Path.exists()`` answers True for them anywhere,
 #: which made create/rename report "already exists" instead of a validation
 #: error.  Only checked on Windows, where the names are actually reserved.
+#: ``CONIN$`` / ``CONOUT$`` are reserved too, and the superscript COM
+#: variants survive ``str.upper()`` unchanged, so they need literal entries.
 _WIN_RESERVED_NAMES: frozenset[str] = frozenset(
-    {"CON", "PRN", "AUX", "NUL"}
+    {"CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"}
     | {f"COM{i}" for i in range(1, 10)}
     | {f"LPT{i}" for i in range(1, 10)}
+    | {"COM\u00b9", "COM\u00b2", "COM\u00b3"}
 )
 
 #: How long a :meth:`Workspace.walk_files` result stays fresh.  Quick open
@@ -356,15 +360,22 @@ class Workspace:
         """Strip and sanity-check a file/folder name from user input.
 
         Returns the cleaned name; raises ``ValueError`` when the name is
-        empty or contains path separators (single-segment names only).
+        empty, holds control characters, or contains path separators
+        (single-segment names only).  The trailing dot/space and reserved
+        device-name rules are Windows-only: Win32 strips trailing dots and
+        spaces when resolving paths, while on POSIX ``foo.`` is a legal
+        regular name (review M4).
         """
         name = name.strip()
         if not name or name in (".", ".."):
             raise ValueError("empty name")
-        if name.rstrip(" .") != name:
-            raise ValueError("name must not end with a dot or space")
-        if os.name == "nt" and name.split(".", 1)[0].upper() in _WIN_RESERVED_NAMES:
-            raise ValueError(f"{name!r} is a reserved name on Windows")
+        if any(unicodedata.category(ch) in ("Cc", "Cf") for ch in name):
+            raise ValueError("name must not contain control characters")
+        if os.name == "nt":
+            if name.rstrip(" .") != name:
+                raise ValueError("name must not end with a dot or space")
+            if name.split(".", 1)[0].upper() in _WIN_RESERVED_NAMES:
+                raise ValueError(f"{name!r} is a reserved name on Windows")
         for sep in ("/", "\\", ":"):
             if sep in name:
                 raise ValueError(f"name must not contain {sep!r}")

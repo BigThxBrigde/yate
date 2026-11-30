@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import gc
-import inspect
 import json
 import logging
 import sys
@@ -1106,7 +1105,24 @@ def test_server_stderr_is_drained_into_the_trace_log(
 ) -> None:
     """Server stderr is piped and logged, never discarded (D-7)."""
     monkeypatch.setattr(logging.getLogger("yate"), "propagate", True)
-    assert "stderr=asyncio.subprocess.PIPE" in inspect.getsource(LspClient._connect)
+
+    # Spy on the real spawn call instead of pinning source text (M10): the
+    # keyword below is what the drain behaviour in the _Stream case depends
+    # on, so a refactor that drops PIPE turns this red.
+    spawn_kwargs: dict[str, Any] = {}
+
+    class _SpawnReached(Exception):
+        pass
+
+    async def fake_spawn(*args: Any, **kwargs: Any) -> Any:
+        spawn_kwargs.update(kwargs)
+        raise _SpawnReached()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", fake_spawn)
+    probe = LspClient(ServerConfig(name="fake", command="x"), Path("."))
+    with pytest.raises(_SpawnReached):
+        asyncio.run(probe._connect())
+    assert spawn_kwargs.get("stderr") is asyncio.subprocess.PIPE
 
     class _Stream:
         def __init__(self) -> None:
@@ -1162,6 +1178,42 @@ def test_configuration_response_has_one_entry_per_requested_item() -> None:
         await asyncio.sleep(0)
         assert len(sent) == 1
         assert len(sent[0]["result"]) == 3
+
+    asyncio.run(scenario())
+
+
+def test_configuration_response_entries_do_not_share_nested_tables() -> None:
+    """Per-item settings copies are deep: nested env tables are not shared."""
+    from types import SimpleNamespace
+    from typing import cast
+
+    from yate.editor_lsp.client import LspClient
+
+    async def scenario() -> None:
+        client = cast(Any, object.__new__(LspClient))
+        client.config = SimpleNamespace(settings={"env": {"PATH": "/bin"}})
+        sent: list[dict[str, Any]] = []
+
+        async def fake_write(payload: dict[str, Any]) -> None:
+            sent.append(payload)
+
+        def spawn(coro: Any) -> None:
+            asyncio.create_task(coro)
+
+        client._write_raw = fake_write
+        client._spawn_bg = spawn
+        client._handle_server_request({
+            "id": 12,
+            "method": "workspace/configuration",
+            "params": {"items": [{}, {}]},
+        })
+        await asyncio.sleep(0)
+        assert len(sent) == 1
+        first, second = sent[0]["result"]
+        assert first["env"] is not second["env"]
+        first["env"]["PATH"] = "mutated"
+        assert second["env"]["PATH"] == "/bin"
+        assert client.config.settings["env"]["PATH"] == "/bin"
 
     asyncio.run(scenario())
 

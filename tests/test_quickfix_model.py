@@ -46,6 +46,17 @@ def test_replace_drops_only_the_same_provider_and_wraps_selection() -> None:
     assert qf.selected == 3
 
 
+def test_replace_keeps_selection_in_range_and_resets_past_the_end() -> None:
+    """A shrinking batch keeps a still-valid cursor; a stale one resets."""
+    qf = QuickFixList()
+    qf.replace("diagnostics", [D1, D2, D3], "diagnostics")
+    qf.selected = 1
+    qf.replace("diagnostics", [D1, D2], "diagnostics")
+    assert qf.selected == 1
+    qf.replace("diagnostics", [D1], "diagnostics")
+    assert qf.selected == 0
+
+
 def test_clear_and_empty_step_are_safe() -> None:
     """Clearing empties the list; stepping an empty list moves nothing."""
     qf = QuickFixList()
@@ -55,6 +66,24 @@ def test_clear_and_empty_step_are_safe() -> None:
     assert qf.current() is None
     assert qf.step(1) is None
     assert qf.selected == 0
+    assert qf.label == ""
+
+
+def test_empty_batch_keeps_survivor_label_and_clears_only_when_list_empty() -> None:
+    """An empty batch must not relabel the surviving set (review G8).
+
+    The label describes the whole list, so dropping one provider's batch
+    while others survive keeps the previous label; only the batch that
+    empties the list clears it.
+    """
+    qf = QuickFixList()
+    qf.replace("diagnostics", [D1], "diags")
+    qf.replace("search", [S1], "search")
+    qf.replace("diagnostics", [], "no diagnostics")
+    assert qf.snapshot() == (S1,)
+    assert qf.label == "search"
+    qf.replace("search", [], "gone")
+    assert qf.snapshot() == ()
     assert qf.label == ""
 
 

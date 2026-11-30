@@ -1,6 +1,6 @@
 """LSP navigation smoke scenarios (tag: ``lsp-navigation``).
 
-Three scenarios exercise the navigation verbs without a real language
+Five scenarios exercise the navigation verbs without a real language
 server (the harness never starts one); a fake READY client is injected
 through ``register_server`` + ``set_client_factory`` exactly like
 ``tests/test_hover_integration.py`` does:
@@ -13,6 +13,9 @@ through ``register_server`` + ``set_client_factory`` exactly like
 * ``lsp_navigation_gr_chooser_lists_both_files_and_enter_navigates`` --
   ``gr`` on the call site opens the chooser whose rendered SVG text
   contains both file names; ``enter`` navigates to the selected row.
+* ``lsp_navigation_k_and_f7_render_the_same_hover_text`` -- on the call
+  site both the vim ``K`` key and the retained ``F7`` hover key open the
+  popup rendering exactly ``_HOVER_TEXT``.
 * ``lsp_navigation_no_server_warns_and_leaves_buffer_untouched`` -- with
   no server at all the same key emits a warning message and the buffer
   stays byte-identical.
@@ -427,8 +430,13 @@ async def _quickfix_panel_next_prev_and_jump_back(tmp: Path) -> ScenarioResult:
         checks.append(Check("panel_display", True, shown))
         rows = snapshot_svg(app, tmp)
         rendered = "".join(rows.values())
+        # Strong pin (review G9): the provider prefix glued to its
+        # separator (SVG rows carry &#160; entities, not spaces) and the
+        # definition entry's 1-based position only appear on panel entry
+        # lines -- a bare "references" substring could match message text.
         checks.append(Check(
-            "svg_shows_references", True, "references" in rendered,
+            "svg_shows_references", True,
+            "references&#160;|" in rendered and "mathutil.txt:1:5" in rendered,
         ))
         checks.append(Check(
             "svg_shows_file_name", True,

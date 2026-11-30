@@ -19,11 +19,14 @@ from textual.screen import Screen
 from yate.config import YateConfig
 from yate.editor_core.chunked import ChunkedBinaryFile
 from yate.editor_core.document import Document
-from yate.editor_core.project_search import FileMatch
 from yate.editor_sprites.characters import character_names
 from yate.editor_components.commandline import PromptBar
 from yate.editor_components.diff.screen import MAX_DIFF_LINES, DiffScreen
-from yate.editor_components.find_replace import FindReplaceScreen, RevealFn
+from yate.editor_components.find_replace import (
+    FindReplaceScreen,
+    RevealFn,
+    SearchResultsFn,
+)
 from yate.editor_components.hexview import HexScreen
 from yate.editor_components.manual import MarkdownDocScreen
 from yate.editor_components.modals import HelpScreen, OutputScreen
@@ -61,7 +64,7 @@ class OverlayFlows:
         execute_action: ActionRunner,
         run_command: Callable[[str], None],
         refresh: Callable[[], None],
-        on_search_results: Callable[[list[FileMatch]], None] | None = None,
+        on_search_results: SearchResultsFn | None = None,
     ) -> None:
         # Screen-stack verbs and the top-screen query, injected as bound
         # methods / callables by the editor (no App handle is held here).

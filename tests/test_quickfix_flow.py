@@ -9,7 +9,9 @@ panel, and every jump pushes exactly one jump-list entry.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import override
+from typing import cast, override
+
+from textual.events import Key
 
 from yate.config import YateConfig
 from yate.editor_components.find_replace import RevealFn
@@ -18,6 +20,23 @@ from yate.editor_core import Document
 from yate.editor_core.project_search import FileMatch, LineMatch
 from yate.flows.quickfix_flows import QuickFixFlows
 from yate.session import EditorSession, QuickFixEntry, QuickFixList
+
+
+class _StubKey:
+    """A stand-in for ``textual.events.Key`` recording consumption."""
+
+    def __init__(self, key: str) -> None:
+        self.key = key
+        self.stop_called = False
+        self.prevent_default_called = False
+
+    def stop(self) -> None:
+        """Mirror ``Message.stop``."""
+        self.stop_called = True
+
+    def prevent_default(self) -> None:
+        """Mirror ``Message.prevent_default``."""
+        self.prevent_default_called = True
 
 
 class _RecordingPanel(QuickFixPanel):
@@ -209,6 +228,9 @@ def test_failed_reveal_leaves_jump_stacks_untouched() -> None:
     assert any("cannot open" in message for message in h.messages)
     assert h.refreshes == []
     assert h.visible is True
+    # The failed jump still repaints once: the cursor moved (step before
+    # jump_to), and the panel highlight must follow it (review G7).
+    assert h.paints == [1, 1]
 
 
 def test_false_reveal_reports_error_and_pushes_nothing() -> None:
@@ -228,6 +250,8 @@ def test_false_reveal_reports_error_and_pushes_nothing() -> None:
     assert h.session.jumps.stacks() == before
     assert any("cannot open" in message for message in h.messages)
     assert h.refreshes == []
+    # Same G7 contract as the OSError path: the moved cursor repaints.
+    assert h.paints == [1, 1]
 
 
 def test_empty_batch_from_one_provider_keeps_panel_visible() -> None:
@@ -252,6 +276,21 @@ def test_empty_list_next_and_prev_report_empty_state() -> None:
     assert h.messages == ["no quickfix entries", "no quickfix entries"]
     assert h.reveals == []
     assert h.session.jumps.stacks()[0] == []
+
+
+def test_panel_enter_reports_the_selected_index_to_on_pick() -> None:
+    """The panel's enter key hands the current selection to the pick seam."""
+    h = _Harness()
+    h.flow.set_results(
+        "diagnostics",
+        [_entry("diagnostics", "d1", 0), _entry("diagnostics", "d2", 1)],
+        "diags",
+    )
+    h.flow.next()  # selection -> 1
+    stub = _StubKey("enter")
+    h.panel.on_key(cast(Key, cast(object, stub)))
+    assert h.picked == [h.flow.selected] == [1]
+    assert stub.stop_called
 
 
 def test_missing_hit_line_gets_no_preview_label() -> None:

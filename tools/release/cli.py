@@ -453,13 +453,20 @@ def release(
             repo, version, push_branch, no_push=no_push, dry_run=False,
             state=state,
         )
-    except (RuntimeError, OSError, ValueError, KeyboardInterrupt) as exc:
+    except (RuntimeError, OSError, ValueError) as exc:
         # GitError subclasses RuntimeError, so fetch/push failures land here;
-        # changelog write failures raise OSError and a mid-run Ctrl+C raises
-        # KeyboardInterrupt -- every one of them must trigger the rollback.
+        # changelog write failures raise OSError -- both trigger the rollback
+        # and the controlled exit 1.
         return _abort_with_rollback(
             repo, exc, version, push_branch, orig_head, snapshots, state
         )
+    except KeyboardInterrupt as exc:
+        # Ctrl+C: roll back, then re-raise so the process dies with the
+        # conventional 130 exit code (plan M4 semantics, review D-11).
+        _abort_with_rollback(
+            repo, exc, version, push_branch, orig_head, snapshots, state
+        )
+        raise
     print(f"release v{version} complete")
     return 0
 

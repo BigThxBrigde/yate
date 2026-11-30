@@ -17,6 +17,7 @@ Usage in a merge/diff viewer::
 from __future__ import annotations
 
 import difflib
+import unicodedata
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
@@ -111,23 +112,41 @@ def diff_lines(a: Sequence[str], b: Sequence[str]) -> DiffResult:
     )
 
 
-#: Longest line pair still diffed character by character.  The matcher is
+def _display_width(text: str) -> int:
+    """Rendered column count of *text*: tabs expand to 8 cells, wide chars take 2."""
+    # Fixed 8-column tab expansion, deliberately independent of the buffer's
+    # configurable tab_width (review G11): this only gates the character-level
+    # word-diff fallback, so a conservative bound is all that matters here.
+    expanded = text.expandtabs(8)
+    return sum(
+        2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+        for ch in expanded
+    )
+
+
+#: Longest line pair still diffed character by character, measured in
+#: *display columns* (tab-expanded, wide chars counted as 2 -- review M7:
+#: a character count let a tab- or CJK-dense line reach tens of thousands
+#: of rendered columns under the same cap).  The matcher is
 #: O(len(a) * len(b)) and runs on the UI loop; beyond this bound the caller
 #: gets whole-line ranges instead (the hunk is already a replace pair), so a
-#: minified or generated long line cannot freeze the screen.
-MAX_DIFF_WORD_CHARS: int = 2000
+#: minified or generated long line cannot freeze the screen.  500 (was
+#: 2000) also bounds whitespace-dense pairs: a 1999-char pair cost ~385 ms
+#: and 200 such pairs froze the UI for ~77 s (review D-15).
+MAX_DIFF_WORD_CHARS: int = 500
 
 
 def diff_words(a: str, b: str) -> tuple[list[tuple[int, int]], list[tuple[int, int]]]:
     """Compute intra-line highlight ranges for a pair of single lines.
 
     Character-level ``SequenceMatcher`` (``autojunk=False`` for the same
-    reason as :func:`diff_lines`) for lines up to :data:`MAX_DIFF_WORD_CHARS`;
-    longer lines get whole-line ranges without running the matcher.  Returns
-    the non-equal ``(start, end)`` character spans (half-open) for each side,
-    ready to be rendered as intra-line highlight ranges on a replace hunk.
+    reason as :func:`diff_lines`) for lines whose rendered width is up to
+    :data:`MAX_DIFF_WORD_CHARS` display columns; wider lines get whole-line
+    ranges without running the matcher.  Returns the non-equal
+    ``(start, end)`` character spans (half-open) for each side, ready to be
+    rendered as intra-line highlight ranges on a replace hunk.
     """
-    if max(len(a), len(b)) > MAX_DIFF_WORD_CHARS:
+    if max(_display_width(a), _display_width(b)) > MAX_DIFF_WORD_CHARS:
         return ([(0, len(a))] if a else []), ([(0, len(b))] if b else [])
     matcher = difflib.SequenceMatcher(None, a, b, autojunk=False)
     a_ranges: list[tuple[int, int]] = []

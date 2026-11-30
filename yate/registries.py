@@ -18,8 +18,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from yate.editor_core.buffer import BufferReadOnlyError
-from yate.keymaps.base import ActionContext
+from yate.keymaps.base import DOMAIN_ERRORS, ActionContext
 from yate.logs import tracing
 
 #: A ``:`` command handler: receives the raw argument string.
@@ -83,7 +82,7 @@ class ActionRegistry:
             return False
         try:
             action.func(ctx)
-        except BufferReadOnlyError:
+        except DOMAIN_ERRORS:
             # A domain error with an existing caller-side handler (the
             # read-only notice); keep that contract intact.
             raise

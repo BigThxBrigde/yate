@@ -203,10 +203,9 @@ class QuickFixEntry:
 
 
 class QuickFixList:
-    """Session-level quickfix result set: per-provider batches plus a
-    cursor (L1, pure data -- no widget, document, callback or server
-    reference).
+    """Session-level quickfix result set with a cursor.
 
+    L1 pure data -- no widget, document, callback or server reference.
     Producers call :meth:`replace` with a provider tag; entries of the
     same provider are dropped before the new batch is appended, so
     refreshes never duplicate rows.  :meth:`step` wraps around at both
@@ -232,7 +231,12 @@ class QuickFixList:
         at = min(starts) if starts else len(kept)
         kept[at:at] = list(entries)
         self.entries = tuple(kept)
-        self.label = label
+        # An empty batch must not relabel the surviving set (review G8);
+        # the label clears only when the whole list ends up empty.
+        if entries:
+            self.label = label
+        elif not self.entries:
+            self.label = ""
         if self.selected >= len(self.entries):
             self.selected = 0
 
@@ -260,7 +264,7 @@ class QuickFixList:
         return self.entries[self.selected]
 
     def snapshot(self) -> tuple[QuickFixEntry, ...]:
-        """A copy of the current entries in display order."""
+        """The current entries in display order (the immutable tuple itself)."""
         return self.entries
 
 
@@ -435,9 +439,8 @@ class EditorSession:
     ) -> None:
         """Record the position a jump leaves behind (the single push contract).
 
-        Defaults capture the active document's cursor.  Jump producers --
-        mark jumps and ``:42``/ctrl-g line jumps -- call only this; the
-        stacks are L1-internal.
+        Defaults capture the active document's cursor.  All jump-producing
+        flows call only this; the stacks are L1-internal.
         """
         origin_doc = doc if doc is not None else self.doc
         r = origin_doc.buffer.row if row is None else row

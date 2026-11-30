@@ -490,6 +490,31 @@ def test_buffer_completions_trims_to_sixty_four_items() -> None:
     assert len(items) == 64
 
 
+def test_buffer_completions_path_items_survive_a_word_flood(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Words never evict path candidates: paths claim their slots first (M2)."""
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "mod.py").write_text("", encoding="utf-8")
+    # Simulate a word scan that also yields path-shaped matches: 80 of
+    # them would fill MAX_ITEMS and the final trim would drop every path.
+    flood = {f"pkg/mo{i:03d}" for i in range(80)}
+
+    def _flooded_words(buf: TextBuffer, exclude_row: int) -> set[str]:
+        return set(flood)
+
+    monkeypatch.setattr(completion, "_words_from_buffer", _flooded_words)
+    items, prefix, _start = completion.buffer_completions(
+        TextBuffer("open pkg/mo"), row=0, col=11, base_dir=tmp_path
+    )
+    assert prefix == "pkg/mo"
+    assert len(items) == 64
+    paths = [item for item in items if item.detail == "path"]
+    assert [item.insert_text for item in paths] == ["pkg/mod.py"]
+    words = [item for item in items if item.detail == "word"]
+    assert len(words) == 63
+
+
 # --- controller dismissal (S30) ---------------------------------------------
 
 

@@ -18,6 +18,7 @@ spawning a real language server.
 from __future__ import annotations
 
 import asyncio
+import copy
 import enum
 import os
 from collections.abc import Awaitable, Callable
@@ -605,8 +606,11 @@ class LspClient:
                 else None
             )
             settings = cast(dict[str, Any], self.config.settings or {})
+            # Deep copy: a shallow ``dict(settings)`` shares nested tables
+            # (env / python.analysis.*) across the per-item responses, so a
+            # server mutating one entry would corrupt the others (review M6).
             result = (
-                [dict(settings) for _ in cast(list[object], items)]
+                [copy.deepcopy(settings) for _ in cast(list[object], items)]
                 if isinstance(items, list) and items
                 else [settings]
             )

@@ -503,9 +503,35 @@ def buffer_completions(
     for word in candidates:
         if word.lower().startswith(needle) and word != prefix:
             seen.add(word)
+    # 2) filesystem entries (only when the prefix looks like a path).
+    # Built before the words so they claim their slots first: a path-looking
+    # prefix means the user is typing a path, and a word set that fills
+    # MAX_ITEMS would otherwise push every path candidate out of the final
+    # trim (review M2).
+    path_items: list[Completion] = []
+    if is_path:
+        for candidate in _path_completions(prefix, base_dir):
+            if candidate == prefix:
+                continue
+            path_items.append(
+                Completion(
+                    label=Path(candidate).name + ("/" if candidate.endswith("/") else ""),
+                    insert_text=candidate,
+                    detail="path",
+                    kind=_KIND_FILE,
+                    range_start_row=row,
+                    range_start_col=start_col,
+                    range_end_row=row,
+                    range_end_col=col,
+                )
+            )
+        path_items = path_items[:MAX_ITEMS]
+
     # Materialise only the visible top-k: sorting every matching word and
-    # building a Completion for each was O(matches) on every refresh.
-    for word in heapq.nsmallest(MAX_ITEMS, seen):
+    # building a Completion for each was O(matches) on every refresh.  The
+    # budget is what the reserved path items leave, so the total stays
+    # within MAX_ITEMS without a post-hoc trim.
+    for word in heapq.nsmallest(MAX_ITEMS - len(path_items), seen):
         items.append(
             Completion(
                 label=word,
@@ -518,24 +544,5 @@ def buffer_completions(
                 range_end_col=col,
             )
         )
-
-    # 2) filesystem entries (only when the prefix looks like a path)
-    if is_path:
-        for candidate in _path_completions(prefix, base_dir):
-            if candidate == prefix:
-                continue
-            items.append(
-                Completion(
-                    label=Path(candidate).name + ("/" if candidate.endswith("/") else ""),
-                    insert_text=candidate,
-                    detail="path",
-                    kind=_KIND_FILE,
-                    range_start_row=row,
-                    range_start_col=start_col,
-                    range_end_row=row,
-                    range_end_col=col,
-                )
-            )
-
-    # trim to a sane limit (the popup caps visible rows anyway)
-    return items[:MAX_ITEMS], prefix, start_col
+    items.extend(path_items)
+    return items, prefix, start_col

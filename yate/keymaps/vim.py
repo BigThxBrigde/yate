@@ -62,6 +62,13 @@ from yate.services.clipboard import copy_text, paste_text
 #: spinning the UI thread for an effectively unbounded number of iterations.
 _MAX_COUNT: int = 100_000
 
+#: Smaller bound for one ``p``/``P`` repetition: each paste rewrites every
+#: line after the cursor, so the loop is O(count * lines) and even
+#: :data:`_MAX_COUNT` would still spin the UI thread for ~1 s on a large
+#: buffer (review M8 / D-15).  A bigger typed count is clamped, not
+#: rejected; the macro replay path keeps its own count warning.
+_MAX_PASTE_REPEAT: int = 1_000
+
 
 class VimMode(str, Enum):
     """The modal states the vim keymap dispatches on."""
@@ -105,10 +112,19 @@ _FUNCTION_KEYS: frozenset[str] = frozenset(parse_key(f"<f{i}>") for i in range(1
 #: Raw alt keys consumed before mode dispatch so the jump-list / marks /
 #: quickfix bindings answer in every vim mode and drop any half-finished
 #: chord (issue IKUOCI, same shape as the ctrl+/ and _FUNCTION_KEYS
-#: branches).
+#: branches).  Legacy terminals coalesce a fast ESC+letter into one of
+#: these chords -- the parser reissues "\x1bj" as a single alt+j event
+#: after its 0.1 s escape delay -- so the chord can swallow an intended
+#: escape+motion; kitty-protocol terminals keep the two distinct.
 _NAVIGATION_KEYS: frozenset[str] = frozenset(
-    {JUMPLIST_BACK_KEY, JUMPLIST_FORWARD_KEY, MARKS_OVERLAY_KEY,
-     QUICKFIX_NEXT_KEY, QUICKFIX_PREV_KEY, QUICKFIX_PANEL_KEY}
+    {
+        JUMPLIST_BACK_KEY,
+        JUMPLIST_FORWARD_KEY,
+        MARKS_OVERLAY_KEY,
+        QUICKFIX_NEXT_KEY,
+        QUICKFIX_PREV_KEY,
+        QUICKFIX_PANEL_KEY,
+    }
 )
 
 #: Raw keys the hard-coded ``_handle_normal`` branches consume before the
@@ -694,16 +710,18 @@ class VimKeymap(Keymap):
             ch, backward, till = self.last_find
             if key == ",":
                 backward = not backward
-            for _ in range(n):
-                before = buf.cursor
-                self._resolve_find(
-                    ctx, ch, backward=backward, till=till,
-                    record=False, select=True,
-                )
-                if not backward and not till and buf.cursor != before:
-                    # forward inclusive repeat: cover the found char too
-                    row, col = buf.cursor
-                    buf.cursor = (row, min(col + 1, len(buf.lines[row])))
+            # One counted scan (review G13), then the forward-inclusive
+            # cover step the per-key repeats used to apply each hop: the
+            # selection ends one past the found char (vim ``3;`` in visual).
+            before = buf.cursor
+            self._resolve_find(
+                ctx, ch, backward=backward, till=till,
+                record=False, select=True, count=n,
+            )
+            if not backward and not till and buf.cursor != before:
+                # forward inclusive repeat: cover the found char too
+                row, col = buf.cursor
+                buf.cursor = (row, min(col + 1, len(buf.lines[row])))
             if self.mode == VimMode.VISUAL_LINE:
                 self._fix_linewise(buf)
             return True
@@ -1005,8 +1023,7 @@ class VimKeymap(Keymap):
                 self._clear_pending()
                 ui.message("no previous find")
                 return True
-            for _ in range(n):
-                self._repeat_find(ctx, key)
+            self._repeat_find(ctx, key, count=n)
             return True
 
         if key == "x":
@@ -1023,14 +1040,14 @@ class VimKeymap(Keymap):
             self._exit_multi(buf)
             reg = self._take_named_register()
             self._prime_paste(buf, reg)
-            for _ in range(self._take_count()):
+            for _ in range(min(self._take_count(), _MAX_PASTE_REPEAT)):
                 buf.paste(below=True, named=reg)
             return True
         if key == "P":
             self._exit_multi(buf)
             reg = self._take_named_register()
             self._prime_paste(buf, reg)
-            for _ in range(self._take_count()):
+            for _ in range(min(self._take_count(), _MAX_PASTE_REPEAT)):
                 buf.paste(below=False, named=reg)
             return True
         if key == "u":
@@ -1354,18 +1371,25 @@ class VimKeymap(Keymap):
             self._enter_insert(ui)
 
     def _find_target(
-        self, ctx: ActionContext, ch: str, backward: bool, till: bool
+        self,
+        ctx: ActionContext,
+        ch: str,
+        backward: bool,
+        till: bool,
+        count: int | None = None,
     ) -> Pos | None:
         """Locate the counted occurrence of *ch* on the cursor row.
 
         The count is the operator count times the motion count (vim ``2dfx``
-        deletes through the second ``x``).  ``None`` when the row has fewer
-        matches, in which case nothing moves.
+        deletes through the second ``x``), or the explicit *count* a ``;`` /
+        ``,`` repeat passes in -- one ``find_char`` scan instead of one per
+        repeat (review G13).  ``None`` when the row has fewer matches, in
+        which case nothing moves.
         """
         buf = ctx.buffer
         motion_typed = self._typed_count()
         self.count_str = ""
-        n = (self.op_count or 1) * (motion_typed or 1)
+        n = count if count is not None else (self.op_count or 1) * (motion_typed or 1)
         col = find_char(buf.lines[buf.row], buf.col, ch, count=n, backward=backward, till=till)
         if col is None:
             return None
@@ -1380,6 +1404,7 @@ class VimKeymap(Keymap):
         till: bool,
         record: bool = True,
         select: bool = False,
+        count: int | None = None,
     ) -> None:
         """Complete a find-char prefix: move, or run the pending operator.
 
@@ -1388,11 +1413,12 @@ class VimKeymap(Keymap):
         (vim ``dfx`` / ``dFx``); *record* is ``False`` for ``;``/`,` repeats
         so the direction flip on ``,` never rewrites the stored find.
         Visual callers pass ``select=True`` so the motion extends the
-        selection instead of collapsing it.
+        selection instead of collapsing it.  *count* overrides the typed
+        occurrence count for a ``;``/`,` repeat (review G13).
         """
         op = self.op
         reg = self.op_register
-        target = self._find_target(ctx, ch, backward, till)
+        target = self._find_target(ctx, ch, backward, till, count=count)
         self.prefix = None
         self._clear_operator()
         if target is None:
@@ -1412,14 +1438,22 @@ class VimKeymap(Keymap):
             # [cursor, target] inclusive -> half-open [cursor, target+1)
             self._apply_span(ctx, op, buf.cursor, (buf.row, target[1] + 1), reg=reg)
 
-    def _repeat_find(self, ctx: ActionContext, key: str) -> None:
-        """Re-run the last find: ``;`` keeps its direction, ``,`` flips it."""
+    def _repeat_find(self, ctx: ActionContext, key: str, count: int = 1) -> None:
+        """Re-run the last find: ``;`` keeps its direction, ``,`` flips it.
+
+        *count* is the typed repeat count: the occurrence is located in one
+        ``find_char`` scan (review G13), matching vim's ``3;`` semantics --
+        the third occurrence from the cursor, not three separate searches
+        whose intermediate ``t``-style failures would abort the repeat.
+        """
         if self.last_find is None:
             return
         ch, backward, till = self.last_find
         if key == ",":
             backward = not backward
-        self._resolve_find(ctx, ch, backward=backward, till=till, record=False)
+        self._resolve_find(
+            ctx, ch, backward=backward, till=till, record=False, count=count
+        )
 
     def _resolve_replace(self, ctx: ActionContext, ch: str) -> None:
         """Complete ``r{char}``: swap *count* chars for *ch*, or report.
