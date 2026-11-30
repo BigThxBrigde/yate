@@ -434,7 +434,7 @@ BANNED_COMMENT_RANGES: tuple[tuple[int, int], ...] = (
 )
 
 #: Existing non-ASCII code comments kept as live negative samples
-#: (2026-10-18 measurement, 6 sites).  Each entry cites a docstring that
+#: (5 sites after the probes removal).  Each entry cites a docstring that
 #: *quotes* something rather than writing prose in Chinese: a rule section
 #: number, a generated marker string, or observed evidence.  Keyed by
 #: ``yate/``-relative or repository-relative path plus the owning symbol
