@@ -37,6 +37,7 @@ from yate.flows.completion_flows import CompletionFlows
 from yate.flows.document_flows import DocumentFlows
 from yate.flows.extension_flows import ExtensionFlows
 from yate.flows.file_manager_flows import FileManagerFlows
+from yate.flows.git_flows import GitFlows
 from yate.flows.hover_flows import HoverFlows
 from yate.flows.lsp_navigation_flows import LspNavigationFlows
 from yate.flows.lsp_sync import LspSync
@@ -56,10 +57,12 @@ from yate.keymaps.vsc import VscKeymap
 from yate.registries import ActionRegistry, CommandRegistry
 from yate.services.events import EventHub
 from yate.services.extensions import ExtensionAPI, ExtensionLoader
+from yate.services.git import GitService
 from yate.services.workspace import Workspace
 from yate.session import EditorSession, QuickFixList
 
 __all__ = [
+    "_build_git_flows",
     "_build_key_ui",
     "_build_macro_flows",
     "_build_models",
@@ -139,6 +142,30 @@ def _build_macro_flows(ed: yate.editor.Editor) -> None:
     )
 
 
+def _build_git_flows(ed: yate.editor.Editor) -> None:
+    """Build the passive git service and its polling flow (L0 + L3 pair).
+
+    The repaint callbacks are lambdas that dereference the widgets lazily:
+    the flows are built before ``_build_widgets``, and the callbacks only
+    fire after mount (chunked_flows injection shape, lines 88-94).
+    """
+    git = GitService(workspace_root=lambda: ed.workspace.root)
+    ed.git_flows = GitFlows(
+        git,
+        ed.config,
+        ed.events,
+        spawn=ed.app.run_worker,
+        mounted=lambda: ed.mounted,
+        refresh_status=lambda: ed.status_bar.refresh_status(),
+        refresh_views=ed.refresh_ui,
+        refresh_explorer=lambda: ed.explorer_tree.refresh_git_colors(),
+        # The "no folder open" guard mirrors the service's own provider: the
+        # service keeps its lambda private, so the flow reads the same
+        # editor-owned callable (see GitFlows.__init__).
+        workspace_root=lambda: ed.workspace.root,
+    )
+
+
 def _build_widgets(ed: yate.editor.Editor) -> None:
     """Create the widget tree members and keep the references ops need."""
     ed.prompt_bar = PromptBar(
@@ -174,6 +201,7 @@ def _build_widgets(ed: yate.editor.Editor) -> None:
         ed.workspace,
         ed.prompt_bar,
         focus_editor=ed.focus_editor,
+        status_of=lambda path: ed.git_flows.kind_for(path),
         id="explorer",
     )
     def _extension_segment_rows(
@@ -191,6 +219,7 @@ def _build_widgets(ed: yate.editor.Editor) -> None:
         extension_segments=_extension_segment_rows,
         loaded_extensions=lambda: len(ed.extension_loader.loaded),
         recording_label=lambda: ed.session.macro.recording_label(),
+        git_segment=ed.git_flows.status_segment,
         id="statusbar",
     )
     ed.which_key_panel = WhichKeyPanel(id="which-key")
@@ -378,6 +407,7 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
         mounted=lambda: ed.mounted,
         focus_editor=ed.focus_editor,
         config=ed.config,
+        git_kind=lambda path: ed.git_flows.kind_for(path),
     )
     ed.lsp_sync = LspSync(
         spawn=ed.app.run_worker,

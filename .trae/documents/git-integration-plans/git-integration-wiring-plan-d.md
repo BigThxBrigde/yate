@@ -264,3 +264,19 @@ fake runner 注入需经构造参数——**若 pilot 构造无法注入 runner�
   用例 `test_root_change_clears_state` 锁定）。
 - 风险：editor.py 行数超注记 → #46 兜底，同 commit 回填。
 - 回滚：revert 本提交（flows/接线/规则注记/行数表一体），plan-a/b/c 端点缺省 None 自动回到零感知状态。
+
+## 七、执行期偏差与主代理裁决（2026-12-01，wave-3）
+
+1. GitFlows 未注入 session/message（计划草图列出但正文未用，死参数删除）；新增
+   workspace_root provider 注入——已落地 git.py 将 provider 存为私有，无公开访问器，
+   注入同源 lambda 是不改 L0 的唯一合规路径（pyright reportPrivateUsage）。
+2. 快照比较用 `==` 而非草图 `is`：git.py refresh() 每次返回新 RepoState，`is` 永不
+   短路；计划用例 `test_refresh_skips_repaint_on_identical_state` 语义按值相等落地。
+3. spawn/mounted 之后加 `*` keyword-only（工厂本就以关键字传参，防位置错误）。
+4. `tests/test_editor_compose.py::test_editor_compose_exports_six_factories` 断言
+   恰 6 工厂，新增 `_build_git_flows` 后为 7。主代理裁决：expected 集合补入、
+   用例 docstring six→seven、`test_editor_imports_factories_from_compose` 循环补名；
+   该文件并入 plan-d 提交面。
+5. git_flows.py:74 注释 `issue §二` → `issue IKZ3YP`（守卫 #34 ASCII 拦截）。
+
+主代理独立复核：pyright 零诊断；定向与 test_architecture 49 passed。

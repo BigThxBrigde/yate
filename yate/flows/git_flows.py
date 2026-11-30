@@ -1,0 +1,142 @@
+"""Git status polling flow: drives the L0 GitService from the event loop.
+
+Passive visualization only (issue IKZ3YP): never writes the repo, never
+touches buffer content.  The blocking subprocess work runs inside an async
+worker via ``asyncio.to_thread`` (chunked_flows precedent), so the input
+thread is never blocked; the interval timer is owned by ``Editor`` (L3,
+IdleTracker shape) and cancelled on unmount.
+
+State fan-out: a refresh that changed the cached snapshot repaints the
+status bar, the editor views and the explorer tree through injected
+callbacks -- this module never names a widget (no ``editor_components``
+import, so R11 needs no ``UI_FROZEN_FILES`` key).  DOCUMENT_SAVED /
+DOCUMENT_ACTIVATED ride the same :meth:`poll` entry point for an instant
+refresh after a save or a tab switch; poll self-guards (enabled / rooted /
+not already in flight), so a burst of events cannot stack spawns on top
+of a pending tick.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from pathlib import Path
+
+from yate.config import YateConfig
+from yate.editor_core import Document
+from yate.flows import SpawnFn, StateQuery
+from yate.logs import tracing
+from yate.services.events import (
+    DocumentActivated,
+    DocumentSaved,
+    EditorEvent,
+    EventHub,
+)
+from yate.services.git import (
+    GitFileKind,
+    GitSegment,
+    GitService,
+    LineMarks,
+    RepoState,
+)
+
+log = tracing.get_logger(__name__)
+
+
+class GitFlows:
+    """Polls git, fans state changes out through injected repaint callbacks."""
+
+    def __init__(
+        self,
+        git: GitService,
+        config: YateConfig,
+        events: EventHub,
+        spawn: SpawnFn,
+        mounted: StateQuery,
+        *,
+        refresh_status: Callable[[], None],
+        refresh_views: Callable[[], None],
+        refresh_explorer: Callable[[], None],
+        workspace_root: Callable[[], Path | None],
+    ) -> None:
+        self._git = git
+        self._config = config
+        self._spawn = spawn
+        self._mounted = mounted
+        self._refresh_status = refresh_status
+        self._refresh_views = refresh_views
+        self._refresh_explorer = refresh_explorer
+        # The workspace root provider mirrors the GitService's own lambda:
+        # the service keeps its provider private, so the "no folder open"
+        # guard reads the same editor-owned callable.
+        self._workspace_root = workspace_root
+        # One async worker ceiling: a tick while the previous refresh is
+        # still running is dropped (issue IKZ3YP hard constraint 3).
+        self._in_flight = False
+        # Last snapshot applied to the chrome; value-compared (the service
+        # re-parses every refresh, so two identical polls never share an
+        # object -- identity would never short-circuit).
+        self._last_state: RepoState | None = None
+        # subscribe here; keep both unsubscribe thunks for close()
+        self._unsubs: tuple[Callable[[], None], Callable[[], None]] = (
+            events.subscribe(EditorEvent.DOCUMENT_SAVED, self._on_saved),
+            events.subscribe(EditorEvent.DOCUMENT_ACTIVATED, self._on_activated),
+        )
+
+    def poll(self) -> None:
+        """Interval tick: skip unless enabled, rooted and idle; else spawn."""
+        if not self._config.git_enable or self._in_flight:
+            return
+        if self._workspace_root() is None:
+            return
+        self._in_flight = True
+        self._spawn(
+            self._refresh_and_apply(),
+            group="git",
+            exclusive=True,
+            exit_on_error=False,
+        )
+
+    async def _refresh_and_apply(self) -> None:
+        """Worker body: blocking refresh off-loop, repaint on-loop."""
+        try:
+            state = await asyncio.to_thread(self._git.refresh)
+        finally:
+            self._in_flight = False
+        if not self._mounted():
+            return
+        if state == self._last_state:
+            # Identical snapshot (both ``None`` included): zero repaint cost.
+            return
+        self._last_state = state
+        log.debug("git snapshot changed; repainting chrome")
+        self._refresh_status()
+        self._refresh_views()
+        self._refresh_explorer()
+
+    def status_segment(self) -> GitSegment | None:
+        """Status-bar chip (``None`` when disabled or no repo state)."""
+        return self._git.segment() if self._config.git_enable else None
+
+    def line_marks(self, doc: Document) -> LineMarks | None:
+        """Gutter marks for *doc* (``None`` for a pathless / disabled doc)."""
+        if not self._config.git_enable or doc.path is None:
+            return None
+        return self._git.line_marks(doc.path)
+
+    def kind_for(self, path: Path) -> GitFileKind | None:
+        """Tree coloring lookup (``None`` when disabled / outside a repo)."""
+        return self._git.kind_for(path) if self._config.git_enable else None
+
+    def close(self) -> None:
+        """Unsubscribe event hooks (called from Editor.on_unmount)."""
+        for unsub in self._unsubs:
+            unsub()
+
+    def _on_saved(self, payload: DocumentSaved) -> None:
+        """Save hook: refresh now (poll drops ticks while already in flight)."""
+        self.poll()
+
+    def _on_activated(self, payload: DocumentActivated) -> None:
+        """Activation hook: the newly shown file may carry a new status."""
+        self.poll()

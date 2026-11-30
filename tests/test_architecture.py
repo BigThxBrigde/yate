@@ -393,7 +393,8 @@ MAX_SOURCE_LINES: int = 800
 #: registered per section 3.7.
 #: 2026-11-30 post-merge re-measure (single current-value note, M19: the
 #: numbers now live in ``SIZE_EXEMPT_LINE_COUNTS`` below -- ``vim.py`` 1771,
-#: ``editor.py`` 881, ``editor_lsp/manager.py`` 1249).
+#: ``editor.py`` 881, ``editor_lsp/manager.py`` 1249).  2026-11-30
+#: git-integration plan-d re-measure: ``editor.py`` 907 lines.
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -415,7 +416,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1249,
-    "editor.py": 881,
+    "editor.py": 907,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
