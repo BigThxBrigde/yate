@@ -295,3 +295,20 @@ worker 晚于 0.3s 即可 flake。同文件已有 `wait_until` 先例。修：mo
   只存文件名不存行数，守卫不受影响，规则文本建议随下次修改同步。
 - 架构守卫实测 36 条，与规则 §六 的 36 条清单一致。
 - 全量门禁命令与 CI 口径一致（`-n auto` / `--jobs 4`）；本次全部一次通过，无并行时序失败。
+
+## 九、2026-11-30 复核销账（review-closure sweep）
+
+用户触发遗留清账轮后，主代理对上文 38 项（18 WARNING + 20 SUGGESTION）在当前
+master 树逐条回读源码独立复核：**38/38 全部已修复，无仍成立项**。修复主体为
+2026-10-22 起的 `fix/global-review-fixes` 修复轮（总纲
+[global-review-fixes-plans/overview.md](../documents/global-review-fixes-plans/overview.md)
+§六 追踪表 / §八 执行记录），此后多轮全仓评审亦覆盖了部分热点。
+
+逐条证据表（文件:行号级，共 38 行）见
+[global-review-closure-spec.md](../documents/global-review-closure-spec.md) §2.1，
+其中：W-01 `yaterc_options.py` filetypes 三段 strip、W-02 独立 `_confirm_replaced`
+计数器、W-16 `yxp --force` 仅删名称匹配的 scaffold、S-08 `find_replace.py`
+worker 期计算显示标签（代码注释明标 S-08）等关键项均在当前源码直接可见。
+
+本轮为纯文档销账（零产品代码改动），索引 #46 行同步更新为 ✅；
+执行偏离登记见该规格 §6。
