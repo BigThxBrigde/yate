@@ -26,6 +26,7 @@ from yate.editor_lsp import Diagnostic
 from yate.editor_lsp.manager import LspManager
 from yate.keymaps.registry import KeymapSet
 from yate.paths import load_tcss
+from yate.services.git import LineMarks
 from yate.session import EditorSession, Leaf
 
 from yate.editor_components import theme
@@ -100,6 +101,7 @@ class EditorView(ScrollView, HighlightMixin):
         handle_mouse: Callable[[MouseEvent], bool] | None = None,
         ensure_row: Callable[[int], None] | None = None,
         wrap_enabled: Callable[[], bool] | None = None,
+        git_marks: Callable[[Document], LineMarks | None] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -126,6 +128,9 @@ class EditorView(ScrollView, HighlightMixin):
         self._wrap_enabled: Callable[[], bool] = (
             (lambda: False) if wrap_enabled is None else wrap_enabled
         )
+        #: Git line marks for the gutter (pull model); ``None`` (unwired /
+        #: outside a repo / untracked) keeps the zero-overhead plain render.
+        self._git_marks = git_marks
         #: Display-line geometry for soft wrap (:class:`WrapLayout`, plan A):
         #: identity mapping while off, refreshed per frame against its
         #: ``(content_version, text_w, enabled, document)`` cache key.
@@ -647,6 +652,21 @@ class EditorView(ScrollView, HighlightMixin):
         else:
             mark = " "
             num_color = t.accent if is_current else t.fg_dim
+        # the git change mark fills the blank diagnostic cell only (the
+        # gutter is one mark cell wide: diagnostics win, never two marks).
+        # A deleted line is gone from the buffer, so the service reports
+        # the row after the gap; clamp it to the last row (EOF deletions).
+        git_color = num_color
+        if mark == " " and self._git_marks is not None:
+            marks = self._git_marks(self.doc)
+            if marks is not None:
+                last = buf.line_count - 1
+                if logical_y in marks.added:
+                    mark, git_color = "\u2503", t.green
+                elif logical_y in marks.modified:
+                    mark, git_color = "\u2503", t.yellow
+                elif any(min(r, last) == logical_y for r in marks.deleted):
+                    mark, git_color = "\u2503", t.orange
         # the line number only on the logical row's first display row;
         # continuation rows keep the number column blank (same width)
         if span.continuation == 0:
@@ -657,7 +677,7 @@ class EditorView(ScrollView, HighlightMixin):
             color=num_color, bold=is_current, bgcolor=line_bg or t.bg,
         )
         mark_style = Style(
-            color=t.red if line_error else (t.yellow if line_warn else num_color),
+            color=t.red if line_error else (t.yellow if line_warn else git_color),
             bgcolor=line_bg or t.bg, bold=True,
         )
         segments.append(Segment(" ", Style(bgcolor=line_bg or t.bg)))

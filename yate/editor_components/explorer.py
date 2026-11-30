@@ -20,6 +20,7 @@ from textual.widgets.tree import TreeNode
 
 from yate.logs import tracing
 from yate.paths import load_tcss
+from yate.services.git import GitFileKind
 from yate.services.workspace import IGNORED_NAMES, Workspace
 from yate.session import EditorSession
 
@@ -32,6 +33,23 @@ from yate.editor_components.scrollbars import apply_scrollbar_theme, apply_slim_
 NodeData = Path | None
 
 log = tracing.get_logger(__name__)
+
+
+def _git_name_style(kind: GitFileKind, t: theme.Theme) -> str:
+    """Rich style string for one git status kind.
+
+    Kept module-local (and mirrored by the file manager model's own table):
+    the two consumers each hold their mapping -- no shared type layer.
+    """
+    if kind is GitFileKind.ADDED:
+        return t.green
+    if kind in (GitFileKind.MODIFIED, GitFileKind.RENAMED):
+        return t.yellow
+    if kind is GitFileKind.UNTRACKED:
+        return t.orange
+    if kind is GitFileKind.UNMERGED:
+        return f"bold {t.red}"
+    return f"{t.red} strike"
 
 
 class ExplorerTree(Tree[NodeData]):
@@ -72,6 +90,7 @@ class ExplorerTree(Tree[NodeData]):
         open_path: Callable[[Path], None] | None = None,
         focus_editor: Callable[[], None],
         window_prefix: Callable[[Key], bool] | None = None,
+        status_of: Callable[[Path], GitFileKind | None] | None = None,
         **kwargs: Any,
     ) -> None:
         # The root node shows the open folder name; refresh_tree() fills it in.
@@ -82,6 +101,8 @@ class ExplorerTree(Tree[NodeData]):
         self.open_path = open_path
         self.focus_editor = focus_editor
         self.window_prefix = window_prefix
+        #: Git status lookup for tree coloring (``None`` = no coloring).
+        self.status_of = status_of
         self.show_root = True
         self.guide_depth = 2
         #: last node the user selected (opened); survives refresh_tree even
@@ -215,15 +236,27 @@ class ExplorerTree(Tree[NodeData]):
                     self._load_children(child, entry.path, expanded)
                     child.expand()
 
-    @staticmethod
-    def _label(path: Path, is_dir: bool, expanded: bool) -> Text:
+    def _label(self, path: Path, is_dir: bool, expanded: bool) -> Text:
         t = theme.active()
         name = path.name or str(path)
         icon = icon_for_path(name, is_dir, expanded)
+        git_style = self._git_style(path)
         text = Text()
         text.append(icon + " ", style=icon_color(name, is_dir, t.accent))
-        text.append(name, style=t.accent if is_dir else t.fg)
+        # a directory keeps its accent unless an aggregated child status
+        # hits (deleted files surface on their parent directory row);
+        # untracked directories aggregate to UNTRACKED the same way.
+        text.append(name, style=git_style or (t.accent if is_dir else t.fg))
         return text
+
+    def _git_style(self, path: Path) -> str | None:
+        """Rich style string for *path*'s git status (``None`` = clean)."""
+        if self.status_of is None:
+            return None
+        kind = self.status_of(path)
+        if kind is None:
+            return None
+        return _git_name_style(kind, theme.active())
 
     def _relabel(self, node: TreeNode[NodeData]) -> None:
         """Rebuild a directory node's label to match its expansion state.
@@ -289,6 +322,29 @@ class ExplorerTree(Tree[NodeData]):
                 node.label = Text(" no folder open", style=t.fg_dim)
             else:
                 node.label = Text("", style=t.fg_dim)
+            for child in node.children:
+                walk(child)
+
+        walk(self.root)
+        self.refresh()
+
+    def refresh_git_colors(self) -> None:
+        """Re-label every node in place after a git status change.
+
+        Reuses the :meth:`_retheme` walk body (each ``Path`` node's label is
+        rebuilt through :meth:`_label`, so directory rows pick up the
+        aggregated child status and file rows their own kind) without
+        touching the scrollbar palette, the background or the node
+        structure: the lightweight repaint for a refreshed status snapshot,
+        instead of the full :meth:`refresh_tree` rebuild that re-lists
+        every directory.
+        """
+
+        def walk(node: TreeNode[NodeData]) -> None:
+            if isinstance(node.data, Path):
+                node.label = self._label(
+                    node.data, node.data.is_dir(), node.is_expanded
+                )
             for child in node.children:
                 walk(child)
 

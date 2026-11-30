@@ -185,3 +185,19 @@
   （执行时 grep 确认，测试文件归 plan-c 回归面）。
 - 风险：screen.py 超 1017 后逼近更多注记漂移 → 两处表同 commit 回填，#46 兜底。
 - 回滚：revert 本提交即恢复四组件原行为（端点缺省 None，无跨计划耦合改动）。
+
+## 七、执行期偏差与主代理裁决（2026-11-30，wave-2）
+
+1. `tests/test_explorer.py::test_file_icons_use_fixed_seti_palette` 存在 4 处
+   `ExplorerTree._label(...)` 类级静态调用，`_label` 实例化后 TypeError。主代理裁决：
+   最小修复——该用例内构造未注入 `status_of` 的实例后走 `tree._label(...)`，
+   断言值不变（未注入树保持旧样式，正是本用例语义）；该文件因此并入 plan-c 提交面。
+2. view.py git 块前置 `git_color = num_color` 初始化（pyright strict possibly-unbound），
+   守卫条件与优先级语义与计划一致。
+3. 测试断言形态按 textual 8.2.8 现实落地（`bar.render()` 返回 Content、hex 比较、
+   gutter fixture 经 YateApp 构造）；语义与计划表格一致。
+4. explorer/model/statusbar 起点行数与计划登记漂移（542/387/314 vs 479/330/275，
+   前序波次所致），终值均 <800 不涉豁免；view.py 891→911、screen.py 1017→1030
+   两处表已回填（守卫 #46 绿）。
+
+主代理独立复核：11 个定向测试文件合跑全绿（160 passed）、pyright 零诊断、架构 49 passed。

@@ -29,6 +29,7 @@ from textual.widgets import Input, ListItem, ListView, Static
 from yate.config import FilePreviewConfig
 from yate.logs import tracing
 from yate.paths import load_tcss
+from yate.services.git import GitFileKind
 from yate.services.workspace import Entry, EntryStat, Workspace
 
 from yate.editor_components import theme
@@ -45,6 +46,7 @@ from yate.editor_components.file_manager.model import (
     count_children,
     filter_entries,
     format_status_text,
+    git_row_style,
     memory_key,
     next_sort,
     parent_and_siblings,
@@ -164,6 +166,7 @@ class FileManagerScreen(ModalScreen[None]):
         on_show_hidden_changed: Callable[[bool], None],
         fullscreen: bool = False,
         initial_dir: Path | None = None,
+        git_kind: Callable[[Path], GitFileKind | None] | None = None,
     ) -> None:
         """Store collaborators (R3: concrete collaborators and callbacks only).
 
@@ -172,7 +175,9 @@ class FileManagerScreen(ModalScreen[None]):
         or exits the app.  *on_renamed* / *on_deleted* / *on_show_hidden_changed*
         keep the editor session and the file tree in sync (M2 / m5);
         *initial_dir* defaults to the workspace root, then the cwd;
-        *fullscreen* adds the ``.fullscreen`` class.
+        *fullscreen* adds the ``.fullscreen`` class.  *git_kind* supplies
+        the git status for row coloring (``None`` = no coloring; drive
+        rows and paths outside a repo stay uncolored).
         """
         super().__init__()
         self.workspace = workspace
@@ -182,6 +187,7 @@ class FileManagerScreen(ModalScreen[None]):
         self.on_renamed = on_renamed
         self.on_deleted = on_deleted
         self.on_show_hidden_changed = on_show_hidden_changed
+        self.git_kind = git_kind
         if fullscreen:
             self.add_class("fullscreen")
         root = workspace.root
@@ -412,9 +418,13 @@ class FileManagerScreen(ModalScreen[None]):
         Child counts are computed once per directory and cached in
         ``_child_counts`` (``setdefault`` semantics), so filter keystrokes
         never rescan the file system; :meth:`action_refresh` drops the
-        cache (M3).
+        cache (M3).  Git status rows recolor the name span via the
+        injected ``git_kind`` callback; a missing callback, a path
+        outside the repo (drive rows included) and clean entries keep
+        the plain theme colors.
         """
-        accent = theme.active().accent
+        t = theme.active()
+        accent = t.accent
         for entry in self._entries:
             if entry.is_dir and entry.path not in self._child_counts:
                 self._child_counts[entry.path] = count_children(entry.path)
@@ -426,6 +436,9 @@ class FileManagerScreen(ModalScreen[None]):
                 entry.path in self._marked,
                 dir_child_count=self._child_counts.get(entry.path),
                 icon_palette=self._icon_palette,
+                git_style=git_row_style(
+                    self.git_kind(entry.path) if self.git_kind else None, t
+                ),
             )
             for entry in self._entries
         ]

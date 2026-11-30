@@ -410,8 +410,8 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 #: source; this map is the executable half of the two-way sync guard.
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
-    "editor_components/file_manager/screen.py": 1017,
-    "editor_components/view.py": 891,
+    "editor_components/file_manager/screen.py": 1030,
+    "editor_components/view.py": 911,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1249,

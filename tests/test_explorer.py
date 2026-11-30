@@ -499,11 +499,23 @@ def test_file_icons_use_fixed_seti_palette(tmp_path: Path) -> None:
     """File icons use the VS Code Seti palette regardless of the theme."""
     theme.set_theme("mocha")
     t = theme.active()
-    py_label = ExplorerTree._label(tmp_path / "a.py", False, False)
+    # git-integration plan-c: _label became an instance method (git coloring
+    # needs self._status_of); an un-injected tree keeps the legacy styles.
+    workspace = MagicMock()
+    workspace.root = None
+    tree = ExplorerTree(
+        EditorSession(YateConfig()),
+        workspace,
+        cast(Any, _FakePrompt()),
+        open_path=lambda path: None,
+        focus_editor=lambda: None,
+        window_prefix=lambda event: False,
+    )
+    py_label = tree._label(tmp_path / "a.py", False, False)
     assert py_label.spans[0].style == SETI_COLORS["blue"]
-    js_label = ExplorerTree._label(tmp_path / "a.js", False, False)
+    js_label = tree._label(tmp_path / "a.js", False, False)
     assert js_label.spans[0].style == SETI_COLORS["yellow"]
-    unknown = ExplorerTree._label(tmp_path / "x.xyz", False, False)
+    unknown = tree._label(tmp_path / "x.xyz", False, False)
     assert unknown.spans[0].style == ICON_COLOR_FALLBACK
-    folder = ExplorerTree._label(tmp_path / "d", True, False)
+    folder = tree._label(tmp_path / "d", True, False)
     assert folder.spans[0].style == t.accent  # folders follow the theme
