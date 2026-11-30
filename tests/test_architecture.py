@@ -885,8 +885,19 @@ def test_collaborators_keep_widget_coupling_frozen() -> None:
     """The ``flows/`` keys registered in ``UI_FROZEN_FILES`` are
     editor-level collaborators: each may drive its known widgets but never
     depend upward, and a new ``editor_components`` import must be added there
-    first (R11)."""
+    first (R11).  The scan covers every ``yate/flows/*.py`` module, not just
+    the registered keys (review G1): an unregistered flows file importing
+    ``editor_components`` is itself the violation."""
+    for path in sorted((YATE / "flows").glob("*.py")):
+        name = path.relative_to(YATE).as_posix()
+        allowed = UI_FROZEN_FILES.get(name, set())
+        for module in _yate_imports(path):
+            assert not _imports_upward(module), (path, module)
+            if module.startswith("yate.editor_components"):
+                assert module in allowed, (path, module)
     for name, allowed in UI_FROZEN_FILES.items():
+        if name.startswith("flows/"):
+            continue
         path = YATE / name
         for module in _yate_imports(path):
             assert not _imports_upward(module), (path, module)

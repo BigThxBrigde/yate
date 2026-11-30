@@ -7,7 +7,7 @@ same xdist worker whenever the autouse ``reset_theme_state`` fixture in
 pin that after M14 / D-16:
 
 * the fixture's own teardown half is driven as a generator: deleting the
-  reset call from ``reset_theme_state`` turns this red in every mode;
+  reset call from ``_theme_state_reset`` turns this red in every mode;
 * a two-test pair asserts the real ordering -- a theme leaked by the test
   above is gone when the next one starts.  Under ``--dist load`` the pair
   may land on separate workers, where the second assertion degrades to the
@@ -17,17 +17,16 @@ pin that after M14 / D-16:
   ``theme._listeners`` global.
 """
 
-# _theme_state_teardown is the module-private seam the fixture delegates to
-# (pytest 9 forbids calling fixtures directly, m24; the wiring test below
-# therefore advances the fixture's *original* generator -- its declared
-# _fixture_function -- one step past its yield: introspection, not a
-# fixture call).
+# _theme_state_reset is the module-private generator the autouse fixture
+# delegates to via ``yield from`` (review S4: the wiring test drives this
+# seam directly instead of introspecting pytest's private
+# ``_fixture_function``, which a pytest upgrade may rename).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations
 
 import pytest
-from conftest import _theme_state_teardown, reset_theme_state
+from conftest import _theme_state_reset, _theme_state_teardown
 from yate.editor_components import theme
 
 
@@ -49,16 +48,16 @@ def test_theme_state_is_reset_after_each_test() -> None:
 
 
 def test_fixture_teardown_half_restores_the_theme() -> None:
-    """The real fixture's teardown half restores the theme (M14 wiring pin).
+    """The fixture's generator body restores the theme (M14 wiring pin).
 
-    Driving ``reset_theme_state`` one step past its yield is exactly what
-    pytest runs in teardown; deleting the helper call from the fixture body
-    turns this red even when xdist splits the ordering pair below across
-    workers.
+    Driving ``_theme_state_reset`` one step past its yield is exactly what
+    pytest runs in teardown through the fixture's ``yield from`` delegation;
+    deleting the helper call from the generator turns this red even when
+    xdist splits the ordering pair below across workers.
     """
     theme.set_theme("latte")
     assert theme.active().name == "latte"
-    teardown = reset_theme_state._fixture_function()
+    teardown = _theme_state_reset()
     next(teardown)  # setup half: nothing runs before the yield
     with pytest.raises(StopIteration):
         next(teardown)  # teardown half: the fixture's own reset

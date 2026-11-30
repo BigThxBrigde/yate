@@ -430,8 +430,13 @@ async def _quickfix_panel_next_prev_and_jump_back(tmp: Path) -> ScenarioResult:
         checks.append(Check("panel_display", True, shown))
         rows = snapshot_svg(app, tmp)
         rendered = "".join(rows.values())
+        # Strong pin (review G9): the provider prefix glued to its
+        # separator (SVG rows carry &#160; entities, not spaces) and the
+        # definition entry's 1-based position only appear on panel entry
+        # lines -- a bare "references" substring could match message text.
         checks.append(Check(
-            "svg_shows_references", True, "references" in rendered,
+            "svg_shows_references", True,
+            "references&#160;|" in rendered and "mathutil.txt:1:5" in rendered,
         ))
         checks.append(Check(
             "svg_shows_file_name", True,
