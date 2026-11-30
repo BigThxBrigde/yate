@@ -660,7 +660,7 @@ wave-2 plan-d 新增 3 条守卫：`test_macro_keys_are_shared_and_identical` /
   `test_comments_and_docstrings_stay_ascii` 扫描 `yate/` + `tools/` + `tests/`
   的 `COMMENT` token 与模块/类/函数 docstring，拒绝 CJK 统一表意文字、CJK 与全角
   标点及 `§`（U+00A7）/ `°`（U+00B0）排版符号；被测数据里的非ASCII 字符串字面量
-  不拦截（它们是断言输入，不是注释），ASCII 与其它拉丁/希腊字母放行。存量 6 处
+  不拦截（它们是断言输入，不是注释），ASCII 与其它拉丁/希腊字母放行。存量 5 处
   引述型命中（引规则编号 / 引产物标记 / 引实测证据）逐条登记在
   `NON_ASCII_COMMENT_EXEMPT`，**新增命中不得登记，须改写文本**；
 - **库模块禁 `print()`**（`python-coding-style.md` §4.6，2026-10-18 新增）：
@@ -733,7 +733,7 @@ wave-2 plan-d 新增 3 条守卫：`test_macro_keys_are_shared_and_identical` /
 | 31 | `test_extension_machinery_hides_behind_facade` | R14（扩展机件仅居 `services/extensions/`：禁直引子模块 + 旧路径不复存在） |
 | 32 | `test_extension_facade_exports_the_frozen_plugin_names` | R14（门面 14 名白名单冻结，逐名可解析） |
 | 33 | `test_no_unregistered_upward_imports` | 层秩向上连线（2026-10-20 statusbar 解耦后 `UPWARD_EDGES_FROZEN` 为**空集**：全仓零向上连线，`extensions/` 跳过） |
-| 34 | `test_comments_and_docstrings_stay_ascii` | 代码注释 ASCII 纪律（misc-rules §四：拒 CJK / 全角 / 排版符号，字符串字面量放行；存量 6 处引述型命中登记 `NON_ASCII_COMMENT_EXEMPT`） |
+| 34 | `test_comments_and_docstrings_stay_ascii` | 代码注释 ASCII 纪律（misc-rules §四：拒 CJK / 全角 / 排版符号，字符串字面量放行；存量 5 处引述型命中登记 `NON_ASCII_COMMENT_EXEMPT`） |
 | 35 | `test_no_debug_prints_in_library_modules` | 库模块禁 `print()`（coding-style §4.6：`yate/` AST 扫描，按「模块 + 宿主函数名」豁免 CLI 与两个报告函数；`tools/` 不在扫描面） |
 | 36 | `test_no_machine_local_home_paths_in_sources` | 源码禁本机家目录路径（doc-conventions §五：`yate/`+`tools/`+`tests/` 逐行匹配，仅拦 `/home/<name>/`、`/Users/<name>/`、`<Drive>:\Users\<name>\`；系统默认值与 URL 不在拦截面；文档面刻意不设守卫，存量按「随下次修改迁移」） |
 | 37 | `test_scrollable_widgets_apply_theme_scrollbar_pair` | R15（可滚动组件滚动条接线：AST 递归扫 `yate/editor_components/**/*.py`，定义了基类命中 `SCROLLABLE_BASES` 的类的模块必须同时调 `apply_slim_scrollbars` + `apply_scrollbar_theme`；豁免集 `SCROLLBAR_EXEMPT` 初始为空） |
