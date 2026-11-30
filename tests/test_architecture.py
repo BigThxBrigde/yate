@@ -434,7 +434,7 @@ BANNED_COMMENT_RANGES: tuple[tuple[int, int], ...] = (
 )
 
 #: Existing non-ASCII code comments kept as live negative samples
-#: (2026-10-18 measurement, 6 sites).  Each entry cites a docstring that
+#: (5 sites after the probes removal).  Each entry cites a docstring that
 #: *quotes* something rather than writing prose in Chinese: a rule section
 #: number, a generated marker string, or observed evidence.  Keyed by
 #: ``yate/``-relative or repository-relative path plus the owning symbol
@@ -455,8 +455,6 @@ NON_ASCII_COMMENT_EXEMPT: frozenset[tuple[str, str]] = frozenset({
     ("tools/changelog/__init__.py", "<module>"),
     # Cites the frozen changelog plan section it implements.
     ("tools/changelog/segments.py", "<module>"),
-    # Quotes the observed IME evidence (x -> the composed hanzi key).
-    ("tools/probes/pb6_real_input_harness.py", "ensure_english_layout"),
     # Module-level registry comment citing the plan section it follows.
     ("yate/editor_sprites/characters.py", "<module>:62"),
 })

@@ -36,18 +36,18 @@
 | 验证目标 | 既有用例 | 通过判定 |
 |---|---|---|
 | 非 ASCII 注释纪律在无探针文件后仍成立 | `tests/test_architecture.py::test_comments_and_docstrings_stay_ascii` | 退出码 0，无 offender |
-| 规则文档与代码豁免面一致 | `tests/test_architecture.py` 全量 | 48 passed |
+| 规则文档与代码豁免面一致 | `tests/test_architecture.py` 全量 | 49 passed（基线既有 1 条未登记守卫用例，见主计划偏离记录） |
 | pyright 在去除排除项后仍零诊断 | `pyright` 全量 | 0 诊断 |
 
 ## 验收命令
 
 ```powershell
-Select-String -Path pyproject.toml,tests/test_architecture.py,tests/test_keyproto.py,.trae/rules/architecture-boundaries.md -Pattern 'tools/probes|tools\.probes|pb6_real_input_harness|win32im_probe|verify_matrix'
+Select-String -Path .editorconfig,pyproject.toml,tests/test_architecture.py,tests/test_keyproto.py,.trae/rules/architecture-boundaries.md -Pattern 'tools/probes|tools\.probes|pb6_real_input_harness|win32im_probe|verify_matrix'
 .venv\Scripts\python.exe -m pytest tests/test_architecture.py -q
 .venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/
 ```
 
-通过判定：搜索零命中；架构测试 48 passed；pyright 退出码 0。
+通过判定：搜索零命中；架构测试 49 passed；pyright 退出码 0。
 
 ## 风险与回滚
 
