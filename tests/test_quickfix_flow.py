@@ -228,6 +228,9 @@ def test_failed_reveal_leaves_jump_stacks_untouched() -> None:
     assert any("cannot open" in message for message in h.messages)
     assert h.refreshes == []
     assert h.visible is True
+    # The failed jump still repaints once: the cursor moved (step before
+    # jump_to), and the panel highlight must follow it (review G7).
+    assert h.paints == [1, 1]
 
 
 def test_false_reveal_reports_error_and_pushes_nothing() -> None:
@@ -247,6 +250,8 @@ def test_false_reveal_reports_error_and_pushes_nothing() -> None:
     assert h.session.jumps.stacks() == before
     assert any("cannot open" in message for message in h.messages)
     assert h.refreshes == []
+    # Same G7 contract as the OSError path: the moved cursor repaints.
+    assert h.paints == [1, 1]
 
 
 def test_empty_batch_from_one_provider_keeps_panel_visible() -> None:

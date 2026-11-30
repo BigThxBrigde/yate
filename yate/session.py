@@ -231,7 +231,12 @@ class QuickFixList:
         at = min(starts) if starts else len(kept)
         kept[at:at] = list(entries)
         self.entries = tuple(kept)
-        self.label = label
+        # An empty batch must not relabel the surviving set (review G8);
+        # the label clears only when the whole list ends up empty.
+        if entries:
+            self.label = label
+        elif not self.entries:
+            self.label = ""
         if self.selected >= len(self.entries):
             self.selected = 0
 

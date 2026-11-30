@@ -114,6 +114,9 @@ def diff_lines(a: Sequence[str], b: Sequence[str]) -> DiffResult:
 
 def _display_width(text: str) -> int:
     """Rendered column count of *text*: tabs expand to 8 cells, wide chars take 2."""
+    # Fixed 8-column tab expansion, deliberately independent of the buffer's
+    # configurable tab_width (review G11): this only gates the character-level
+    # word-diff fallback, so a conservative bound is all that matters here.
     expanded = text.expandtabs(8)
     return sum(
         2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1

@@ -157,10 +157,14 @@ class QuickFixFlows:
         except OSError as exc:
             log.warning("quickfix jump: cannot open %s (%s)", entry.path, exc)
             self._message(f"cannot open {entry.path}", "error")
+            # The cursor already moved (step before jump_to): repaint so the
+            # panel highlight follows it instead of showing a stale cursor.
+            self._repaint()
             return
         if not revealed:
             log.warning("quickfix jump: reveal refused for %s", entry.path)
             self._message(f"cannot open {entry.path}", "error")
+            self._repaint()
             return
         self._session.push_jump(origin, row=row, col=col)
         self._repaint()

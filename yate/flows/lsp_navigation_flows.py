@@ -254,13 +254,13 @@ class LspNavigationFlows:
         entries = [
             QuickFixEntry(
                 provider="references",
-                path=uri_to_path(r.uri),
-                row=r.row,
-                col=r.col,
-                label=r.label,
-                detail=r.detail,
+                path=uri_to_path(loc_row.uri),
+                row=loc_row.row,
+                col=loc_row.col,
+                label=loc_row.label,
+                detail=loc_row.detail,
             )
-            for r in rows
+            for loc_row in rows
         ]
         self._set_quickfix("references", entries, "references")
         self._chooser(rows, "References")

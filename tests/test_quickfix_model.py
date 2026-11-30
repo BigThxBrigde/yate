@@ -69,6 +69,24 @@ def test_clear_and_empty_step_are_safe() -> None:
     assert qf.label == ""
 
 
+def test_empty_batch_keeps_survivor_label_and_clears_only_when_list_empty() -> None:
+    """An empty batch must not relabel the surviving set (review G8).
+
+    The label describes the whole list, so dropping one provider's batch
+    while others survive keeps the previous label; only the batch that
+    empties the list clears it.
+    """
+    qf = QuickFixList()
+    qf.replace("diagnostics", [D1], "diags")
+    qf.replace("search", [S1], "search")
+    qf.replace("diagnostics", [], "no diagnostics")
+    assert qf.snapshot() == (S1,)
+    assert qf.label == "search"
+    qf.replace("search", [], "gone")
+    assert qf.snapshot() == ()
+    assert qf.label == ""
+
+
 def test_entries_are_immutable_pure_data() -> None:
     """Entries are frozen dataclasses; mutating the source list is inert."""
     qf = QuickFixList()

@@ -91,8 +91,10 @@ class QuickFixPanel(VerticalScroll):
         Entry text is chopped to the laid-out content width, so every
         size change needs a repaint -- including the hidden-to-visible
         display flip (verified on Textual 8.2.8: showing a ``display:
-        none`` widget posts a Resize once layout settles).  A zero size
-        means the widget is not laid out yet; the settling layout will
+        none`` widget posts a Resize once layout settles; the smoke
+        scenario ``quickfix_panel_next_prev_and_jump_back`` is the upgrade
+        canary for that coupling, review G12).  A zero
+        size means the widget is not laid out yet; the settling layout will
         post the Resize that paints.
         """
         if event.size.width <= 0:
@@ -105,6 +107,13 @@ class QuickFixPanel(VerticalScroll):
 
     def _paint(self) -> None:
         """Apply the shared paint path to body, palette and scroll offset."""
+        # A worker callback can reach the flow before the dock is in the DOM
+        # (review S3): the composed body does not exist yet and querying it
+        # raises NoMatches.  ``is_attached`` is already true inside
+        # ``on_mount`` (unlike ``is_mounted``), and mounting paints, so
+        # skipping an unattached panel is lossless.
+        if not self.is_attached:
+            return
         apply_scrollbar_theme(self)
         body = self.query_one("#quickfix-body", Static)
         body.update(self._body_text())

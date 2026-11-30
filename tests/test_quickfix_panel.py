@@ -255,6 +255,19 @@ def test_panel_omits_empty_severity_segment() -> None:
     asyncio.run(scenario())
 
 
+def test_repaint_before_mount_is_skipped_not_raised() -> None:
+    """A worker callback reaching the dock before mount paints nothing.
+
+    The composed body does not exist on an unmounted panel, so the
+    ``query_one`` in the paint path would raise ``NoMatches`` (review S3);
+    the guard turns the race into a no-op -- mounting paints once anyway.
+    """
+    qf = QuickFixList()
+    qf.replace("diagnostics", [_entry("boom")], "diagnostics")
+    panel = _panel(qf, [], [])
+    panel.repaint()  # must not raise
+
+
 def test_panel_attaches_theme_and_scrollbar_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
     """Mount calls the R15 slim helper, paints (theme scrollbar) and
     subscribes (R13) in order; unmount unsubscribes exactly once."""

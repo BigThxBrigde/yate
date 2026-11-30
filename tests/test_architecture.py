@@ -392,7 +392,7 @@ MAX_SOURCE_LINES: int = 800
 #: ``editor.py``, pushing it past 800 lines; single-duty thin delegate,
 #: registered per section 3.7.
 #: 2026-11-30 post-merge re-measure (single current-value note, M19: the
-#: numbers now live in ``SIZE_EXEMPT_LINE_COUNTS`` below -- ``vim.py`` 1744,
+#: numbers now live in ``SIZE_EXEMPT_LINE_COUNTS`` below -- ``vim.py`` 1771,
 #: ``editor.py`` 881, ``editor_lsp/manager.py`` 1249).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
@@ -409,7 +409,7 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 #: above).  The rule table is the readable
 #: source; this map is the executable half of the two-way sync guard.
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
-    "keymaps/vim.py": 1744,
+    "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1017,
     "editor_components/view.py": 891,
     "editor_core/buffer.py": 1565,
