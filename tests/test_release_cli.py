@@ -98,30 +98,12 @@ def _stub_pipeline(
     monkeypatch.setattr(cli, "run_version_tests", fake_tests)
 
 
-@pytest.mark.skipif(shutil.which("git") is None, reason="git executable not available")
-@pytest.mark.parametrize(
-    "failure",
-    [
-        OSError("disk full during changelog write"),
-        ValueError("duplicate changelog heading"),
-        KeyboardInterrupt(),
-    ],
-    ids=["oserror", "valueerror", "keyboard-interrupt"],
-)
-def test_release_rolls_back_on_non_runtime_error_failure(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
+def _assert_rolled_back(
+    work: Path,
+    commits_before: int,
     capsys: pytest.CaptureFixture[str],
-    failure: OSError | ValueError | KeyboardInterrupt,
 ) -> None:
-    """A non-RuntimeError mid-run failure rolls the release back (M4)."""
-    work = _seed_origin_and_clone(tmp_path)
-    _stub_pipeline(monkeypatch, failure)
-    _point_release_at(monkeypatch, work)
-    commits_before = _commit_count(work)
-
-    assert cli.release("999.0.0", branch="master") == 1
-
+    """Common rollback evidence: report, no tag, no commit, clean tree."""
     err = capsys.readouterr().err
     assert "rolled back" in err
     assert _tag_names(work) == []
@@ -134,6 +116,50 @@ def test_release_rolls_back_on_non_runtime_error_failure(
     for rel in cli._CHANGELOG_FILES:
         assert not (work / rel).exists()
     assert cli.gitdata.run_git(["status", "--porcelain"], repo=work) == ""
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git executable not available")
+@pytest.mark.parametrize(
+    "failure",
+    [
+        OSError("disk full during changelog write"),
+        ValueError("duplicate changelog heading"),
+    ],
+    ids=["oserror", "valueerror"],
+)
+def test_release_rolls_back_on_non_runtime_error_failure(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    failure: OSError | ValueError,
+) -> None:
+    """A non-RuntimeError mid-run failure rolls the release back (M4)."""
+    work = _seed_origin_and_clone(tmp_path)
+    _stub_pipeline(monkeypatch, failure)
+    _point_release_at(monkeypatch, work)
+    commits_before = _commit_count(work)
+
+    assert cli.release("999.0.0", branch="master") == 1
+
+    _assert_rolled_back(work, commits_before, capsys)
+
+
+@pytest.mark.skipif(shutil.which("git") is None, reason="git executable not available")
+def test_release_keyboard_interrupt_rolls_back_and_reraises(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Ctrl+C rolls back then re-raises for the conventional 130 exit (D-11)."""
+    work = _seed_origin_and_clone(tmp_path)
+    _stub_pipeline(monkeypatch, KeyboardInterrupt())
+    _point_release_at(monkeypatch, work)
+    commits_before = _commit_count(work)
+
+    with pytest.raises(KeyboardInterrupt):
+        cli.release("999.0.0", branch="master")
+
+    _assert_rolled_back(work, commits_before, capsys)
 
 
 def _stub_pipeline_until_tag_push(monkeypatch: pytest.MonkeyPatch) -> None:
