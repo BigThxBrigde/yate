@@ -18,6 +18,11 @@
 +499/−80）、`c71348e8`（测试/工具/文档面 16 文件 +389/−81）、
 `f0da7316`（复轮回炉 7 文件 +90/−5）。
 
+**后续修复轮（2026-11-30，用户「全部修复」授权）**：§③ 4 SUSPECT、§③b 13 SUGGESTION
+与 §⑤ D-11 全部闭环——取证（E1 解析器合并实测 / E2 镜像链计时 / E3 未挂载复现）后
+修复或如实定案；提交 `6dc894e3`（产品面 S1/S3 + G5-G8/G11-G13）、`c96bd5f8`
+（测试面 S4/G1/G9）、`e016f197`（D-11 退出语义）+ 本轮文档提交；门禁见 §⑧。
+
 ## ① 十三维度小结
 
 | 维度 | 结论 | 关键发现与处置 |
@@ -51,32 +56,32 @@
   `test_run_one_sweep_skips_exited_apps_and_dedupes_theme`（已退出非末位 app 只记
   no_crash + theme_restored 去重双分支）。
 
-## ③ Suspects（登记，需运行时/实测证据）
+## ③ Suspects（2026-11-30 后续修复轮全部闭环）
 
-| id | 位置 | 主张与取证方向 |
+| id | 位置 | 取证与处置 |
 |---|---|---|
-| S1 | `yate/keymaps/keys.py:222` + `vim.py:109` | ESC 后快速连按 j/k/q 终端侧可能合并为 alt 序列被提前消费；需 keyproto/Textual 驱动超时切分的运行时取证 |
-| S2 | `yate/editor_components/find_replace.py:407` | 扫描完成→quickfix 镜像链为第二个全量消费者，大命中集叠加线性重建；需 profiler 实测 |
-| S3 | `yate/flows/lsp_sync.py` worker 回调 | 面板未挂载窗口 `query_one` 抛 NoMatches 由 Textual 记录而 root 静默；常规时序不可达，需 pilot 时序证据 |
-| S4 | `tests/test_theme_reset_fixture.py` | 依赖 pytest 私有 `_fixture_function`（9.2.0 实测存在）；pytest 升级改名即碎 |
+| S1 | `yate/keymaps/keys.py:222` + `vim.py:109` | 定案（`6dc894e3`）：解析器实测——`\x1bj` 整块喂入 Textual 8.2.8 `XTermParser`，经 0.1 s escape 延迟产出**单个** `alt+j` 事件，应用层与真实 alt 键不可区分（kitty 协议终端可区分）；歧义为 legacy 终端固有，分派不改，危害已注释记录 |
+| S2 | `yate/editor_components/find_replace.py:407` | 定案（`6dc894e3`）：20 000 命中实测——镜像链展平 45 ms、`replace` 0.5 ms、`snapshot` ~0，扫描文件 I/O 主导；常数可接受，不改 |
+| S3 | `yate/flows/lsp_sync.py` worker 回调 | 已修（`6dc894e3`）：未挂载面板 `repaint()` 复现 `NoMatches`；`_paint` 加 `is_attached` 守卫（`on_mount` 内已为真）+ 判别用例 |
+| S4 | `tests/test_theme_reset_fixture.py` | 已修（`c96bd5f8`）：fixture 经 `yield from _theme_state_reset()` 委托，wiring pin 直接驱动该公共生成器，私有 `_fixture_function` 内省删除 |
 
-## ③b SUGGESTION 登记（确认属实、咨询性，不影响结论）
+## ③b SUGGESTION 登记（2026-11-30 后续修复轮全部处置）
 
-| id | 位置 | 内容 |
+| id | 位置 | 处置 |
 |---|---|---|
-| G1 | `tests/test_architecture.py` `test_collaborators_keep_widget_coupling_frozen` | R11 守卫只遍历已登记键，新增 flows 模块 import editor_components 不被拦截；建议对 `yate/flows/*.py` 全量扫描 |
-| G2 | `.trae/rules/architecture-boundaries.md` §三.8 第 2 条 | 规则要求流程属性 `= None` 初值，全仓实践为纯注解；措辞与实践二选一订正 |
-| G3 | `yate/commands.py` | 781 行距 800 阈值 19 行，下波命令增量将触发 §三.7 处置评审 |
-| G4 | `yate/session.py` `snapshot()` | docstring「A copy」实返同一 tuple（语义无害），措辞可改 |
-| G5 | `yate/flows/lsp_navigation_flows.py:263` | `for r in rows` 单字母与近邻 `loc` 命名不一致 |
-| G6 | `yate/keymaps/vim.py:110-111` | `_NAVIGATION_KEYS` 字面量两行挤列无尾逗号 |
-| G7 | `yate/flows/quickfix_flows.py` jump 失败分支 | 游标已前移但面板不高亮重绘（有 error 消息兜底） |
-| G8 | `yate/session.py` `replace()` | 空批次也会覆盖列表级 `label`（无生产消费者） |
-| G9 | `tools/smoke_test/scenarios/lsp_navigation.py:430` | `"references" in rendered` 裸子串理论假绿（M12 弱化残留，同场景有状态钉） |
-| G10 | 提交 scope | `docs(plan)` 与 `docs(plans)` 历史混用 |
-| G11 | `yate/editor_core/diff.py` `_display_width` | `expandtabs(8)` 与可配置 `tab_width` 脱钩（方向保守），宜注释注明保守口径 |
-| G12 | `yate/editor_components/quickfix_panel.py` `on_resize` | 「display 翻转必发 Resize」钉在 Textual 8.2.8 实测，升级检查清单应登记该耦合 |
-| G13 | `yate/keymaps/vim.py` `;`/`,` 重复 | 仍至 `_MAX_COUNT` 的 O(count×lines)，超出 M8/D-15 登记范围 |
+| G1 | `tests/test_architecture.py` `test_collaborators_keep_widget_coupling_frozen` | 已修（`c96bd5f8`）：守卫全量扫描 `yate/flows/*.py`，未登记文件 import `editor_components` 直接判红（负向演练过） |
+| G2 | `.trae/rules/architecture-boundaries.md` §三.8 第 2 条 | 已修（本轮 `docs(review)`）：措辞订正为纯注解（工厂首次使用前赋值，不写 `None` 初值） |
+| G3 | `yate/commands.py` | 定案：前瞻提醒（781/800），非缺陷无需动作；下波命令增量触发 §三.7 处置评审时引用 |
+| G4 | `yate/session.py` `snapshot()` | 已修（本轮 `docs(review)`）：docstring 如实改为「the immutable tuple itself」 |
+| G5 | `yate/flows/lsp_navigation_flows.py:263` | 已修（`6dc894e3`）：循环变量改 `loc_row` |
+| G6 | `yate/keymaps/vim.py:110-111` | 已修（`6dc894e3`）：`_NAVIGATION_KEYS` 每键一行 + 尾逗号 |
+| G7 | `yate/flows/quickfix_flows.py` jump 失败分支 | 已修（`6dc894e3`）：两失败分支补 `_repaint()`，面板高亮跟随游标；用例双钉 |
+| G8 | `yate/session.py` `replace()` | 已修（`6dc894e3`）：空批次不再覆盖存活集 label，仅整表清空时置空；用例钉 |
+| G9 | `tools/smoke_test/scenarios/lsp_navigation.py:430` | 已修（`c96bd5f8`）：改钉 `references&#160;\|` 前缀 + `mathutil.txt:1:5` 位置（SVG 行以实体分隔空格） |
+| G10 | 提交 scope | 定案：统一 `docs(plan)`（历史 31:5 多数），本轮起遵循 |
+| G11 | `yate/editor_core/diff.py` `_display_width` | 已修（`6dc894e3`）：注释注明固定 8 列展开属保守口径 |
+| G12 | `yate/editor_components/quickfix_panel.py` `on_resize` | 已修（`6dc894e3`）：docstring 登记冒烟场景 `quickfix_panel_next_prev_and_jump_back` 为升级金丝雀 |
+| G13 | `yate/keymaps/vim.py` `;`/`,` 重复 | 已修（`6dc894e3`）：count 透传 `find_char`，O(count×lines)→O(lines)；等价 + till 边界用例钉（till 相邻边界随计数路径对齐 vim `2t` 语义） |
 
 ## ④ 硬门禁（主代理亲跑，HEAD `f0da7316`）
 
@@ -97,7 +102,9 @@
 - **D-15a/D-15b**（性能残留）：闭合——diff 显示宽度 cap 500 + 降级路径；
   vim `p`/`P` 钳制 `_MAX_PASTE_REPEAT=1000`（宏告警路径保留，实测一致）。
 - **D-16**（theme 测试私有耦合）：闭合——公共 API 哨兵 + 生成器推进 + A/B 顺序对。
-- **D-11**（M4 退出语义）：不动，维持待用户裁决。
+- **D-11**（M4 退出语义）：已定案（`e016f197`）——按用户「全部修复」授权采最小安全
+  语义：Ctrl+C 回滚后原样 `raise`（CPython 未捕获 KeyboardInterrupt 退出码 130，
+  与已批准方案 M4 一致）；其余失败维持受控 exit 1；测试同步钉。
 - **quickfix-nav 轮登记**（M1 自动开面板 / M2 替换选择语义 / M3 on_key 死路径 /
   A-12 全量重建）：现读复核全部 unchanged，登记维持。
 - **2026-11-26 全仓库轮**：33 findings 与 pr-review 3 MAJOR 修复形态未被本增量破坏
@@ -107,7 +114,7 @@
 
 | 命中 | 吸收集 | 备注 |
 |---|---|---|
-| `editor.py` 881 / `vim.py` 1744 / 其余 5 文件 | `SIZE_EXEMPT_FILES` + `SIZE_EXEMPT_LINE_COUNTS` + 规则 §三.7 | 三方实测一致（修复波后复测） |
+| `editor.py` 881 / `vim.py` 1771 / 其余 5 文件 | `SIZE_EXEMPT_FILES` + `SIZE_EXEMPT_LINE_COUNTS` + 规则 §三.7 | 三方实测一致（后续修复轮 G6/G13 改动后复测 1744→1771） |
 | `flows/quickfix_flows.py`、`flows/lsp_sync.py` 等 editor_components 导入 | `UI_FROZEN_FILES` | 先登记后 import；本波删除 lsp_sync 死登记 `modals` |
 | 字符串字面量内 `·…—✖▲●` | 不触 NON_ASCII 守卫口径 | 注释/docstring 零新增非 ASCII |
 | `quickfix_panel` 滚动条 | 未用豁免 | R15 双调用直接满足 |
@@ -119,3 +126,17 @@
 - 三处源码子串钉全部升级为行为钉，判别力经回滚推演确认（rechops/paste 钳制/截图时序）。
 - 主题 fixture 三层防御对 xdist 分裂的降级语义有明确论证。
 - 复轮 MAJOR 是「修复自身引入的窄竞态」，回炉后原语义与新鲜度守卫同时成立。
+
+## ⑧ 后续修复轮六道门禁（2026-11-30，修复提交 `6dc894e3`/`c96bd5f8`/`e016f197` 之后）
+
+| 门禁 | 结果 |
+|---|---|
+| pyright strict（`yate/ tests/ tools/ pack/`） | 0 diagnostics |
+| `pytest tests/ -n auto` | 4186 collected · 10 skipped · 4176 passed（exit 0） |
+| `pytest tests/test_architecture.py` | 49 passed（含 G1 全量扫描守卫、vim.py 1771 三方对账） |
+| `pytest tests/ --cov=yate --cov-branch -n auto` | 覆盖率 92.88%（阈值 75%） |
+| `tools.smoke_test run --jobs 4` | 129/129 场景 · 1579/1579 checks |
+| `tools.changelog check` | exit 0 |
+
+SUSPECT 取证结论（E1 解析器合并实测 / E2 镜像链计时 / E3 未挂载复现）与 SUGGESTION
+处置全部登记于 §③/§③b；D-11 定案见 §⑤。本轮后无遗留未修登记项。

@@ -478,7 +478,8 @@ wrap 渲染属其渲染职责，拆出 mixin 会与 render_line / mouse / cursor
 8. **新增 L3 流程模块接入清单（评审 A18）**：保持构造显式注入，**不建共享 context 类型**
    （§三.1 红线）：
    1. 模块命名 `*_flows.py`、类名 `*Flows`（同步适配器按动词命名如 `LspSync`，见 §五命名守卫）；
-   2. 在 `editor.py` 声明类属性（类型注解 + `None` 初值）；
+   2. 在 `editor.py` 声明类属性（纯类型注解，由 `_build_*` 工厂在首次使用前赋值；
+      全仓实践不写 `None` 初值，评审 G2 措辞订正）；
    3. 在对应 `_build_*` 工厂内构造，注入具体协作者与回调（不得持有 App 句柄，
       守卫 `test_flow_modules_hold_no_app_handle`）；
    4. 更新 `Editor.__init__` 组装顺序注释；
