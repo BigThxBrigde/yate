@@ -21,7 +21,7 @@ import warnings
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
-from typing import cast
+from typing import cast, override
 
 from yate.app import YateApp
 from yate.config import YateConfig
@@ -59,6 +59,36 @@ class _SpawnLog:
         for coro in self.coros:
             coro.close()
         self.coros.clear()
+
+
+class _FakeWorker:
+    """Worker stand-in: records cancel(), mirrors the is_finished seam."""
+
+    def __init__(self) -> None:
+        self.cancelled = 0
+        self.finished = False
+
+    @property
+    def is_finished(self) -> bool:
+        return self.finished
+
+    def cancel(self) -> None:
+        self.cancelled += 1
+
+
+class _RecordingSpawn(_SpawnLog):
+    """Spawn fake that also hands back a Worker stand-in (plan-g)."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.workers: list[_FakeWorker] = []
+
+    @override
+    def __call__(self, worker: object, **kwargs: object) -> object:
+        super().__call__(worker, **kwargs)
+        fake = _FakeWorker()
+        self.workers.append(fake)
+        return fake
 
 
 class _Counters:
@@ -101,6 +131,7 @@ def make_flows(
     diff_output: str = "",
     mounted: bool = True,
     active_path: Callable[[], Path | None] | None = None,
+    spawn: _SpawnLog | None = None,
 ) -> _Harness:
     """Build a real GitFlows wired to the fakes (casts only here).
 
@@ -110,7 +141,10 @@ def make_flows(
     *diff_output*.  *mounted* (default ``True``) feeds the harness's
     mounted query; the pre-mount cases pass ``False``.  *active_path*
     wires the worker's marks-preheat provider (``None`` -- the default --
-    keeps the preheat off, i.e. a pathless buffer).
+    keeps the preheat off, i.e. a pathless buffer).  *spawn* (default
+    ``None``) injects a caller-owned spawn recorder -- the plan-g cases
+    hand in a :class:`_RecordingSpawn` to observe the worker handle the
+    close chain finalizes.
     """
     cfg = config if config is not None else YateConfig()
     calls: list[tuple[list[str], Path]] = []
@@ -126,14 +160,14 @@ def make_flows(
         return (0, "")
 
     git = GitService(workspace_root=lambda: root, runner=fake_runner)
-    spawn = _SpawnLog()
+    spawner = spawn if spawn is not None else _SpawnLog()
     counters = _Counters()
     events = EventHub()
     flows = GitFlows(
         git,
         cfg,
         events,
-        spawn=cast(SpawnFn, spawn),
+        spawn=cast(SpawnFn, spawner),
         mounted=lambda: mounted,
         refresh_status=counters.bump_status,
         refresh_views=counters.bump_views,
@@ -144,7 +178,7 @@ def make_flows(
     return _Harness(
         flows=flows,
         git=git,
-        spawn=spawn,
+        spawn=spawner,
         counters=counters,
         events=events,
         config=cfg,
@@ -387,3 +421,117 @@ def test_editor_mount_starts_git_timer() -> None:
         assert editor.events.listener_count(EditorEvent.DOCUMENT_ACTIVATED) == 0
 
     asyncio.run(scenario())
+
+
+def test_close_closes_never_started_coroutine_without_warning() -> None:
+    """``close()`` finalizes a never-started refresh coroutine (plan-g T1).
+
+    ``poll()`` creates the coroutine object at spawn time and the unmount
+    chain may run ``close()`` before the worker ever steps (the smoke
+    ``quit_guard_wq`` race).  Without the close-if-CREATED branch the
+    object would die unawaited and warn at GC; here the fake never runs
+    the coroutine, so ``close()`` is the only thing that finalizes it.
+    """
+    harness = make_flows(["# branch.head main"])
+    harness.flows.poll()
+    coro = harness.spawn.coros[0]
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        harness.flows.close()
+        assert inspect.getcoroutinestate(coro) is inspect.CORO_CLOSED
+        # Drop every reference so GC collects the closed coroutine while
+        # the "always" filter above is still armed.
+        del harness
+        del coro
+        gc.collect()
+    never_awaited = [
+        warning
+        for warning in caught
+        if isinstance(warning.message, RuntimeWarning)
+        and "never awaited" in str(warning.message)
+    ]
+    assert never_awaited == []
+
+
+def test_close_cancels_in_flight_worker_handle() -> None:
+    """``close()`` cancels the in-flight worker handle exactly once (T2).
+
+    The cancellation must come from the flow's own close chain, not only
+    from the App-level ``cancel_all`` teardown fallback.
+    """
+    recorder = _RecordingSpawn()
+    harness = make_flows(["# branch.head main"], spawn=recorder)
+    harness.flows.poll()
+    harness.flows.close()
+    assert recorder.workers[0].cancelled == 1
+
+
+def test_close_skips_finished_worker() -> None:
+    """A finished worker is not cancelled again by ``close()`` (T3).
+
+    The spawned coroutine first runs to completion (``_in_flight`` resets
+    in its ``finally``); a worker that already finished must survive the
+    close chain untouched and leave no residual in-flight state.
+    """
+    recorder = _RecordingSpawn()
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"],
+        spawn=recorder,
+    )
+    harness.flows.poll()
+    asyncio.run(harness.spawn.coros[0])
+    recorder.workers[0].finished = True
+    harness.flows.close()
+    assert recorder.workers[0].cancelled == 0
+    assert harness.flows._in_flight is False
+
+
+def test_close_without_poll_leaves_no_trace() -> None:
+    """``close()`` without any poll leaves no trace beyond unsubscribing (T4).
+
+    The empty-handle path (normal exit with no in-flight refresh) must not
+    raise and must leave both event hooks unsubscribed.
+    """
+    harness = make_flows(["# branch.head main"])
+    harness.flows.close()
+    assert harness.spawn.coros == []
+    assert harness.events.listener_count(EditorEvent.DOCUMENT_SAVED) == 0
+    assert harness.events.listener_count(EditorEvent.DOCUMENT_ACTIVATED) == 0
+
+
+def test_app_wq_quit_batch_leaks_no_coroutine(tmp_path: Path) -> None:
+    """The ``:wq`` quit batch leaks no never-awaited coroutine (T5).
+
+    App-level lock for the smoke ``quit_guard_wq`` race: ``:wq`` saves and
+    quits inside one message batch, so the refresh spawned by the
+    DOCUMENT_SAVED hook is cancelled by the loop teardown before its first
+    step.  The unmount chain's ``close()`` closes the never-started
+    coroutine, so GC surfaces zero ``never awaited`` RuntimeWarnings (the
+    pre-fix form measured [1, 1, 1, 1, 1] over five runs, plan-g exp3).
+    """
+    target = tmp_path / "quit.txt"
+    target.write_text("", encoding="utf-8")
+
+    async def scenario() -> None:
+        app = YateApp(target=target)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await pilot.press("h", "e", "l", "l", "o")
+            await pilot.pause()
+            await pilot.press("f5")
+            await pilot.pause()
+            await pilot.press("w", "q")
+            await pilot.press("enter")
+            await pilot.pause()
+
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        asyncio.run(scenario())
+        gc.collect()
+    never_awaited = [
+        warning
+        for warning in caught
+        if isinstance(warning.message, RuntimeWarning)
+        and "never awaited" in str(warning.message)
+    ]
+    assert never_awaited == []

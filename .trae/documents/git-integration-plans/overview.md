@@ -276,6 +276,27 @@ pyright 0 诊断、`pytest -n auto` EXIT=0、架构 49 passed、覆盖率 92.82%
   退出前未步进的 never-awaited 告警（基线 stash 对照同为 1 条同对象名，
   非 plan-f 引入、非门禁失败）；彻底清零需 close/unmount 链对已登记 worker
   cancel + await 收尾，与 m5 同列后续小任务。
+  **[2026-12-02 已由 plan-g 修复，本条清零]** 实测根因收敛为唯一肇事场景
+  `quit_guard_wq` 且必现（`:wq` 同消息批内 spawn→exit，Textual
+  `workers.cancel_all()` 在 worker 首步前 cancel，协程永停 CORO_CREATED
+  无人 close）。修复：`poll()` 登记 Worker/协程句柄，`GitFlows.close()`
+  对未终结 worker `cancel()` + 对 `CORO_CREATED` 协程显式 `close()`
+  （实测无需 await）。smoke 全量 never-awaited 1→0（两轮稳定），
+  pytest 两口径 0 不回退。详见 git-integration-smoke-plan-g.md。
+
+## 七.7、plan-g 执行实录（2026-12-02，smoke 告警清零波）
+
+- 计划：`git-integration-smoke-plan-g.md`（提交 845c4e01，含复现取证、
+  备选否决表与预授权登记；评审后修正 §四 close 幂等表述为 Textual 实测行为）。
+- 改动：git_flows.py 169→196（句柄登记 + close 收尾，生产语义零改变）、
+  test_git_flows.py 389→537（T1-T5 回归锁 + 加性 harness 扩展，既有 19 用例
+  零修改）。
+- 评审：APPROVE（无 blocker/major；负向演练独立复现证实判别力；(worker,coro)
+  状态组合穷举无误 close 风险）。
+- 门禁三方实测：pyright 0、pytest 两口径全绿 never-awaited=0、架构 49、
+  覆盖率 92.83-92.88%、smoke 129/129 never-awaited=0×2。
+- 本任务遗留待办仅剩：m5（rename 新路径不着色）与 file manager 开启时的
+  git 色即时重绘（均后续单独小任务）。
 
 ## 七.6、plan-f 执行实录（2026-12-01，PR 评审两项 MINOR 闭环修复）
 

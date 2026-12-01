@@ -19,8 +19,11 @@ on top of a pending tick.
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Callable
+import inspect
+from collections.abc import Callable, Coroutine
 from pathlib import Path
+
+from textual.worker import Worker
 
 from yate.config import YateConfig
 from yate.editor_core import Document
@@ -79,6 +82,14 @@ class GitFlows:
         # One async worker ceiling: a tick while the previous refresh is
         # still running is dropped (issue IKZ3YP hard constraint 3).
         self._in_flight = False
+        # Handles for the one in-flight refresh: close() (the unmount chain)
+        # cancels the worker and finalizes the coroutine object.  A worker
+        # spawned in the same message batch as app.exit() has its task
+        # cancelled by Textual before its first step; the task dies cleanly
+        # but the coroutine handed to run_worker is never awaited, which
+        # surfaces as a never-awaited RuntimeWarning at GC (plan-g).
+        self._worker: Worker[object] | None = None
+        self._worker_coro: Coroutine[None, None, None] | None = None
         # Last snapshot applied to the chrome; value-compared (the service
         # re-parses every refresh, so two identical polls never share an
         # object -- identity would never short-circuit).
@@ -101,8 +112,10 @@ class GitFlows:
         if self._workspace_root() is None:
             return
         self._in_flight = True
-        self._spawn(
-            self._refresh_and_apply(),
+        coro = self._refresh_and_apply()
+        self._worker_coro = coro
+        self._worker = self._spawn(
+            coro,
             group="git",
             exclusive=True,
             exit_on_error=False,
@@ -156,9 +169,23 @@ class GitFlows:
         return self._git.kind_for(path) if self._config.git_enable else None
 
     def close(self) -> None:
-        """Unsubscribe event hooks (called from Editor.on_unmount)."""
+        """Unsubscribe event hooks and finish the in-flight worker.
+
+        Called from the editor's unmount chain while the loop still runs.
+        A refresh spawned in the same batch as the exit has its task
+        cancelled before its first step, so Textual never awaits the
+        coroutine handed to run_worker: close that never-started coroutine
+        here (a started worker is cancelled and unwinds itself), which
+        zeroes the never-awaited RuntimeWarning at GC.
+        """
         for unsub in self._unsubs:
             unsub()
+        worker = self._worker
+        if worker is not None and not worker.is_finished:
+            worker.cancel()
+        coro = self._worker_coro
+        if coro is not None and inspect.getcoroutinestate(coro) is inspect.CORO_CREATED:
+            coro.close()
 
     def _on_saved(self, payload: DocumentSaved) -> None:
         """Save hook: refresh now (poll drops ticks while already in flight)."""

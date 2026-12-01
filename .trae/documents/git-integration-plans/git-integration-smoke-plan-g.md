@@ -213,8 +213,11 @@ sequenceDiagram
    - 不在协程体内清空句柄：worker 完成后 `is_finished` / `CORO_CLOSED` 两个
      守卫自然跳过，保留最后一次句柄仅多持有一个 Worker 对象（随 flow 一起
      由 Editor 释放），换取最小 diff；
-   - `close()` 幂等：二次调用时 worker 已 CANCELLED（finished）、协程已
-     CLOSED，两个分支都跳过。
+   - `close()` 幂等：二次调用时 task 已终结、`worker.cancel()` 为 no-op
+     （Textual 8.2.8 实测：首步前被 cancel 时 state 永停 RUNNING、
+     `is_finished` 为 False，故走 cancel 分支而非跳过；`Task.cancel()` 对
+     已终结 task 返回 False，`_cancelled`/event set 幂等），协程已 CLOSED
+     走跳过分支。
 
 体量结论：git_flows.py 169 → 约 195 行，远低于 800（守卫 #28），无需豁免登记。
 新增注释/docstring 全 ASCII（守卫 #34）。
@@ -387,3 +390,29 @@ $env:PYTHONWARNINGS="always"
 - `pytest tests/ -q -n auto`：EXIT=0、never-awaited 0 条；
 - `pytest tests/ -q -n 1`：EXIT=0、never-awaited 0 条（两口径基线实测确认，
   plan-f 记录未回退）。
+
+## 附二：执行与评审实录（2026-12-02，plan-g 波）
+
+执行（plan-executor，独占 2 文件）：
+- git_flows.py 169→196：`__init__` 加 `_worker`/`_worker_coro` 句柄、`poll()`
+  登记句柄（守卫顺序与置位时机逐字不变）、`close()` 退订后 cancel 未终结
+  worker + 仅对 `CORO_CREATED` 协程显式 close；
+- test_git_flows.py 389→537：`_FakeWorker`/`_RecordingSpawn`/`make_flows(spawn=)`
+  加性扩展 + T1-T5 五用例；既有 19 用例零修改（diff 删行仅 import/docstring/
+  接线）；
+- 负向演练：注释 `coro.close()` 分支 → T1（`CORO_CREATED is not CORO_CLOSED`）
+  与 T5（never-awaited 计数 2>0）双双判红；还原后全绿——判别力正反双向成立；
+- 偏差 4 项（`@override` 补正、make_flows docstring、覆盖率取 `--cov-branch`
+  严口径、本实录由主代理回填）均经评审核实合规。
+
+评审（code-review-expert）：APPROVE，无 blocker/major。独立复现负向演练
+（T1/T5 判红）证实执行者结论；穷举 (worker state, coro state) 组合确认
+close() 收尾无误 close 风险；确认 `_refresh_and_apply` finally 后无 await 点、
+二次 poll 不可能覆盖存活句柄；`exclusive=True` 与手工 cancel 无冲突；
+`getcoroutinestate` 口径与 Textual 8.2.8 `Worker._work` 原样传入行为一致。
+评审 M1（close 幂等依据表述）已按 Textual 实测修正于 §四 设计依据。
+
+门禁（执行者/评审者/主代理三方实测一致）：pyright 0 诊断；pytest `-n auto`
+与 `-n 1` 全绿且 never-awaited 两口径 0；架构 49 passed；覆盖率 92.83-92.88%；
+smoke `--jobs 4` 两轮 129/129、never-awaited **0**（修复前恒为 1）；
+smoke `--scenario quit_guard_wq` 12/12、0 条。overview §七.5 的 M1 待办就此清零。
