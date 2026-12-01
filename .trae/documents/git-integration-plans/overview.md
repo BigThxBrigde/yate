@@ -264,8 +264,34 @@ pyright 0 诊断、`pytest -n auto` EXIT=0、架构 49 passed、覆盖率 92.82%
   延迟协程创建（传协程函数而非协程对象）实测泄漏数不变（对象名改为 Textual
   内部 Worker._run），改动无收益已回退为 plan-d 已评审形态。根治需 Textual
   worker 生命周期配合，超出本期范围。
+  **[2026-12-01 已由 plan-f 修复，本条作废]** 实测根因是构造期而非 teardown：
+  `YateApp(target=<file>)` 同步 emit DOCUMENT_ACTIVATED → poll 在无运行循环时
+  spawn → 协程确定性泄漏（191 处构造点）。修复为 `GitFlows.poll()` 前置
+  `_mounted()` 守卫（先于 `_in_flight` 置位，顺带修复构造期 spawn 抛错导致的
+  `_in_flight` 永久卡死潜在缺陷）。全量 pytest `-n auto`/`-n 1` 两口径
+  never-awaited 计数 0。
 - m5（rename 新路径不着色，已批准偏差伴生）与 file manager 开启时的 git 色
   即时重绘：后续单独小任务。
+- plan-f 评审新增登记（M1，信息级）：smoke 场景存在 1 条已挂载 worker 在 app
+  退出前未步进的 never-awaited 告警（基线 stash 对照同为 1 条同对象名，
+  非 plan-f 引入、非门禁失败）；彻底清零需 close/unmount 链对已登记 worker
+  cancel + await 收尾，与 m5 同列后续小任务。
+
+## 七.6、plan-f 执行实录（2026-12-01，PR 评审两项 MINOR 闭环修复）
+
+- 计划：`git-integration-minor-fixes-plan-f.md`（提交 e3637535，含实测复现证据、
+  备选否决表与无人值守裁决）。
+- MINOR-1：`RepoState` 新增 frozen 字段 `dir_kinds`（`_parse_status` 唯一构造点
+  经 `_build_dir_index` 传入），`kind_for` 目录查询 O(n)→O(1)；评审逐分支证明
+  与旧扫描双射等价（exact 优先、`? dir/` 折叠、段边界防 `dirx` 误配）。
+- MINOR-2：`poll()` 前置 `_mounted()` 守卫（见上条作废注记）。
+- 测试：test_git_service +5（含 _NoScanDict 反扫描锁定、索引==扫描逐键对照）、
+  test_git_flows +3（含 App 构造零泄漏回归锁，monkeypatch 旧 poll 证明非假阳性）；
+  既有 42 个 git 用例零修改。
+- 门禁（执行者 + 评审者 + 主代理三方实测一致）：pyright 0 诊断、全量 pytest
+  两口径 never-awaited 计数 0、架构 49 passed、覆盖率 92.8%、smoke 129/129。
+- 评审结论 APPROVE（无 blocker/major）；行数 git.py 410→431、git_flows.py
+  164→169，均 <800 不触豁免表。
 
 ## 五、issue §六 待确认点裁决（无人值守）
 

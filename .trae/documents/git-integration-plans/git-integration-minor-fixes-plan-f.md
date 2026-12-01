@@ -380,3 +380,15 @@ sequenceDiagram
     Note over G,W: _run 与 _refresh_and_apply 协程<br/>无人 await -> GC 时 RuntimeWarning
     Note over G: FIX: poll() 前置 _mounted() 守卫<br/>未挂载直接 return，链路在 spawn 前终止
 ```
+
+## 十.5、执行与评审实录（2026-12-01）
+
+- 执行：4 独占文件按计划落地（git.py 410->431、git_flows.py 164->169、
+  test_git_service +5 用例、test_git_flows +3 用例，既有 42 git 用例零修改）；
+  偏差 4 项见执行报告（覆盖率命令取任务书更严口径、补 -n 1 第三口径、
+  pyright 首跑 2 条新增代码诊断已修、make_flows 加默认形参）。
+- 评审（code-review-expert）：APPROVE，无 blocker/major；逐分支证明索引与旧
+  扫描双射等价；确认守卫顺带修复 _in_flight 构造期卡死潜在缺陷；smoke 残留
+  1 条 never-awaited 经基线 stash 对照确认为既有路径（登记 overview 待办 M1）。
+- 门禁三方实测（执行者/评审者/主代理）：pyright 0、全量 pytest 两口径
+  never-awaited 计数 0、架构 49 passed、覆盖率 92.79-92.87%、smoke 129/129。

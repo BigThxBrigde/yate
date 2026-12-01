@@ -19,7 +19,9 @@ and skip the in-record rename target; ``u`` records split with
 instead of raising.  The XY pair folds by priority:
 any ``U`` or one of ``AA``/``DD``/``AU``/``UA``/``DU``/``UD``/``UU`` maps
 to UNMERGED, then ``D`` to DELETED, ``A`` to ADDED, ``R`` to RENAMED, and
-everything else to MODIFIED.
+everything else to MODIFIED.  A parse-time directory index
+(:func:`_build_dir_index`) pre-aggregates the heaviest child kind per
+ancestor directory, so directory lookups never scan the file table.
 
 Diff hunks (``@@ -x,y +a,b @@``, git's 1-based lines converted to 0-based
 rows): a pure addition (``y == 0 and b > 0``) contributes rows
@@ -132,14 +134,18 @@ class RepoState:
     # posix repo-relative path -> kind; rename records key the old path
     # (the NUL token after the record), untracked records their own path.
     files: dict[str, GitFileKind]
+    # posix directory path -> heaviest kind among descendants; built at
+    # parse time so kind_for never scans (MINOR-1, plan-f)
+    dir_kinds: dict[str, GitFileKind]
 
     def kind_for(self, path: Path) -> GitFileKind | None:
         """Status of *path*; a directory aggregates its children.
 
         The heaviest child kind wins (UNMERGED > DELETED > MODIFIED >
         RENAMED > ADDED > UNTRACKED) so deleted files -- absent from
-        listings -- still surface on the parent directory row.  Paths
-        outside *root* report ``None``.
+        listings -- still surface on the parent directory row.  The
+        aggregation is precomputed at parse time in ``dir_kinds``; the
+        lookup never scans *files*.  Paths outside *root* report ``None``.
         """
         rel = _relative_posix(path, self.root)
         if rel is None:
@@ -147,15 +153,7 @@ class RepoState:
         exact = self.files.get(rel)
         if exact is not None:
             return exact
-        prefix = rel + "/"
-        heaviest: GitFileKind | None = None
-        for key, child in self.files.items():
-            if not key.startswith(prefix):
-                continue
-            rank = _AGGREGATION_ORDER[child]
-            if heaviest is None or rank > _AGGREGATION_ORDER[heaviest]:
-                heaviest = child
-        return heaviest
+        return self.dir_kinds.get(rel)
 
     def segment(self) -> GitSegment:
         """Status-bar payload: ``branch or "(detached)"`` plus dirty flag."""
@@ -197,6 +195,28 @@ def _fold_kind(xy: str) -> GitFileKind:
     if "R" in xy:
         return GitFileKind.RENAMED
     return GitFileKind.MODIFIED
+
+
+def _build_dir_index(files: dict[str, GitFileKind]) -> dict[str, GitFileKind]:
+    """Pre-aggregate the heaviest child kind for every ancestor directory.
+
+    Each file key contributes its kind to all directory prefixes (the
+    segment before every ``/``); a folded untracked directory record
+    ``dir/`` contributes to ``dir`` the same way the old prefix scan
+    did.  ``_AGGREGATION_ORDER`` decides: heaviest wins.
+    """
+    index: dict[str, GitFileKind] = {}
+    for key, kind in files.items():
+        cut = key.find("/")
+        while cut > 0:
+            parent = key[:cut]
+            current = index.get(parent)
+            if current is None or (
+                _AGGREGATION_ORDER[kind] > _AGGREGATION_ORDER[current]
+            ):
+                index[parent] = kind
+            cut = key.find("/", cut + 1)
+    return index
 
 
 def _parse_status(output: str, root: Path) -> RepoState:
@@ -250,6 +270,7 @@ def _parse_status(output: str, root: Path) -> RepoState:
         detached=detached,
         dirty=bool(files),
         files=files,
+        dir_kinds=_build_dir_index(files),
     )
 
 

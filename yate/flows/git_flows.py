@@ -11,9 +11,9 @@ status bar, the editor views and the explorer tree through injected
 callbacks -- this module never names a widget (no ``editor_components``
 import, so R11 needs no ``UI_FROZEN_FILES`` key).  DOCUMENT_SAVED /
 DOCUMENT_ACTIVATED ride the same :meth:`poll` entry point for an instant
-refresh after a save or a tab switch; poll self-guards (enabled / rooted /
-not already in flight), so a burst of events cannot stack spawns on top
-of a pending tick.
+refresh after a save or a tab switch; poll self-guards (enabled / mounted /
+rooted / not already in flight), so a burst of events cannot stack spawns
+on top of a pending tick.
 """
 
 from __future__ import annotations
@@ -90,8 +90,13 @@ class GitFlows:
         )
 
     def poll(self) -> None:
-        """Interval tick: skip unless enabled, rooted and idle; else spawn."""
+        """Interval tick: skip unless enabled, mounted, rooted and idle."""
         if not self._config.git_enable or self._in_flight:
+            return
+        if not self._mounted():
+            # Pre-mount spawns can never run: App.run_worker needs a running
+            # loop, and the worker body repaints nothing while unmounted.
+            # The startup-target activation rides this path (plan-f MINOR-2).
             return
         if self._workspace_root() is None:
             return

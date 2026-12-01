@@ -15,7 +15,9 @@ construction, so the visual chrome path stays with the manual smoke test).
 from __future__ import annotations
 
 import asyncio
+import gc
 import inspect
+import warnings
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
@@ -97,6 +99,7 @@ def make_flows(
     config: YateConfig | None = None,
     root: Path | None = ROOT,
     diff_output: str = "",
+    mounted: bool = True,
     active_path: Callable[[], Path | None] | None = None,
 ) -> _Harness:
     """Build a real GitFlows wired to the fakes (casts only here).
@@ -104,9 +107,10 @@ def make_flows(
     *records* / *status_code* mirror the plan-a ``make_service`` fixture:
     the fake runner answers every status poll with the NUL-joined records
     (or the failing returncode with empty output) and every diff poll with
-    *diff_output*.  *active_path* wires the worker's marks-preheat provider
-    (``None`` -- the default -- keeps the preheat off, i.e. a pathless
-    buffer).
+    *diff_output*.  *mounted* (default ``True``) feeds the harness's
+    mounted query; the pre-mount cases pass ``False``.  *active_path*
+    wires the worker's marks-preheat provider (``None`` -- the default --
+    keeps the preheat off, i.e. a pathless buffer).
     """
     cfg = config if config is not None else YateConfig()
     calls: list[tuple[list[str], Path]] = []
@@ -130,7 +134,7 @@ def make_flows(
         cfg,
         events,
         spawn=cast(SpawnFn, spawn),
-        mounted=lambda: True,
+        mounted=lambda: mounted,
         refresh_status=counters.bump_status,
         refresh_views=counters.bump_views,
         refresh_explorer=counters.bump_explorer,
@@ -170,6 +174,55 @@ def test_poll_skips_while_in_flight() -> None:
     harness.flows._in_flight = True
     harness.flows.poll()
     assert harness.spawn.coros == []
+
+
+def test_poll_skips_before_mount() -> None:
+    """An unmounted flow drops the tick before arming the in-flight flag.
+
+    The guard sits after the in-flight check but before the flag is set,
+    so a pre-mount tick leaves no trace: no spawn and no stuck ``True``.
+    """
+    harness = make_flows(["# branch.head main"], mounted=False)
+    harness.flows.poll()
+    assert harness.spawn.coros == []
+    assert harness.flows._in_flight is False
+
+
+def test_document_activated_before_mount_does_not_spawn() -> None:
+    """The activation hook rides the same guard: no spawn while unmounted."""
+    harness = make_flows(["# branch.head main"], mounted=False)
+    harness.events.emit(
+        EditorEvent.DOCUMENT_ACTIVATED, DocumentActivated(Document())
+    )
+    assert harness.spawn.coros == []
+    assert harness.flows._in_flight is False
+
+
+def test_app_construction_with_file_target_leaks_no_coroutine(
+    tmp_path: Path,
+) -> None:
+    """Constructing ``YateApp(target=<file>)`` leaks no un-awaited coroutine.
+
+    Before the plan-f guard the constructor's startup-target activation
+    reached ``poll()`` while unmounted, spawned a doomed worker and leaked
+    the coroutine pair (deterministic: pure construction reproduced it on
+    every try).  With the guard the spawn never happens, so collecting
+    the garbage surfaces zero ``never awaited`` RuntimeWarnings.
+    """
+    target = tmp_path / "a.py"
+    target.write_text("", encoding="utf-8")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
+        app = YateApp(target=target)
+        del app
+        gc.collect()
+    never_awaited = [
+        warning
+        for warning in caught
+        if isinstance(warning.message, RuntimeWarning)
+        and "never awaited" in str(warning.message)
+    ]
+    assert never_awaited == []
 
 
 def test_poll_spawns_async_worker_coroutine() -> None:

@@ -7,11 +7,23 @@ NUL token after it carries the rename source; a ``u`` record carries four
 mode fields, so its path sits at ``fields[10]``).
 """
 
+# tests legitimately poke at service internals (the _AGGREGATION_ORDER
+# reference scan below):
+# pyright: reportPrivateUsage=false
+
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NoReturn, override
 
-from yate.services.git import GitFileKind, GitSegment, GitService, LineMarks
+from yate.services.git import (
+    _AGGREGATION_ORDER,
+    GitFileKind,
+    GitSegment,
+    GitService,
+    LineMarks,
+    RepoState,
+)
 
 #: Synthetic workspace root; the fake runner never touches the filesystem.
 ROOT = Path("/repo")
@@ -38,6 +50,19 @@ def make_service(
 
     service = GitService(workspace_root=lambda: ROOT, runner=fake_runner)
     return service, calls
+
+
+class _NoScanDict(dict[str, GitFileKind]):
+    """dict whose ``items()`` raises: ``kind_for`` must never scan *files*.
+
+    Used to prove the directory-hit path reads the prebuilt ``dir_kinds``
+    index; a regression back to the linear scan trips the AssertionError.
+    """
+
+    @override
+    def items(self) -> NoReturn:
+        """Never yields: any linear-scan fallback trips this assertion."""
+        raise AssertionError("kind_for scanned files instead of the index")
 
 
 def test_parse_modified_record_yields_modified_kind() -> None:
@@ -383,3 +408,129 @@ def test_segment_dirty_flag_tracks_records() -> None:
     segment = service.segment()
     assert segment is not None
     assert segment == GitSegment("main", True)
+
+
+def test_kind_for_index_matches_linear_scan_on_diverse_records() -> None:
+    """Every directory lookup equals the old linear scan, key by key.
+
+    The injected records cover the aggregation corners: a nested MODIFIED
+    under a DELETED sibling, an UNTRACKED file, an UNMERGED root file, a
+    rename record keyed by its old spaced path, a spaced non-ASCII path,
+    a folded untracked directory (``folded/``) and a root MODIFIED file.
+    The reference scan below replicates the pre-plan-f ``kind_for`` tail
+    verbatim; the index must agree on every ancestor prefix, and paths
+    without descendant records report ``None``.
+    """
+    service, _ = make_service(
+        [
+            "# branch.head main",
+            "1 D. N... 100644 100644 100644 abc 000 pkg/a.py",
+            "1 M. N... 100644 100644 100644 abc def pkg/sub/b.py",
+            "? pkg/c.py",
+            "u UU N... 100644 100644 100644 100644 abc def ghi both.py",
+            "2 R. N... 100644 100644 100644 abc def R100 new name/x.py",
+            "old name/x.py",
+            "? dir name/\u4e2d\u6587.md",
+            "? folded/",
+            "1 M. N... 100644 100644 100644 abc def r.py",
+        ]
+    )
+    state = service.refresh()
+    assert state is not None
+
+    def reference_scan(rel: str) -> GitFileKind | None:
+        """The pre-plan-f ``kind_for`` tail, replicated verbatim."""
+        exact = state.files.get(rel)
+        if exact is not None:
+            return exact
+        prefix = rel + "/"
+        heaviest: GitFileKind | None = None
+        for key, child in state.files.items():
+            if not key.startswith(prefix):
+                continue
+            rank = _AGGREGATION_ORDER[child]
+            if heaviest is None or rank > _AGGREGATION_ORDER[heaviest]:
+                heaviest = child
+        return heaviest
+
+    ancestors: set[str] = set()
+    for key in state.files:
+        cut = key.find("/")
+        while cut > 0:
+            ancestors.add(key[:cut])
+            cut = key.find("/", cut + 1)
+    missing = ["pkg/empty", "nope", "folded/x"]
+    for rel in sorted(ancestors) + missing:
+        assert service.kind_for(ROOT / rel) == reference_scan(rel), rel
+    for rel in missing:
+        assert service.kind_for(ROOT / rel) is None, rel
+
+
+def test_kind_for_directory_hit_uses_index_not_scan() -> None:
+    """A directory hit reads ``dir_kinds``; it never iterates *files*.
+
+    ``files`` is a ``_NoScanDict``: any fallback to the old linear scan
+    raises via ``items()`` and fails this case.
+    """
+    state = RepoState(
+        root=ROOT,
+        branch="main",
+        detached=False,
+        dirty=True,
+        files=_NoScanDict({"pkg/a.py": GitFileKind.MODIFIED}),
+        dir_kinds={"pkg": GitFileKind.MODIFIED},
+    )
+    assert state.kind_for(ROOT / "pkg") is GitFileKind.MODIFIED
+
+
+def test_kind_for_untracked_folded_directory_hits_index() -> None:
+    """A folded ``? dir/`` record colors the directory row, not deeper.
+
+    The old prefix scan matched only the directory row (the ``"dir/"`` key
+    starts with ``"dir/"`` but cannot shade grandchildren); the index must
+    reproduce that behavior point by point.
+    """
+    service, _ = make_service(["? dir/"])
+    service.refresh()
+    assert service.kind_for(ROOT / "dir") is GitFileKind.UNTRACKED
+    assert service.kind_for(ROOT / "dir/sub") is None
+    assert service.kind_for(ROOT / "dir/x.py") is None
+
+
+def test_parse_status_dir_index_aggregates_heaviest_per_ancestor() -> None:
+    """``dir_kinds`` pre-aggregates per ancestor: DELETED beats MODIFIED.
+
+    ``pkg`` aggregates to DELETED (weight 4) over MODIFIED (3) and the
+    UNTRACKED file under ``pkg`` must not overturn it; ``pkg/sub`` keeps
+    its own MODIFIED.  Exact dict equality, no fuzzy subset.
+    """
+    service, _ = make_service(
+        [
+            "1 D. N... 100644 100644 100644 abc 000 pkg/a.py",
+            "1 M. N... 100644 100644 100644 abc def pkg/sub/b.py",
+            "? pkg/c.py",
+        ]
+    )
+    state = service.refresh()
+    assert state is not None
+    assert state.dir_kinds == {
+        "pkg": GitFileKind.DELETED,
+        "pkg/sub": GitFileKind.MODIFIED,
+    }
+
+
+def test_refresh_equal_snapshot_keeps_dir_index_equality() -> None:
+    """Equal snapshots (index included) keep the marks-cache path alive.
+
+    Two refreshes over the same records parse into *equal* frozen
+    snapshots -- ``dir_kinds`` participates in the value equality, so the
+    marks cache is not dropped -- and the service caches the new object.
+    """
+    records = ["1 M. N... 100644 100644 100644 abc def a.py"]
+    service, _ = make_service(records)
+    first = service.refresh()
+    assert first is not None
+    second = service.refresh()
+    assert second is not None
+    assert first == second
+    assert service.state is second
