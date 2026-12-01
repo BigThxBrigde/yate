@@ -153,7 +153,7 @@ sequenceDiagram
    （capture、utf-8 errors=replace、timeout=5.0，OSError/FileNotFoundError → `(-1, "")`）。
    测试注入 fake runner，全仓单测不依赖真实 git。
 3. **porcelain v2 用 `-z`**：NUL 分隔天然兼容空格与非 ASCII 路径；`2`（rename/copy）记录
-   的 newPath 是紧随其后的独立 NUL 字段。
+   的紧随 token 为旧路径，键记旧路径。
 4. **行级标记取数**：`git diff HEAD --unified=0 --no-color -- <relpath>`（工作区+索引相对 HEAD，
    与 VS Code gutter 口径一致）。仅对"已跟踪且有状态"的文件计算；未跟踪文件不做行标记
    （树着色已覆盖）。hunk 分类：纯增（y==0）→ added 行集；纯删（b==0）→ deleted 标记在
@@ -201,6 +201,71 @@ file_manager/screen.py（1017→实测 N2），由其回填 architecture-boundar
 tests/test_architecture.py `SIZE_EXEMPT_LINE_COUNTS` 对应两行；plan-d 改 editor.py
 （881→实测 N3），回填同一两处表的 editor.py 行。波次串行（wave-2 → wave-3），两波对
 同一文件的先后修改不构成并行冲突。
+
+## 七.5、评审迭代波（2026-12-01，code-review-expert 实测 BLOCKED：1B+3M+7m）
+
+评审报告结论与证据见评审记录；本轮修复以本节为唯一规范来源。涉及文件：
+`tests/test_git_gutter.py`、`yate/services/git.py`、`yate/flows/git_flows.py`、
+`yate/editor.py`、`yate/commands.py`、`yate/editor_components/statusbar.py`、
+`yate/editor_components/view.py`、`tests/test_git_service.py`、`tests/test_git_flows.py`、
+本 overview（m6 文案）。执行前先读真实代码定位，不得凭行号盲改。
+
+- **B1（blocker）** `tests/test_git_gutter.py::test_gutter_git_marks_none_keeps_blank_mark`
+  断言 `view._git_marks is None`，被 plan-d editor.py:329 注入推翻（-n 1 复现，确定性）。
+  改造用例保留语义：(a) 已接线视图：让 provider（`view._git_marks`）返回 None 时
+  gutter mark 保持空格——对 `view._git_marks` monkeypatch 或注入返回 None 的函数；
+  (b) "未接线零开销"前提改由不传 `git_marks` 构造的对象承载（若全仓无独立构造先例，
+  可改为经构造注入 None 的显式断言 + docstring 说明），不再断言 editor 接线后的属性为 None。
+- **M1（major）渲染线程同步 spawn git diff**，三改组合：
+  1. `git.py line_marks`：`rel not in state.files`（clean）短路返回空 LineMarks（零 subprocess）；
+  2. `git.py refresh()`：新解析 state 与旧 state 值相等时**保留 marks 缓存**（不等才清）；
+  3. `git_flows.py`：构造新增 `active_path: Callable[[], Path | None]` 注入；
+     `_refresh_and_apply` worker 线程内在 refresh 后对 `active_path()` 非 None 的路径
+     调 `line_marks` 预热（diff 在 worker 内完成，渲染路径纯缓存读）；compose 接线
+     `lambda: ed.session.active_document.path if ... else None`（按 session 真实 API 取当前 doc path，
+     None 安全）。新增用例：clean 文件不触发 diff（fake runner argv 断言，与 UNTRACKED 用例对称）。
+- **M2（major）`1`/`u` 记录含空格路径截断**：定长字段 maxsplit 切分——`1` 记录
+  `token.split(" ", 8)`（path=`parts[8]`，`len(parts)==9` 守卫），`u` 记录
+  `token.split(" ", 10)`（path=`parts[10]`，`len(parts)==11`）；`2` 记录维持 NUL 旧路径键。
+  补用例：`1` 与 `u` 各一条含空格路径，断言完整键入 files。
+- **M3（major）`:set git_enable on` 不武装 timer 且提示语误导**：Editor 新增
+  `set_git_enabled(enabled: bool)` 公共方法（置 config + 武装/停 `_git_timer` +
+  立即 `git_flows.poll()` 一次 + refresh_ui + explorer refresh_git_colors + message）；
+  `commands.py::_apply_git_enable` 收缩为委托该方法（commands.py 当前 799 行，
+  收缩后须 ≤800，避免触发 A11）。editor.py 行数变化后**同步两处体量表并复测 #46**。
+- **m1** statusbar `git_cells = cell_len(git_plain) + 4` → `+ 3`（渲染 L+3 实算）。
+- **m2** branch 头 `token.split(" ", 2)` 取全量分支名（含空格 ref）。
+- **m4** view.py gutter：进入行循环前一次性 `clamped = {min(r, last) ...}`（按真实代码结构落位），
+  行内 O(1)。
+- **m6** overview §3.3 条 3 文案改为"紧随 token 为旧路径，键记旧路径"（本节即修）。
+- **m7** test_git_flows.py `test_document_saved_event_triggers_poll` 补
+  `harness.spawn.close_all()`（消 RuntimeWarning）。
+- **m3 部分**：树着色清理并入 M3 的 `set_git_enabled`（explorer 侧）；file manager
+  即时重绘登记为后续小项（issue 未硬性要求）。
+- **m5** rename 新路径不着色：登记为已知可视化空白（已批准偏差伴生），后续单独任务。
+- 流程注记：后续任何 plan 的验收命令必须包含全量 `pytest tests/ -q -n auto`。
+
+验收（本轮）：pyright 零诊断；`pytest tests/ -q -n auto` 全绿（含 B1 修复）；
+`pytest tests/test_architecture.py -q` 49 passed（含 #46 新行数）；覆盖率 ≥75；
+`tools.smoke_test run --jobs 4` 全绿；评审 M1 三项行为各有用例锁定。
+
+### 执行实录（2026-12-01，主代理复核）
+
+全部 9 项修复落地（B1/M1.1/M1.2/M1.3/M2/M3/m1/m2/m4/m6；m7 经核实 plan-d 已含
+close_all，条目按现状满足）。实测：editor.py 907→935、view.py 911→916（两处表
+同波回填，#46 绿）；commands.py 799→795（A11 不触发）。主代理独立复跑五门禁：
+pyright 0 诊断、`pytest -n auto` EXIT=0、架构 49 passed、覆盖率 92.82%、
+冒烟 exit 0。
+
+登记待办（非阻塞 minor）：
+
+- App 级测试 teardown 竞态下 in-flight worker 未及启动即被回收，产生非失败级
+  RuntimeWarning（`-n auto` 下 11~30 条浮动，pytest 退出码不受影响）；曾尝试
+  延迟协程创建（传协程函数而非协程对象）实测泄漏数不变（对象名改为 Textual
+  内部 Worker._run），改动无收益已回退为 plan-d 已评审形态。根治需 Textual
+  worker 生命周期配合，超出本期范围。
+- m5（rename 新路径不着色，已批准偏差伴生）与 file manager 开启时的 git 色
+  即时重绘：后续单独小任务。
 
 ## 五、issue §六 待确认点裁决（无人值守）
 

@@ -58,6 +58,7 @@ class GitFlows:
         refresh_views: Callable[[], None],
         refresh_explorer: Callable[[], None],
         workspace_root: Callable[[], Path | None],
+        active_path: Callable[[], Path | None],
     ) -> None:
         self._git = git
         self._config = config
@@ -70,6 +71,11 @@ class GitFlows:
         # the service keeps its provider private, so the "no folder open"
         # guard reads the same editor-owned callable.
         self._workspace_root = workspace_root
+        # Provider of the file the user is currently editing (``None`` for
+        # a pathless buffer).  The worker preheats this path's line marks
+        # after every refresh, so the diff subprocess completes inside the
+        # worker thread and the render path reads the cache only.
+        self._active_path = active_path
         # One async worker ceiling: a tick while the previous refresh is
         # still running is dropped (issue IKZ3YP hard constraint 3).
         self._in_flight = False
@@ -97,10 +103,26 @@ class GitFlows:
             exit_on_error=False,
         )
 
+    def _refresh_worker(self) -> RepoState | None:
+        """Blocking half of the worker: refresh, then preheat marks.
+
+        Runs inside ``asyncio.to_thread``.  After the status refresh, the
+        currently active file's line marks are preheated here: the diff
+        subprocess (if any) completes in this worker thread, so the render
+        path's :meth:`line_marks` call is a pure cache read.  Clean files,
+        untracked files and a pathless buffer are cheap short-circuits in
+        the service (no subprocess).
+        """
+        state = self._git.refresh()
+        path = self._active_path()
+        if path is not None:
+            self._git.line_marks(path)
+        return state
+
     async def _refresh_and_apply(self) -> None:
         """Worker body: blocking refresh off-loop, repaint on-loop."""
         try:
-            state = await asyncio.to_thread(self._git.refresh)
+            state = await asyncio.to_thread(self._refresh_worker)
         finally:
             self._in_flight = False
         if not self._mounted():

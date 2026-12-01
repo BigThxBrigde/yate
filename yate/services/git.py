@@ -8,13 +8,15 @@ thread, no timer and no Textual worker -- :class:`yate.flows.git_flows.GitFlows`
 (L3) drives the polling lifecycle.
 
 Porcelain v2 ``-z`` parsing: records are NUL-separated tokens dispatched by
-their first field.  ``# branch.head <name>`` names the branch, with the
-literal ``(detached)`` meaning detached and no branch name.  ``1`` records
-key ``fields[8]``; ``2`` (rename/copy) records key the NUL token that
-follows the record -- the rename source (old) path -- and skip the
-in-record rename target; ``u`` records key ``fields[10]``; ``?`` records
-key their own path; ``!`` and unknown prefixes are skipped, so a drifted
-git version degrades instead of raising.  The XY pair folds by priority:
+their first field.  ``# branch.head <name>`` names the branch (split with
+``maxsplit=2``, so a name with spaces stays whole), with the literal
+``(detached)`` meaning detached and no branch name.  ``1`` records split
+with ``maxsplit=8`` and key ``parts[8]``; ``2`` (rename/copy) records key
+the NUL token that follows the record -- the rename source (old) path --
+and skip the in-record rename target; ``u`` records split with
+``maxsplit=10`` and key ``parts[10]``; ``?`` records key their own path;
+``!`` and unknown prefixes are skipped, so a drifted git version degrades
+instead of raising.  The XY pair folds by priority:
 any ``U`` or one of ``AA``/``DD``/``AU``/``UA``/``DU``/``UD``/``UU`` maps
 to UNMERGED, then ``D`` to DELETED, ``A`` to ADDED, ``R`` to RENAMED, and
 everything else to MODIFIED.
@@ -102,6 +104,13 @@ class LineMarks:
     added: frozenset[int]
     modified: frozenset[int]
     deleted: frozenset[int]  # rows adjacent to a pure-deletion hunk
+
+
+#: Shared empty marks: a clean file (absent from the snapshot's file table)
+#: short-circuits here, so the render path never spawns a diff subprocess.
+_EMPTY_MARKS = LineMarks(
+    added=frozenset(), modified=frozenset(), deleted=frozenset()
+)
 
 
 def _relative_posix(path: Path, root: Path) -> str | None:
@@ -203,7 +212,8 @@ def _parse_status(output: str, root: Path) -> RepoState:
         if not token:
             continue
         if token.startswith("#"):
-            header = token.split(" ")
+            # maxsplit=2 keeps a branch name with spaces whole ("feature/x y").
+            header = token.split(" ", 2)
             if len(header) == 3 and header[1] == "branch.head":
                 if header[2] == "(detached)":
                     detached = True
@@ -212,15 +222,25 @@ def _parse_status(output: str, root: Path) -> RepoState:
             continue
         fields = token.split(" ")
         prefix = fields[0]
-        if prefix == "1" and len(fields) >= 9:
-            files[fields[8]] = _fold_kind(fields[1])
+        if prefix == "1":
+            # The first 8 fields are fixed-width tokens; the path is the
+            # 9th field and may itself contain spaces, so it is split off
+            # with maxsplit=8 and guarded by the exact 9-part length.
+            parts = token.split(" ", 8)
+            if len(parts) == 9:
+                files[parts[8]] = _fold_kind(parts[1])
         elif prefix == "2" and len(fields) >= 10 and index < len(tokens):
             # The in-record path (fields[9]) is the rename target; the old
             # path, keyed as RENAMED, is the NUL token right after it.
             files[tokens[index]] = _fold_kind(fields[1])
             index += 1
-        elif prefix == "u" and len(fields) >= 11:
-            files[fields[10]] = GitFileKind.UNMERGED
+        elif prefix == "u":
+            # Four mode fields precede three hash fields, so the path is
+            # the 11th field and may contain spaces: maxsplit=10 with an
+            # exact 11-part length guard.
+            parts = token.split(" ", 10)
+            if len(parts) == 11:
+                files[parts[10]] = GitFileKind.UNMERGED
         elif prefix == "?" and len(token) > 2:
             files[token[2:]] = GitFileKind.UNTRACKED
         # "! ..." and unknown prefixes are skipped (version drift degrade).
@@ -315,19 +335,23 @@ class GitService:
         ``(-1, "")`` degrade pair of :func:`run_git`) or unparseable output
         (a repo always emits at least the branch headers, so empty output
         at returncode 0 is not a clean tree).  Every degradation clears the
-        caches, as does a root change since the last call.
+        caches; so does a snapshot that changed in value -- an equal
+        snapshot keeps the marks cache, since the cached hunks are still
+        the valid computation for that state (a root change always changes
+        the value, so it clears too).
         """
         root = self._workspace_root()
         if root is None:
             self._clear_caches()
             return None
-        if self._state is not None and self._state.root != root:
-            self._clear_caches()
         code, output = self._runner(_STATUS_ARGV, root)
         if code != 0 or not output:
             self._clear_caches()
             return None
         state = _parse_status(output, root)
+        if self._state == state:
+            self._state = state
+            return state
         self._clear_caches()
         self._state = state
         return state
@@ -356,7 +380,9 @@ class GitService:
         <relpath>`` and the marks are cached per refresh (keyed by the
         posix relative path).  ``None`` when there is no state, the path
         lies outside the root, the kind is UNTRACKED (no HEAD baseline) or
-        the diff run failed.  Clean files yield an empty :class:`LineMarks`.
+        the diff run failed.  Clean files (absent from the snapshot's file
+        table) yield the shared empty :class:`LineMarks` without spawning
+        a diff subprocess.
         """
         state = self._state
         if state is None:
@@ -366,6 +392,8 @@ class GitService:
             return None
         if state.kind_for(path) is GitFileKind.UNTRACKED:
             return None
+        if rel not in state.files:
+            return _EMPTY_MARKS
         cached = self._marks_cache.get(rel)
         if cached is not None:
             return cached

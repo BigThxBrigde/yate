@@ -163,6 +163,12 @@ def _build_git_flows(ed: yate.editor.Editor) -> None:
         # service keeps its lambda private, so the flow reads the same
         # editor-owned callable (see GitFlows.__init__).
         workspace_root=lambda: ed.workspace.root,
+        # The worker preheats this path's gutter marks after each refresh
+        # (diff runs inside the worker thread).  ``session.doc`` is the
+        # non-optional active document (safe after the docs-empty fallback,
+        # overlay_flows.py precedent); a pathless buffer (welcome page)
+        # yields ``Document.path is None`` and skips the preheat.
+        active_path=lambda: ed.session.doc.path,
     )
 
 

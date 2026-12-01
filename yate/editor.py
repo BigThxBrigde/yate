@@ -818,6 +818,34 @@ class Editor:
         """Flip the soft-wrap display mode (``toggle_soft_wrap`` action)."""
         self.set_soft_wrap(not self.config.wrap)
 
+    # ================================================================== git
+
+    def set_git_enabled(self, enabled: bool) -> None:
+        """Set the git integration switch (``:set git_enable=``).
+
+        Single owner of the whole switch, mirroring :meth:`set_soft_wrap`:
+        the config flag, the poll timer (armed like :meth:`on_mount`, so
+        unmounted editors never touch ``self.app``), one immediate
+        :meth:`~yate.flows.git_flows.GitFlows.poll` (the worker refreshes
+        the chrome right away), the repaint, the explorer re-color and the
+        message all live here -- the ``:set`` applier only delegates.
+        """
+        self.config.git_enable = enabled
+        if enabled:
+            if self.mounted and self._git_timer is None:
+                # Same shape as the on_mount arming: the interval is the
+                # spawn-rate ceiling; poll() self-guards.
+                self._git_timer = self.app.set_interval(
+                    float(self.config.git_poll_interval), self.git_flows.poll
+                )
+            self.git_flows.poll()
+        elif self._git_timer is not None:
+            self._git_timer.stop()
+            self._git_timer = None
+        self.refresh_ui()
+        self.explorer_tree.refresh_git_colors()
+        self.message(f"git integration {'on' if enabled else 'off'}", kind="ok")
+
     def move_display_line(
         self, direction: int, count: int = 1, select: bool = False
     ) -> None:

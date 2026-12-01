@@ -660,12 +660,17 @@ class EditorView(ScrollView, HighlightMixin):
         if mark == " " and self._git_marks is not None:
             marks = self._git_marks(self.doc)
             if marks is not None:
-                last = buf.line_count - 1
+                # Clamp the deletion rows once (not per membership probe):
+                # the successor-row anchors fold onto the buffer's last row
+                # here, so the gutter check below is a set lookup.
+                clamped = {
+                    min(row, buf.line_count - 1) for row in marks.deleted
+                }
                 if logical_y in marks.added:
                     mark, git_color = "\u2503", t.green
                 elif logical_y in marks.modified:
                     mark, git_color = "\u2503", t.yellow
-                elif any(min(r, last) == logical_y for r in marks.deleted):
+                elif logical_y in clamped:
                     mark, git_color = "\u2503", t.orange
         # the line number only on the logical row's first display row;
         # continuation rows keep the number column blank (same width)

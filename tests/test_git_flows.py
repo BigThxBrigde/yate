@@ -1,7 +1,7 @@
 """Tests for the git polling flow (yate.flows.git_flows).
 
 Every case runs against the plan-a fake runner (no real git subprocess) and
-a spawn recorder that captures worker coroutines without running them, so
+a spawn recorder that captures worker callables without running them, so
 no Textual app is mounted in the unit cases; the App-level lifecycle case
 follows the tests/test_app_idle.py ``asyncio.run`` precedent and rides the
 degraded variant from plan-d section 4 (timer armed on mount, stopped on
@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-from collections.abc import Coroutine
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass
 from pathlib import Path
 from typing import cast
@@ -97,13 +97,16 @@ def make_flows(
     config: YateConfig | None = None,
     root: Path | None = ROOT,
     diff_output: str = "",
+    active_path: Callable[[], Path | None] | None = None,
 ) -> _Harness:
     """Build a real GitFlows wired to the fakes (casts only here).
 
     *records* / *status_code* mirror the plan-a ``make_service`` fixture:
     the fake runner answers every status poll with the NUL-joined records
     (or the failing returncode with empty output) and every diff poll with
-    *diff_output*.
+    *diff_output*.  *active_path* wires the worker's marks-preheat provider
+    (``None`` -- the default -- keeps the preheat off, i.e. a pathless
+    buffer).
     """
     cfg = config if config is not None else YateConfig()
     calls: list[tuple[list[str], Path]] = []
@@ -132,6 +135,7 @@ def make_flows(
         refresh_views=counters.bump_views,
         refresh_explorer=counters.bump_explorer,
         workspace_root=lambda: root,
+        active_path=active_path if active_path is not None else lambda: None,
     )
     return _Harness(
         flows=flows,
@@ -192,6 +196,33 @@ def test_refresh_applies_callbacks_on_state_change() -> None:
     assert harness.counters.status == 1
     assert harness.counters.views == 1
     assert harness.counters.explorer == 1
+
+
+def test_worker_preheats_active_path_marks() -> None:
+    """A wired ``active_path`` preheats its marks inside the worker.
+
+    One ``_refresh_and_apply`` run performs the status refresh AND the
+    active file's diff subprocess (the runner log shows the diff argv), so
+    the render path's ``line_marks`` call is a pure cache read.
+    """
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"],
+        diff_output="@@ -1,1 +1,2 @@\n",
+        active_path=lambda: ROOT / "a.py",
+    )
+    asyncio.run(harness.flows._refresh_and_apply())
+    diff_calls = [argv for argv, _cwd in harness.calls if "diff" in argv]
+    assert len(diff_calls) == 1
+
+
+def test_worker_skips_preheat_without_active_path() -> None:
+    """A ``None`` active path (pathless buffer) skips the preheat."""
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"],
+        diff_output="@@ -1,1 +1,2 @@\n",
+    )
+    asyncio.run(harness.flows._refresh_and_apply())
+    assert all("diff" not in argv for argv, _cwd in harness.calls)
 
 
 def test_refresh_skips_repaint_on_identical_state() -> None:

@@ -22,6 +22,7 @@ from textual.strip import Strip
 from yate.app import YateApp
 from yate.editor_core.document import Document
 from yate.editor_components import theme
+from yate.editor_components.view import EditorView
 from yate.services.git import LineMarks
 
 _GIT_MARK = "\u2503"
@@ -165,7 +166,16 @@ def test_gutter_deleted_mark_clamps_to_last_row(tmp_path: Path) -> None:
 
 
 def test_gutter_git_marks_none_keeps_blank_mark(tmp_path: Path) -> None:
-    """An unwired callback keeps today's blank mark (zero-overhead path)."""
+    """A ``None`` marks payload keeps the blank mark (zero-overhead path).
+
+    Two facets, replacing the old ``view._git_marks is None`` probe on the
+    editor-wired view (plan-d wires ``git_flows.line_marks`` into every
+    constructed view, so a wired view never carries ``None`` there):
+    (a) a wired view whose provider returns ``None`` (disabled git, no
+    repo, pathless buffer) paints the blank mark cell; (b) the
+    construction-time default is ``None`` -- an explicitly unwired
+    ``EditorView`` carries ``None`` and stays on the zero-overhead path.
+    """
 
     async def scenario() -> None:
         app = YateApp(target=_target(tmp_path, "a\nb\nc"))
@@ -173,9 +183,24 @@ def test_gutter_git_marks_none_keeps_blank_mark(tmp_path: Path) -> None:
             await pilot.pause()
             view = app.editor.panes.active_view
             assert view is not None
-            assert view._git_marks is None
+            def no_marks(doc: Document) -> LineMarks | None:
+                return None
+
+            view._git_marks = no_marks
             segments = _segments(view.render_line(0))
             assert segments[3].text == " "
+            # (b) construction-time default: unwired means None (asserted
+            # on a bare EditorView, not mounted -- nothing renders here).
+            unwired = EditorView(
+                0,
+                panes=app.editor.panes,
+                session=app.editor.session,
+                lsp=app.editor.lsp,
+                keymaps=app.editor.keymaps,
+                handle_key=app.editor.handle_key,
+                git_marks=None,
+            )
+            assert unwired._git_marks is None
 
     asyncio.run(scenario())
 

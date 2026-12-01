@@ -109,6 +109,40 @@ def test_parse_path_with_space_and_non_ascii() -> None:
     assert "dir name/\u4e2d\u6587.md" in state.files
 
 
+def test_parse_record_with_space_in_path_keeps_whole_path() -> None:
+    """A ``1`` record's path may contain spaces (``maxsplit=8`` split).
+
+    The first 8 fields are space-separated fixed tokens; everything after
+    them is the path, so the file table must key the whole spaced path.
+    """
+    service, _ = make_service(
+        ["1 M. N... 100644 100644 100644 abc def my file.py"]
+    )
+    state = service.refresh()
+    assert state is not None
+    assert "my file.py" in state.files
+    assert "my" not in state.files
+
+
+def test_parse_unmerged_record_with_space_in_path_keeps_whole_path() -> None:
+    """A ``u`` record's path may contain spaces (``maxsplit=10`` split)."""
+    service, _ = make_service(
+        ["u UU N... 100644 100644 100644 100644 abc def ghi both name.py"]
+    )
+    state = service.refresh()
+    assert state is not None
+    assert "both name.py" in state.files
+    assert "both" not in state.files
+
+
+def test_parse_branch_header_keeps_spaced_name() -> None:
+    """A branch ref containing spaces stays whole (``maxsplit=2`` header)."""
+    service, _ = make_service(["# branch.head feature/x y"])
+    state = service.refresh()
+    assert state is not None
+    assert state.branch == "feature/x y"
+
+
 def test_clean_repo_not_dirty() -> None:
     """Header-only output yields an empty, clean snapshot."""
     service, _ = make_service(["# branch.head main"])
@@ -216,14 +250,65 @@ def test_line_marks_untracked_file_returns_none() -> None:
     assert all("diff" not in argv for argv, _cwd in calls)
 
 
-def test_line_marks_cache_cleared_on_refresh() -> None:
-    """Marks recompute after a refresh: the cache is per generation."""
+def test_line_marks_clean_file_skips_diff() -> None:
+    """A clean file (absent from the file table) short-circuits.
+
+    Symmetric with the UNTRACKED case: empty marks, and the runner log
+    holds only the status poll -- no diff subprocess on the render path.
+    """
+    service, calls = make_service(["# branch.head main"])
+    service.refresh()
+    assert service.line_marks(ROOT / "clean.py") == LineMarks(
+        added=frozenset(), modified=frozenset(), deleted=frozenset()
+    )
+    assert len(calls) == 1
+    assert all("diff" not in argv for argv, _cwd in calls)
+
+
+def test_line_marks_cache_kept_when_state_unchanged() -> None:
+    """An equal snapshot keeps the marks cache: no diff re-run.
+
+    Two refreshes over identical status output parse into *equal* frozen
+    snapshots, so the marks cache survives and the second ``line_marks``
+    call returns the very same object without spawning another diff.
+    """
     records = ["1 M. N... 100644 100644 100644 abc def a.py"]
+    diff_calls = 0
+
+    def runner(argv: list[str], cwd: Path) -> tuple[int, str]:
+        nonlocal diff_calls
+        if "status" in argv:
+            return (0, "\x00".join(records) + "\x00")
+        diff_calls += 1
+        return (0, "@@ -10,2 +10,2 @@\n")
+
+    service = GitService(workspace_root=lambda: ROOT, runner=runner)
+    assert service.refresh() is not None
+    first = service.line_marks(ROOT / "a.py")
+    assert first is not None
+    assert first.modified == frozenset({9, 10})
+    assert service.refresh() is not None
+    second = service.line_marks(ROOT / "a.py")
+    assert second is first
+    assert diff_calls == 1
+
+
+def test_line_marks_recomputed_when_state_changes() -> None:
+    """A changed snapshot clears the marks cache: the diff re-runs.
+
+    The status output differs between the two refreshes (file ``a.py``
+    becomes ``b.py``), so the snapshots are unequal and the per-generation
+    cache is dropped; querying the new file computes fresh marks.
+    """
+    generations = iter([
+        ["1 M. N... 100644 100644 100644 abc def a.py"],
+        ["1 M. N... 100644 100644 100644 abc def b.py"],
+    ])
     diffs = iter(["@@ -10,2 +10,2 @@\n", "@@ -2,1 +2,1 @@\n"])
 
     def runner(argv: list[str], cwd: Path) -> tuple[int, str]:
         if "status" in argv:
-            return (0, "\x00".join(records) + "\x00")
+            return (0, "\x00".join(next(generations)) + "\x00")
         return (0, next(diffs))
 
     service = GitService(workspace_root=lambda: ROOT, runner=runner)
@@ -231,9 +316,8 @@ def test_line_marks_cache_cleared_on_refresh() -> None:
     first = service.line_marks(ROOT / "a.py")
     assert first is not None
     assert first.modified == frozenset({9, 10})
-    assert service.line_marks(ROOT / "a.py") is first
     assert service.refresh() is not None
-    second = service.line_marks(ROOT / "a.py")
+    second = service.line_marks(ROOT / "b.py")
     assert second is not None
     assert second.modified == frozenset({1})
 

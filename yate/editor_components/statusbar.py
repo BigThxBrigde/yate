@@ -222,7 +222,8 @@ class StatusBar(Static):
         # Flat mode chip (hard color edge, no powerline triangle).
         text.append(chip, style=f"bold {t.on_accent} on {chip_bg}")
         git_plain = f"{BRANCH} {git_seg.label}" if git_seg else ""
-        git_cells = theme.cell_len(git_plain) + 4 if git_seg else 0
+        # Rendered shape: leading space + chip text + space + dot = +3 cells.
+        git_cells = theme.cell_len(git_plain) + 3 if git_seg else 0
         if rec_text:
             text.append(f" {rec_text} ", style=f"bold {t.on_accent} {bar}")
         if git_seg:

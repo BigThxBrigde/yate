@@ -422,7 +422,8 @@ wrap 渲染属其渲染职责，拆出 mixin 会与 render_line / mouse / cursor
 登记豁免」登记，并与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_FILES` 两处
 同步（守卫集合扩至 7 项，`test_editor_size_exemption_is_registered` 断言同步为 7）；
 2026-11-30 git-integration plan-c re-measure 911 lines（注入 git_marks 端点与
-gutter 单格 git mark））。
+gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gutter
+删除行钳位改为每渲染行一次性预计算 `clamped` 集合，成员查询 O(1)））。
 
    **Current measured line counts (2026-11-30, `splitlines()` guard口径)**:
    此表由 `tests/test_architecture.py::test_size_exemption_line_counts_match_rule`
@@ -432,12 +433,17 @@ gutter 单格 git mark））。
    |---|---|
    | `keymaps/vim.py` | 1771 |
    | `editor_components/file_manager/screen.py` | 1030 |
-   | `editor_components/view.py` | 911 |
+   | `editor_components/view.py` | 916 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1249 |
-   | `editor.py` | 907 |
+   | `editor.py` | 935 |
 
+   - 2026-12-01 git-integration 评审迭代波 re-measure 935 lines（`editor.py`：
+     新增 `set_git_enabled` 公共方法承接 `:set git_enable` 的置位 / 武装 /
+     即时 poll / 重绘 / 提示单一路径，`commands.py::_apply_git_enable` 收缩
+     为委托；与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS`
+     同步回填）。
    - 2026-11-30 git-integration plan-d re-measure 907 lines（`editor.py`：
      `git_flows` 类属性注解 / `_build_git_flows` 组装序列 / `make_view`
      `git_marks` 注入 / `on_mount` `set_interval` / `on_unmount` teardown；

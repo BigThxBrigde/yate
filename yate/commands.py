@@ -155,12 +155,8 @@ def _apply_wrap(editor: Editor, value: object) -> None:
 
 
 def _apply_git_enable(editor: Editor, value: object) -> None:
-    """Apply ``:set git_enable`` (off clears the git chrome on repaint)."""
-    enabled = cast(bool, value)
-    editor.config.git_enable = enabled
-    editor.refresh_ui()
-    state = "on (chrome fills within one poll cycle)" if enabled else "off"
-    editor.message(f"git integration {state}", kind="ok")
+    """Apply ``:set git_enable`` (delegates to Editor.set_git_enabled)."""
+    editor.set_git_enabled(cast(bool, value))
 
 
 def _apply_git_poll_interval(editor: Editor, value: object) -> None:
