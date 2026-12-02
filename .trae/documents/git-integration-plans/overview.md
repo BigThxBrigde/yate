@@ -362,4 +362,15 @@ plan-e 逆序 revert；无 schema/持久化状态，revert 即净。
   同时入表；`FileManagerScreen.refresh_git_colors()` + `FileManagerFlows` 委托 +
   `GitFlows` 新增可选 `refresh_file_manager` 回调，`editor_compose.py` 接线；
   测试夹具与用例、issue 文案口径核对（仓库文件无需修改）、豁免行数表两处同步。
-- 门禁实测与评审结论在执行后回填本节。
+- 提交序列：`24f29554`（方案）→ `ec4e891c`（h1 解析）→ `d848490f`（h2 重绘接线）→
+  `0dc716c1`（评审 minor 闭合）→ 本文件所在提交（结果回填）。临时取证探针
+  `_probe_v2_format.py` 未跟踪，已清理。
+- 评审：APPROVE，0 blocker / 0 major / 3 minor。minor 为 `RepoState.files` 字段注释
+  未同步 rename 双路径、本实录口径不一致、file manager 重绘测试判别力不足；三项均已
+  在 `0dc716c1` 闭合（测试改为可变 kind 验证颜色变化并保持 filter/cache/光标参数）。
+  评审 skill 运行时不可用，按角色剧本回退。
+- 门禁实测（主代理亲自执行）：pyright `0 errors, 0 warnings, 0 informations`；
+  `pytest tests/ -q -n auto` exit 0、`never awaited=0`；架构 49 passed；覆盖率
+  TOTAL 22639 语句 / 1257 miss / 706 分支 miss、**92.88%**（4259 passed, 10 skipped，
+  147.46s）；冒烟 129/129 场景、1579/1579 checks、83.57s、`never awaited=0`；
+  `tools.changelog check` exit 0（Unreleased 滞后属允许）。
