@@ -92,12 +92,13 @@ class _RecordingSpawn(_SpawnLog):
 
 
 class _Counters:
-    """Counting closures for the three repaint callbacks."""
+    """Counting closures for the four repaint callbacks."""
 
     def __init__(self) -> None:
         self.status = 0
         self.views = 0
         self.explorer = 0
+        self.file_manager = 0
 
     def bump_status(self) -> None:
         self.status += 1
@@ -107,6 +108,9 @@ class _Counters:
 
     def bump_explorer(self) -> None:
         self.explorer += 1
+
+    def bump_file_manager(self) -> None:
+        self.file_manager += 1
 
 
 @dataclass
@@ -172,6 +176,7 @@ def make_flows(
         refresh_status=counters.bump_status,
         refresh_views=counters.bump_views,
         refresh_explorer=counters.bump_explorer,
+        refresh_file_manager=counters.bump_file_manager,
         workspace_root=lambda: root,
         active_path=active_path if active_path is not None else lambda: None,
     )
@@ -283,6 +288,15 @@ def test_refresh_applies_callbacks_on_state_change() -> None:
     assert harness.counters.status == 1
     assert harness.counters.views == 1
     assert harness.counters.explorer == 1
+
+
+def test_refresh_also_repaints_file_manager() -> None:
+    """A changed snapshot repaints the file manager exactly once (plan-h)."""
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"]
+    )
+    asyncio.run(harness.flows._refresh_and_apply())
+    assert harness.counters.file_manager == 1
 
 
 def test_worker_preheats_active_path_marks() -> None:

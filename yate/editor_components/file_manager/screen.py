@@ -443,6 +443,19 @@ class FileManagerScreen(ModalScreen[None]):
             for entry in self._entries
         ]
 
+    def refresh_git_colors(self) -> None:
+        """Repaint git-colored rows after a snapshot change (plan-h).
+
+        Reuses the cached entries and stats; no directory rescan, no filter
+        reset and no directory-cache drop.  The cursor stays on its current
+        path, matching the theme-switch repaint above.
+        """
+        if not self.is_mounted or not self._entries:
+            return
+        self._rebuild_rows()
+        self._render_list(previous=self._cursor_path())
+        self._refresh_status()
+
     def _render_list(
         self, *, keep: Path | None = None, previous: Path | None = None
     ) -> None:

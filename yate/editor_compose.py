@@ -159,6 +159,7 @@ def _build_git_flows(ed: yate.editor.Editor) -> None:
         refresh_status=lambda: ed.status_bar.refresh_status(),
         refresh_views=ed.refresh_ui,
         refresh_explorer=lambda: ed.explorer_tree.refresh_git_colors(),
+        refresh_file_manager=lambda: ed.file_manager_flows.refresh_git_colors(),
         # The "no folder open" guard mirrors the service's own provider: the
         # service keeps its lambda private, so the flow reads the same
         # editor-owned callable (see GitFlows.__init__).

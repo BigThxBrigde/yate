@@ -7,8 +7,8 @@ thread is never blocked; the interval timer is owned by ``Editor`` (L3,
 IdleTracker shape) and cancelled on unmount.
 
 State fan-out: a refresh that changed the cached snapshot repaints the
-status bar, the editor views and the explorer tree through injected
-callbacks -- this module never names a widget (no ``editor_components``
+status bar, the editor views, the explorer tree and the file manager screen
+through injected callbacks -- this module never names a widget (no ``editor_components``
 import, so R11 needs no ``UI_FROZEN_FILES`` key).  DOCUMENT_SAVED /
 DOCUMENT_ACTIVATED ride the same :meth:`poll` entry point for an instant
 refresh after a save or a tab switch; poll self-guards (enabled / mounted /
@@ -62,6 +62,7 @@ class GitFlows:
         refresh_explorer: Callable[[], None],
         workspace_root: Callable[[], Path | None],
         active_path: Callable[[], Path | None],
+        refresh_file_manager: Callable[[], None] | None = None,
     ) -> None:
         self._git = git
         self._config = config
@@ -70,6 +71,7 @@ class GitFlows:
         self._refresh_status = refresh_status
         self._refresh_views = refresh_views
         self._refresh_explorer = refresh_explorer
+        self._refresh_file_manager = refresh_file_manager
         # The workspace root provider mirrors the GitService's own lambda:
         # the service keeps its provider private, so the "no folder open"
         # guard reads the same editor-owned callable.
@@ -153,6 +155,8 @@ class GitFlows:
         self._refresh_status()
         self._refresh_views()
         self._refresh_explorer()
+        if self._refresh_file_manager is not None:
+            self._refresh_file_manager()
 
     def status_segment(self) -> GitSegment | None:
         """Status-bar chip (``None`` when disabled or no repo state)."""

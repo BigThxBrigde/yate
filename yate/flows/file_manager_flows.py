@@ -70,6 +70,9 @@ class FileManagerFlows:
         #: Git status lookup handed to the screen's rows (``None`` = no
         #: coloring; the editor wires ``ed.git_flows.kind_for``).
         self._git_kind = git_kind
+        #: Most recently built screen, used for lightweight git repaints.
+        #: Staleness is guarded by the screen's own ``is_mounted`` check.
+        self._screen: FileManagerScreen | None = None
         #: Fullscreen exit verb; ``None`` until :meth:`bind_exit` (the app
         #: shell binds it on mount, ``bind_hex_opener`` precedent).
         self._exit_app: Callable[[], None] | None = None
@@ -135,7 +138,7 @@ class FileManagerFlows:
     ) -> FileManagerScreen:
         """Build the screen with the injected collaborators (R3)."""
         open_selected: OpenSelectedFn = self._open_selected
-        return FileManagerScreen(
+        screen = FileManagerScreen(
             workspace=self._workspace,
             preview=self._config.file_preview,
             open_selected=open_selected,
@@ -147,6 +150,14 @@ class FileManagerFlows:
             initial_dir=initial_dir,
             git_kind=self._git_kind,
         )
+        self._screen = screen
+        return screen
+
+    def refresh_git_colors(self) -> None:
+        """Repaint the current screen after a git snapshot change (plan-h)."""
+        screen = self._screen
+        if screen is not None and screen.is_mounted:
+            screen.refresh_git_colors()
 
     def _on_renamed(self, old: Path, new: Path) -> None:
         """Keep tabs and the file tree in sync after a rename (M2).

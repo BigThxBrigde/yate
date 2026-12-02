@@ -16,6 +16,7 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
 from rich.text import Text
 
 from yate.config import FilePreviewConfig
@@ -23,6 +24,7 @@ from yate.editor_components import theme
 from yate.editor_components.file_manager.model import build_row_text, git_row_style
 from yate.editor_components.file_manager.screen import FileManagerScreen
 from yate.editor_components.theme.themes import THEMES
+from yate.flows.file_manager_flows import FileManagerFlows
 from yate.services.git import GitFileKind
 from yate.services.workspace import Entry, Workspace
 
@@ -122,3 +124,64 @@ def test_file_manager_drive_rows_never_colored(tmp_path: Path) -> None:
     assert drive_row.spans[-1].style == theme.active().accent
     file_row = screen._rows[1]
     assert file_row.spans[-1].style == theme.active().yellow
+
+
+def test_screen_refresh_git_colors_repaints_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A snapshot repaint rebuilds rows without dropping the listing (plan-h)."""
+    f = tmp_path / "a.py"
+    f.write_text("x\n", encoding="utf-8")
+    screen = _screen(tmp_path, lambda p: GitFileKind.MODIFIED)
+    screen._entries = [Entry(f, "a.py", False)]
+    screen._stats = {}
+    screen._is_mounted = True
+    monkeypatch.setattr(screen, "_cursor_path", lambda: f)
+    rendered: list[dict[str, object]] = []
+    status: list[object] = []
+
+    def record_render(**kwargs: object) -> None:
+        rendered.append(kwargs)
+
+    monkeypatch.setattr(screen, "_render_list", record_render)
+    monkeypatch.setattr(screen, "_refresh_status", lambda: status.append(True))
+
+    screen.refresh_git_colors()
+
+    row = screen._rows[0]
+    assert isinstance(row, Text)
+    assert row.spans[-1].style == theme.active().yellow
+    assert rendered == [{"previous": f}]
+    assert status == [True]
+
+
+def test_screen_refresh_git_colors_skips_unmounted(tmp_path: Path) -> None:
+    """An unmounted or empty screen is a no-op for git repaints."""
+    screen = _screen(tmp_path, lambda p: GitFileKind.MODIFIED)
+    screen._is_mounted = False
+    screen.refresh_git_colors()
+    assert screen._rows == []
+
+
+class _FakeScreen:
+    """Minimal mounted-screen stand-in for the flows delegation case."""
+
+    def __init__(self, *, mounted: bool) -> None:
+        self.is_mounted = mounted
+        self.calls = 0
+
+    def refresh_git_colors(self) -> None:
+        self.calls += 1
+
+
+def test_flows_delegate_git_repaint_only_when_mounted() -> None:
+    """FileManagerFlows forwards repaints to a live screen, not a stale one."""
+    flows = FileManagerFlows.__new__(FileManagerFlows)
+    live = _FakeScreen(mounted=True)
+    stale = _FakeScreen(mounted=False)
+    setattr(flows, "_screen", live)
+    flows.refresh_git_colors()
+    assert live.calls == 1
+    setattr(flows, "_screen", stale)
+    flows.refresh_git_colors()
+    assert stale.calls == 0
