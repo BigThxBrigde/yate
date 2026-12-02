@@ -243,6 +243,7 @@ tests/test_architecture.py `SIZE_EXEMPT_LINE_COUNTS` 对应两行；plan-d 改 e
 - **m3 部分**：树着色清理并入 M3 的 `set_git_enabled`（explorer 侧）；file manager
   即时重绘登记为后续小项（issue 未硬性要求）。
 - **m5** rename 新路径不着色：登记为已知可视化空白（已批准偏差伴生），后续单独任务。
+  **[2026-12-02 已由 plan-h 修复]** 新旧路径同时键入 `state.files`。
 - 流程注记：后续任何 plan 的验收命令必须包含全量 `pytest tests/ -q -n auto`。
 
 验收（本轮）：pyright 零诊断；`pytest tests/ -q -n auto` 全绿（含 B1 修复）；
@@ -271,7 +272,7 @@ pyright 0 诊断、`pytest -n auto` EXIT=0、架构 49 passed、覆盖率 92.82%
   `_in_flight` 永久卡死潜在缺陷）。全量 pytest `-n auto`/`-n 1` 两口径
   never-awaited 计数 0。
 - m5（rename 新路径不着色，已批准偏差伴生）与 file manager 开启时的 git 色
-  即时重绘：后续单独小任务。
+  即时重绘：后续单独小任务。**[2026-12-02 已由 plan-h 修复]** 两项均已闭合。
 - plan-f 评审新增登记（M1，信息级）：smoke 场景存在 1 条已挂载 worker 在 app
   退出前未步进的 never-awaited 告警（基线 stash 对照同为 1 条同对象名，
   非 plan-f 引入、非门禁失败）；彻底清零需 close/unmount 链对已登记 worker
@@ -295,8 +296,8 @@ pyright 0 诊断、`pytest -n auto` EXIT=0、架构 49 passed、覆盖率 92.82%
   状态组合穷举无误 close 风险）。
 - 门禁三方实测：pyright 0、pytest 两口径全绿 never-awaited=0、架构 49、
   覆盖率 92.83-92.88%、smoke 129/129 never-awaited=0×2。
-- 本任务遗留待办仅剩：m5（rename 新路径不着色）与 file manager 开启时的
-  git 色即时重绘（均后续单独小任务）。
+- 本任务当时遗留待办仅剩：m5（rename 新路径不着色）与 file manager 开启时的
+  git 色即时重绘；**[2026-12-02 已由 plan-h 修复并闭合]**，详见 §七.8。
 
 ## 七.6、plan-f 执行实录（2026-12-01，PR 评审两项 MINOR 闭环修复）
 
@@ -348,3 +349,17 @@ plan-e 逆序 revert；无 schema/持久化状态，revert 即净。
 .venv\Scripts\python.exe -m pytest --cov=yate --cov-fail-under=75 -q -n auto
 .venv\Scripts\python.exe -m tools.smoke_test                    # 冒烟全绿
 ```
+
+## 七.8、plan-h 执行实录（2026-12-02，独立复查修复波）
+
+- 计划：`git-integration-review-fix-plan-h.md`。评审子代理零产出（工具 `code=10003`），
+  按 task-orchestration §三由主代理兜底复查；用户明确「进入无人值守，继续执行」，按
+  显式预授权推进，无逐项等待。
+- 发现：1 major / 2 minor。MAJOR：真实 git 的 `u` porcelain v2 记录含 4 个 hash 字段，
+  路径在 `fields[11]`；原实现与测试夹具只认 3 个 hash，冲突文件解析错列。
+  MINOR：rename 只键旧路径（m5）；git 快照变化未重绘已打开的 file manager。
+- 修复：`services/git.py` 改 `u` 解析为 `maxsplit=11`/`parts[11]` 并让 rename 新旧路径
+  同时入表；`FileManagerScreen.refresh_git_colors()` + `FileManagerFlows` 委托 +
+  `GitFlows` 新增可选 `refresh_file_manager` 回调，`editor_compose.py` 接线；
+  测试夹具与用例、双语 issue 文案、豁免行数表两处同步。
+- 门禁实测与评审结论在执行后回填本节。
