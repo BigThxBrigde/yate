@@ -129,12 +129,15 @@ def test_file_manager_drive_rows_never_colored(tmp_path: Path) -> None:
 def test_screen_refresh_git_colors_repaints_in_place(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A snapshot repaint rebuilds rows without dropping the listing (plan-h)."""
+    """A changed git kind recolors rows, keeping filter, cursor and cache."""
     f = tmp_path / "a.py"
     f.write_text("x\n", encoding="utf-8")
-    screen = _screen(tmp_path, lambda p: GitFileKind.MODIFIED)
+    kinds: list[GitFileKind | None] = [None]
+    screen = _screen(tmp_path, lambda p: kinds[0])
     screen._entries = [Entry(f, "a.py", False)]
+    screen._all = list(screen._entries)
     screen._stats = {}
+    screen._filter = "keep-me"
     screen._is_mounted = True
     monkeypatch.setattr(screen, "_cursor_path", lambda: f)
     rendered: list[dict[str, object]] = []
@@ -146,6 +149,12 @@ def test_screen_refresh_git_colors_repaints_in_place(
     monkeypatch.setattr(screen, "_render_list", record_render)
     monkeypatch.setattr(screen, "_refresh_status", lambda: status.append(True))
 
+    screen._rebuild_rows()
+    plain = screen._rows[0]
+    assert isinstance(plain, Text)
+    assert all(span.style != theme.active().yellow for span in plain.spans)
+
+    kinds[0] = GitFileKind.MODIFIED
     screen.refresh_git_colors()
 
     row = screen._rows[0]
@@ -153,6 +162,8 @@ def test_screen_refresh_git_colors_repaints_in_place(
     assert row.spans[-1].style == theme.active().yellow
     assert rendered == [{"previous": f}]
     assert status == [True]
+    assert screen._filter == "keep-me"
+    assert screen._all == [Entry(f, "a.py", False)]
 
 
 def test_screen_refresh_git_colors_skips_unmounted(tmp_path: Path) -> None:

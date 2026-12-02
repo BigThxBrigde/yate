@@ -361,5 +361,5 @@ plan-e 逆序 revert；无 schema/持久化状态，revert 即净。
 - 修复：`services/git.py` 改 `u` 解析为 `maxsplit=11`/`parts[11]` 并让 rename 新旧路径
   同时入表；`FileManagerScreen.refresh_git_colors()` + `FileManagerFlows` 委托 +
   `GitFlows` 新增可选 `refresh_file_manager` 回调，`editor_compose.py` 接线；
-  测试夹具与用例、双语 issue 文案、豁免行数表两处同步。
+  测试夹具与用例、issue 文案口径核对（仓库文件无需修改）、豁免行数表两处同步。
 - 门禁实测与评审结论在执行后回填本节。

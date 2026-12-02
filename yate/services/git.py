@@ -132,8 +132,8 @@ class RepoState:
     branch: str | None  # None = detached HEAD or header missing
     detached: bool
     dirty: bool  # any status record (headers excluded)
-    # posix repo-relative path -> kind; rename records key the old path
-    # (the NUL token after the record), untracked records their own path.
+    # posix repo-relative path -> kind; rename records key both the new
+    # in-record path and the old NUL-token path, untracked their own path.
     files: dict[str, GitFileKind]
     # posix directory path -> heaviest kind among descendants; built at
     # parse time so kind_for never scans (MINOR-1, plan-f)
