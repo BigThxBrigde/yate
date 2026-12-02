@@ -2,9 +2,10 @@
 
 Every case runs against an injected fake runner: no test spawns a real git
 process.  Porcelain v2 fixtures mirror the byte layout real git emits
-(measured on git 2.37: a ``2`` record carries the rename target and the
-NUL token after it carries the rename source; a ``u`` record carries four
-mode fields, so its path sits at ``fields[10]``).
+(measured on real git: a ``2`` record carries the rename target and the
+NUL token after it carries the rename source, and both paths are keyed;
+a ``u`` record carries four mode fields plus four hash fields, so its
+path sits at ``fields[11]``).
 """
 
 # tests legitimately poke at service internals (the _AGGREGATION_ORDER
@@ -84,21 +85,21 @@ def test_parse_untracked_record_yields_untracked_kind() -> None:
     assert state.files == {"new.txt": GitFileKind.UNTRACKED}
 
 
-def test_parse_rename_record_keys_old_path() -> None:
-    """A ``2`` record keys the old path as RENAMED, skipping the target."""
+def test_parse_rename_record_keys_both_paths() -> None:
+    """A ``2`` record keys both the old and new paths as RENAMED."""
     service, _ = make_service(
         ["2 R. N... 100644 100644 100644 abc def R100 new.py", "old.py"]
     )
     state = service.refresh()
     assert state is not None
     assert state.files.get("old.py") is GitFileKind.RENAMED
-    assert "new.py" not in state.files
+    assert state.files.get("new.py") is GitFileKind.RENAMED
 
 
 def test_parse_unmerged_record_yields_unmerged_kind() -> None:
-    """A ``u`` record keys its path (``fields[10]``) as UNMERGED."""
+    """A ``u`` record keys its path (``fields[11]``) as UNMERGED."""
     service, _ = make_service(
-        ["u UU N... 100644 100644 100644 100644 abc def ghi both.py"]
+        ["u UU N... 100644 100644 100644 100644 abc def ghi jkl both.py"]
     )
     state = service.refresh()
     assert state is not None
@@ -150,14 +151,27 @@ def test_parse_record_with_space_in_path_keeps_whole_path() -> None:
 
 
 def test_parse_unmerged_record_with_space_in_path_keeps_whole_path() -> None:
-    """A ``u`` record's path may contain spaces (``maxsplit=10`` split)."""
+    """A ``u`` record's path may contain spaces (``maxsplit=11`` split)."""
     service, _ = make_service(
-        ["u UU N... 100644 100644 100644 100644 abc def ghi both name.py"]
+        ["u UU N... 100644 100644 100644 100644 abc def ghi jkl both name.py"]
     )
     state = service.refresh()
     assert state is not None
     assert "both name.py" in state.files
     assert "both" not in state.files
+    assert "jkl" not in state.files
+
+
+def test_parse_rename_record_with_spaced_new_path_keys_both_paths() -> None:
+    """A spaced rename target is keyed whole alongside the old path."""
+    service, _ = make_service(
+        ["2 R. N... 100644 100644 100644 abc def R100 new name.py", "old name.py"]
+    )
+    state = service.refresh()
+    assert state is not None
+    assert state.files.get("old name.py") is GitFileKind.RENAMED
+    assert state.files.get("new name.py") is GitFileKind.RENAMED
+    assert "new" not in state.files
 
 
 def test_parse_branch_header_keeps_spaced_name() -> None:
@@ -427,7 +441,7 @@ def test_kind_for_index_matches_linear_scan_on_diverse_records() -> None:
             "1 D. N... 100644 100644 100644 abc 000 pkg/a.py",
             "1 M. N... 100644 100644 100644 abc def pkg/sub/b.py",
             "? pkg/c.py",
-            "u UU N... 100644 100644 100644 100644 abc def ghi both.py",
+            "u UU N... 100644 100644 100644 100644 abc def ghi jkl both.py",
             "2 R. N... 100644 100644 100644 abc def R100 new name/x.py",
             "old name/x.py",
             "? dir name/\u4e2d\u6587.md",

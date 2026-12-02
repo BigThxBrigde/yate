@@ -13,8 +13,9 @@ their first field.  ``# branch.head <name>`` names the branch (split with
 ``(detached)`` meaning detached and no branch name.  ``1`` records split
 with ``maxsplit=8`` and key ``parts[8]``; ``2`` (rename/copy) records key
 the NUL token that follows the record -- the rename source (old) path --
-and skip the in-record rename target; ``u`` records split with
-``maxsplit=10`` and key ``parts[10]``; ``?`` records key their own path;
+and key both paths; ``u`` records carry four mode fields plus four hash
+fields and split with ``maxsplit=11`` to key ``parts[11]``; ``?`` records
+key their own path;
 ``!`` and unknown prefixes are skipped, so a drifted git version degrades
 instead of raising.  The XY pair folds by priority:
 any ``U`` or one of ``AA``/``DD``/``AU``/``UA``/``DU``/``UD``/``UU`` maps
@@ -249,18 +250,24 @@ def _parse_status(output: str, root: Path) -> RepoState:
             parts = token.split(" ", 8)
             if len(parts) == 9:
                 files[parts[8]] = _fold_kind(parts[1])
-        elif prefix == "2" and len(fields) >= 10 and index < len(tokens):
-            # The in-record path (fields[9]) is the rename target; the old
-            # path, keyed as RENAMED, is the NUL token right after it.
-            files[tokens[index]] = _fold_kind(fields[1])
-            index += 1
+        elif prefix == "2" and index < len(tokens):
+            # The 9th field (maxsplit=9 keeps spaces) is the rename target;
+            # the NUL token right after the record is the old path.  Both
+            # are keyed so the tree can color the new name and the gutter
+            # can mark a renamed file that is currently open.
+            parts = token.split(" ", 9)
+            if len(parts) == 10:
+                kind = _fold_kind(parts[1])
+                files[parts[9]] = kind
+                files[tokens[index]] = kind
+                index += 1
         elif prefix == "u":
-            # Four mode fields precede three hash fields, so the path is
-            # the 11th field and may contain spaces: maxsplit=10 with an
-            # exact 11-part length guard.
-            parts = token.split(" ", 10)
-            if len(parts) == 11:
-                files[parts[10]] = GitFileKind.UNMERGED
+            # Four mode fields and four hash fields precede the path, so it
+            # is the 12th field and may contain spaces: maxsplit=11 with an
+            # exact 12-part length guard.
+            parts = token.split(" ", 11)
+            if len(parts) == 12:
+                files[parts[11]] = GitFileKind.UNMERGED
         elif prefix == "?" and len(token) > 2:
             files[token[2:]] = GitFileKind.UNTRACKED
         # "! ..." and unknown prefixes are skipped (version drift degrade).

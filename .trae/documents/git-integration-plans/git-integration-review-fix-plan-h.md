@@ -33,7 +33,7 @@ gutter 冲突行标记丢失。状态栏 dirty 仍为真，故现有测试未暴
 
 | 波次 | 独占文件 | 依赖 |
 |---|---|---|
-| h1 解析修复 | `services/git.py`、`tests/test_git_service.py`、`.trae/documents/git-integration-plans/issue-IKZ3YP.md` | 无 |
+| h1 解析修复 | `services/git.py`、`tests/test_git_service.py`、`.trae/documents/git-integration-plans/git-integration-review-fix-plan-h.md`（口径更正） | 无 |
 | h2 着色与重绘 | `editor_components/file_manager/screen.py`、`flows/file_manager_flows.py`、`flows/git_flows.py`、`editor_compose.py`、`tests/test_git_file_manager.py`、`tests/test_git_flows.py`、`.trae/rules/architecture-boundaries.md`、`tests/test_architecture.py` | h1 验收通过 |
 
 两波文件零重叠，严格串行。临时探针 `_probe_v2_format.py` 为未跟踪产物，收尾前删除，
@@ -50,7 +50,9 @@ gutter 冲突行标记丢失。状态栏 dirty 仍为真，故现有测试未暴
    两者 kind 均为折叠后的 XY；原 `index += 2` 不变。
 5. `tests/test_git_service.py::test_parse_rename_record_keys_old_path` 改为断言新旧路径
    均键为 RENAMED；补一条新路径含空格的 rename 用例。
-6. `issue-IKZ3YP.md:6-7` 修正 u 记录字段数描述。
+6. 规范文案核对：`issue-IKZ3YP.md` 是原始 Gitee issue 的逐字转录，不含字段布局描述，
+   故无需修改；此前在聊天中生成的 issue 草稿文案（非仓库文件）已同步修正口径，
+   本节按实际文件状态更正。
 
 ### h2 具体改动
 
