@@ -442,7 +442,9 @@ class TerminalView(Widget):
             if show_cursor and x == cursor_col:
                 style = self._cursor_style(cell, t)
             # The memo guarantees equal cell states share one Style object,
-            # so identity is an exact equality proxy here.
+            # so identity is a cheap equality proxy: same object implies
+            # equal, though equal attributes may still arrive as distinct
+            # objects (e.g. the cursor style is built per row).
             if style is not current:
                 flush()
                 current = style
