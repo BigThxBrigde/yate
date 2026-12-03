@@ -421,6 +421,99 @@ def test_line_marks_none_for_unnamed_buffer() -> None:
     assert len(harness.calls) == calls_before
 
 
+def test_line_marks_read_only_returns_cached_marks() -> None:
+    """A warmed cache returns the exact marks object without a spawn.
+
+    The synchronous ``line_marks`` variant preheats the service cache; the
+    read-only endpoint must hand back that very object and leave the spawn
+    log untouched.
+    """
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"],
+        diff_output="@@ -10,2 +10,2 @@\n",
+    )
+    harness.git.refresh()
+    doc = Document(ROOT / "a.py")
+    warmed = harness.flows.line_marks(doc)
+    assert warmed is not None
+    assert harness.flows.line_marks_read_only(doc) is warmed
+    assert harness.spawn.coros == []
+
+
+def test_line_marks_read_only_miss_queues_preheat_and_spawns_poll() -> None:
+    """A preheatable miss queues the path and spawns exactly one worker.
+
+    The miss returns ``None`` (the gutter draws bare for this frame) and
+    records the path in ``_preheat_pending``; the kicked ``poll`` arms the
+    in-flight guard, so repeated calls in the same frame never stack
+    spawns.
+    """
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"]
+    )
+    harness.git.refresh()
+    doc = Document(ROOT / "a.py")
+    assert harness.flows.line_marks_read_only(doc) is None
+    assert harness.flows._preheat_pending == {ROOT / "a.py"}
+    assert len(harness.spawn.coros) == 1
+    harness.flows.line_marks_read_only(doc)
+    assert len(harness.spawn.coros) == 1
+    harness.spawn.close_all()
+
+
+def test_refresh_worker_drains_pending_preheat_paths() -> None:
+    """The worker drains the pending set: the diff runs off the render path.
+
+    After one read-only miss, the blocking worker refresh performs the
+    queued path's diff subprocess, empties the pending set, and the next
+    read-only lookup hits the cache without a spawn.
+    """
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"],
+        diff_output="@@ -1,1 +1,2 @@\n",
+    )
+    harness.git.refresh()
+    doc = Document(ROOT / "a.py")
+    assert harness.flows.line_marks_read_only(doc) is None
+    harness.spawn.close_all()
+    state = harness.flows._refresh_worker()
+    assert state is not None
+    diff_calls = [argv for argv, _cwd in harness.calls if "diff" in argv]
+    assert len(diff_calls) == 1
+    assert harness.flows._preheat_pending == set()
+    assert harness.flows.line_marks_read_only(doc) is not None
+
+
+def test_read_only_miss_forces_repaint_on_equal_snapshot() -> None:
+    """A read-only miss forces one repaint even on an equal snapshot.
+
+    The miss arms ``_force_repaint``; the next ``_refresh_and_apply`` over
+    an unchanged porcelain snapshot must still repaint the views once (the
+    async preheat landing has to reach the chrome through a repaint).
+    """
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"]
+    )
+    asyncio.run(harness.flows._refresh_and_apply())
+    assert harness.counters.views == 1
+    doc = Document(ROOT / "a.py")
+    assert harness.flows.line_marks_read_only(doc) is None
+    harness.spawn.close_all()
+    asyncio.run(harness.flows._refresh_and_apply())
+    assert harness.counters.views == 2
+
+
+def test_line_marks_read_only_none_for_unnamed_buffer() -> None:
+    """A pathless buffer yields ``None`` without touching git at all."""
+    harness = make_flows(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"]
+    )
+    calls_before = len(harness.calls)
+    assert harness.flows.line_marks_read_only(Document()) is None
+    assert len(harness.calls) == calls_before
+    assert harness.spawn.coros == []
+
+
 def test_kind_for_delegates_to_service() -> None:
     """Tree coloring lookup delegates to the cached snapshot."""
     harness = make_flows(

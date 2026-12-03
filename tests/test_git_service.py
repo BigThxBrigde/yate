@@ -19,6 +19,7 @@ from typing import NoReturn, override
 
 from yate.services.git import (
     _AGGREGATION_ORDER,
+    _EMPTY_MARKS,
     GitFileKind,
     GitSegment,
     GitService,
@@ -31,13 +32,14 @@ ROOT = Path("/repo")
 
 
 def make_service(
-    records: list[str], diff_output: str = ""
+    records: list[str], diff_output: str = "", diff_code: int = 0
 ) -> tuple[GitService, list[tuple[list[str], Path]]]:
     """Build a service over a fake runner that dispatches by argv.
 
     *records* is read live on every status poll, and *diff_output* answers
-    every diff poll; the returned call log captures each ``(argv, cwd)``
-    pair the fake received so tests can assert on the subprocess calls.
+    every diff poll with *diff_code* as its returncode (default 0); the
+    returned call log captures each ``(argv, cwd)`` pair the fake received
+    so tests can assert on the subprocess calls.
     """
     calls: list[tuple[list[str], Path]] = []
 
@@ -46,7 +48,7 @@ def make_service(
         if "status" in argv:
             return (0, "\x00".join(records) + "\x00")
         if "diff" in argv:
-            return (0, diff_output)
+            return (diff_code, diff_output)
         return (0, "")
 
     service = GitService(workspace_root=lambda: ROOT, runner=fake_runner)
@@ -400,6 +402,87 @@ def test_line_marks_recomputed_when_state_changes() -> None:
     second = service.line_marks(ROOT / "b.py")
     assert second is not None
     assert second.modified == frozenset({1})
+
+
+def test_line_marks_failed_diff_caches_empty_marks() -> None:
+    """A failed diff run caches the shared empty marks instead of ``None``.
+
+    The render path consults the marks cache per visible row per frame, so
+    an uncached failure would respawn the diff subprocess for every row of
+    every frame; the second ``line_marks`` call must hit the cache, leaving
+    exactly one diff call in the runner log.
+    """
+    service, calls = make_service(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"],
+        diff_code=1,
+    )
+    service.refresh()
+    first = service.line_marks(ROOT / "a.py")
+    second = service.line_marks(ROOT / "a.py")
+    assert first == _EMPTY_MARKS
+    assert second == _EMPTY_MARKS
+    diff_calls = sum(1 for argv, _cwd in calls if "diff" in argv)
+    assert diff_calls == 1
+
+
+def test_line_marks_cached_hit_returns_cached_object() -> None:
+    """A warmed cache reads back the very same :class:`LineMarks` object.
+
+    ``line_marks`` preheats the cache (one diff subprocess); the read-only
+    endpoint must return that exact object and leave the diff call count
+    unchanged.
+    """
+    service, calls = make_service(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"],
+        diff_output="@@ -10,2 +10,2 @@\n",
+    )
+    service.refresh()
+    warmed = service.line_marks(ROOT / "a.py")
+    assert warmed is not None
+    cached = service.line_marks_cached(ROOT / "a.py")
+    assert cached is warmed
+    diff_calls = sum(1 for argv, _cwd in calls if "diff" in argv)
+    assert diff_calls == 1
+
+
+def test_line_marks_cached_miss_returns_none() -> None:
+    """A dirty-but-uncached path is the one ``None`` case -- no subprocess.
+
+    The read-only endpoint reports the preheatable miss as ``None`` so the
+    flow can queue it for the async preheat; the runner log must show zero
+    diff calls.
+    """
+    service, calls = make_service(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"]
+    )
+    service.refresh()
+    assert service.line_marks_cached(ROOT / "a.py") is None
+    diff_calls = sum(1 for argv, _cwd in calls if "diff" in argv)
+    assert diff_calls == 0
+
+
+def test_line_marks_cached_known_empty_never_misses() -> None:
+    """No state / clean / untracked all yield the shared empty marks.
+
+    Cases that can never produce marks must not read as preheatable
+    misses (the flow would requeue them forever); all three return the
+    shared empty marks and none spawns a diff subprocess.
+    """
+    no_state, no_state_calls = make_service(
+        ["# branch.head main", "1 M. N... 100644 100644 100644 abc def a.py"]
+    )
+    assert no_state.line_marks_cached(ROOT / "a.py") == _EMPTY_MARKS
+
+    clean, clean_calls = make_service(["# branch.head main"])
+    clean.refresh()
+    assert clean.line_marks_cached(ROOT / "clean.py") == _EMPTY_MARKS
+
+    untracked, untracked_calls = make_service(["? new.txt"])
+    untracked.refresh()
+    assert untracked.line_marks_cached(ROOT / "new.txt") == _EMPTY_MARKS
+
+    for calls in (no_state_calls, clean_calls, untracked_calls):
+        assert all("diff" not in argv for argv, _cwd in calls)
 
 
 def test_root_change_clears_state() -> None:
