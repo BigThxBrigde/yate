@@ -60,4 +60,17 @@
 ## 修复方案与后续
 
 修复方案：`.trae/documents/git-integration-pr-review-fixes-plan.md`（用户 2026-12-03 批准）。
-修复提交与修复后主代理门禁实测在执行后回填本节。
+
+## 修复后结果
+
+- 提交序列：`a66db98f` 方案 → `fe38d393` u 解析回退 → `fa5718e1` 缓存失效与强制重绘 →
+  `ba28191a` 评审归档/勘误 → `9188d54c` 延迟光标恢复守卫。
+- 复审（同一评审剧本，范围 `a66db98f..HEAD`）：**APPROVE**，
+  0 blocker / 0 major / 1 minor（总纲 §七.9 补齐后闭合）。
+- 两项 major 的真实 git 复验：冲突文件 `kind_for()` 返回 UNMERGED；同 state + 变化
+  diff 下二次 `line_marks()` 返回 `{0,1,2}` 而非旧 `{0}`。
+- 覆盖率轮额外发现并修复：`FileManagerScreen._restore_index` 在屏幕卸载后仍查询已拆除
+  DOM，抛 `NoMatches`；已加 `is_mounted` 守卫、补回归用例并同步行数表 1047。
+- 修复后门禁（主代理亲跑）：pyright 0；pytest exit 0、`never awaited=0`；架构 49 passed；
+  覆盖率 92.81%（4263 passed / 10 skipped）；冒烟 129/129·1579/1579、`never awaited=0`；
+  changelog check exit 0。两处 major 与一项额外缺陷全部闭合，可合并前定稿。

@@ -1,6 +1,6 @@
 # git-integration pr-review 修复方案（2026-12-03）
 
-状态：DRAFT（待用户批准；批准前不改代码）。
+状态：DONE（用户 2026-12-03 批准，三波修复 + 复审 + 六门禁全部完成）。
 
 规范来源：`.trae/reviews/`（本次 pr-review 结论将归档）、
 `.trae/documents/git-integration-plans/overview.md`、`issue-IKZ3YP.md`。

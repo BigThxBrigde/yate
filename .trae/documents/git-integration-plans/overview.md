@@ -380,3 +380,29 @@ plan-e 逆序 revert；无 schema/持久化状态，revert 即净。
   TOTAL 22639 语句 / 1257 miss / 706 分支 miss、**92.88%**（4259 passed, 10 skipped，
   147.46s）；冒烟 129/129 场景、1579/1579 checks、83.57s、`never awaited=0`；
   `tools.changelog check` exit 0（Unreleased 滞后属允许）。
+
+## 七.9、pr-review 修复波（2026-12-03）
+
+- 评审：`.trae/reviews/2026-12-03-pr-review-enh-git-integration.md`，结论
+  REQUEST_CHANGES（0 blocker / 2 major）；方案
+  `.trae/documents/git-integration-pr-review-fixes-plan.md` 经用户同日批准后执行。
+- 修复：wave-1 `fe38d393` 回退 `u` 记录为真实 git 的 4 mode + 3 hash /
+  `parts[10]`（`maxsplit=10`）；wave-2 `fa5718e1` 新增
+  `GitService.invalidate()` 与 `GitFlows._force_repaint`，保存/切换 buffer 时失效
+  marks 并强制重绘一次；wave-3 `ba28191a` 归档评审记录并给 §七.8 / plan-h 加勘误。
+- 复审：对 `a66db98f..HEAD` 再按评审剧本复查，结论 **APPROVE**，0 blocker /
+  0 major / 1 minor（本节补齐后闭合）。两处 major 的真实 git 探针复验结果：
+  冲突路径入 `files` 且 kind=UNMERGED；同 state + 变化 diff 下二次
+  `line_marks` 返回 `{0,1,2}` 而非旧 `{0}`。
+- 复审 minor（§七.9 悬空引用）已由本节补齐闭合。
+- 覆盖率门禁额外暴露并修复一个延迟回调缺陷：`FileManagerScreen._restore_index`
+  在屏幕卸载后仍 `query_one("#file-manager-list")` 抛 `NoMatches`，提交 `9188d54c`
+  加 `is_mounted` 守卫并补回归用例；因文件行数变化，规则表与
+  `SIZE_EXEMPT_LINE_COUNTS` 同步为 1047。该缺陷由此前新增的 git 重绘回调
+  增加延迟恢复触发面而暴露，属真实问题，非偶发。
+- 门禁实测（主代理亲自执行，修复后）：pyright `0 errors, 0 warnings,
+  0 informations`；`pytest tests/ -q -n auto`（独立 basetemp）exit 0，
+  `never awaited=0`；架构 49 passed；覆盖率 TOTAL 22659 语句 / 1272 miss /
+  708 分支 miss，**92.81%**（4263 passed, 10 skipped, 169.03s）；冒烟
+  129/129 场景、1579/1579 checks、87.32s、`never awaited=0`；
+  `tools.changelog check` exit 0（Unreleased 滞后属允许）。
