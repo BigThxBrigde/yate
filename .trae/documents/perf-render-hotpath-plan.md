@@ -847,3 +847,7 @@ flowchart LR
    screen.py 豁免行数 1047→1049 三处同步。修复后全量并行跑 2 轮全绿。
 6. **用例计数**：新增测试共 21 条（评审者核验，方案分表合计一致），
    非任务书早先口径的 16 条。
+7. **pr-review 两条 minor 顺手修（2026-12-04，快速通道）**：
+   terminal `_style_cache` 加 `_STYLE_CACHE_LIMIT=4096` 上限
+   （truecolor 高频输出下的无界增长）+ 上限行为测试；
+   rule 文档 §三.7 screen.py 正文补 1049 re-measure 登记。

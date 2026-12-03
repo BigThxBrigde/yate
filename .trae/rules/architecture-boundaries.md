@@ -376,7 +376,9 @@ flowchart TD
      re-measure 1030 lines（注入 git_kind 端点与 _rebuild_rows 着色）；
      2026-12-02 plan-h re-measure 1043 lines（新增 refresh_git_colors
      轻量重绘入口）；2026-12-03 pr-review re-measure 1047 lines（新增
-     _restore_index 卸载态守卫））、
+     _restore_index 卸载态守卫）；同日 perf-render-hotpath flake-fix 波
+     复测 1049 lines（守卫由 is_mounted 收紧为 is_attached，pop 后的
+     deferred 回调不再命中 detached DOM））、
      `editor_core/buffer.py`（文本模型/撤销/多点原语单一职责，2026-10-10
      评审后由口径注记上提正式名单；2026-10-16 审计复测 1069 行，维持豁免；
      chunked-loading-text-plan-b 波 2026-10-25 复测 1192 行，新增 locked
