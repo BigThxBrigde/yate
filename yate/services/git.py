@@ -13,8 +13,8 @@ their first field.  ``# branch.head <name>`` names the branch (split with
 ``(detached)`` meaning detached and no branch name.  ``1`` records split
 with ``maxsplit=8`` and key ``parts[8]``; ``2`` (rename/copy) records key
 the NUL token that follows the record -- the rename source (old) path --
-and key both paths; ``u`` records carry four mode fields plus four hash
-fields and split with ``maxsplit=11`` to key ``parts[11]``; ``?`` records
+and key both paths; ``u`` records carry four mode fields plus three hash
+fields and split with ``maxsplit=10`` to key ``parts[10]``; ``?`` records
 key their own path;
 ``!`` and unknown prefixes are skipped, so a drifted git version degrades
 instead of raising.  The XY pair folds by priority:
@@ -262,12 +262,12 @@ def _parse_status(output: str, root: Path) -> RepoState:
                 files[tokens[index]] = kind
                 index += 1
         elif prefix == "u":
-            # Four mode fields and four hash fields precede the path, so it
-            # is the 12th field and may contain spaces: maxsplit=11 with an
-            # exact 12-part length guard.
-            parts = token.split(" ", 11)
-            if len(parts) == 12:
-                files[parts[11]] = GitFileKind.UNMERGED
+            # Four mode fields and three hash fields precede the path, so it
+            # is the 11th field and may contain spaces: maxsplit=10 with an
+            # exact 11-part length guard.
+            parts = token.split(" ", 10)
+            if len(parts) == 11:
+                files[parts[10]] = GitFileKind.UNMERGED
         elif prefix == "?" and len(token) > 2:
             files[token[2:]] = GitFileKind.UNTRACKED
         # "! ..." and unknown prefixes are skipped (version drift degrade).

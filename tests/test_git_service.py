@@ -4,8 +4,8 @@ Every case runs against an injected fake runner: no test spawns a real git
 process.  Porcelain v2 fixtures mirror the byte layout real git emits
 (measured on real git: a ``2`` record carries the rename target and the
 NUL token after it carries the rename source, and both paths are keyed;
-a ``u`` record carries four mode fields plus four hash fields, so its
-path sits at ``fields[11]``).
+a ``u`` record carries four mode fields plus three hash fields, so its
+path sits at ``fields[10]``).
 """
 
 # tests legitimately poke at service internals (the _AGGREGATION_ORDER
@@ -97,9 +97,9 @@ def test_parse_rename_record_keys_both_paths() -> None:
 
 
 def test_parse_unmerged_record_yields_unmerged_kind() -> None:
-    """A ``u`` record keys its path (``fields[11]``) as UNMERGED."""
+    """A ``u`` record keys its path (``fields[10]``) as UNMERGED."""
     service, _ = make_service(
-        ["u UU N... 100644 100644 100644 100644 abc def ghi jkl both.py"]
+        ["u UU N... 100644 100644 100644 100644 abc def ghi both.py"]
     )
     state = service.refresh()
     assert state is not None
@@ -151,15 +151,30 @@ def test_parse_record_with_space_in_path_keeps_whole_path() -> None:
 
 
 def test_parse_unmerged_record_with_space_in_path_keeps_whole_path() -> None:
-    """A ``u`` record's path may contain spaces (``maxsplit=11`` split)."""
+    """A ``u`` record's path may contain spaces (``maxsplit=10`` split)."""
     service, _ = make_service(
-        ["u UU N... 100644 100644 100644 100644 abc def ghi jkl both name.py"]
+        ["u UU N... 100644 100644 100644 100644 abc def ghi both name.py"]
     )
     state = service.refresh()
     assert state is not None
     assert "both name.py" in state.files
     assert "both" not in state.files
-    assert "jkl" not in state.files
+    assert "ghi" not in state.files
+
+
+def test_parse_unmerged_record_real_git_layout_keys_conflict_path() -> None:
+    """A real git 2.37 ``u`` token keys the conflicted file as UNMERGED."""
+    token = (
+        "u UU N... 100644 100644 100644 100644 "
+        "df967b96a579e45a18b8251732d16804b2e56a55 "
+        "ba2906d0666cf726c7eaadd2cd3db615dedfdf3a "
+        "e45c9c2666d44e0327c1f9c239a74c508336053e "
+        "both name.py"
+    )
+    service, _ = make_service([token])
+    state = service.refresh()
+    assert state is not None
+    assert state.files == {"both name.py": GitFileKind.UNMERGED}
 
 
 def test_parse_rename_record_with_spaced_new_path_keys_both_paths() -> None:
@@ -441,7 +456,7 @@ def test_kind_for_index_matches_linear_scan_on_diverse_records() -> None:
             "1 D. N... 100644 100644 100644 abc 000 pkg/a.py",
             "1 M. N... 100644 100644 100644 abc def pkg/sub/b.py",
             "? pkg/c.py",
-            "u UU N... 100644 100644 100644 100644 abc def ghi jkl both.py",
+            "u UU N... 100644 100644 100644 100644 abc def ghi both.py",
             "2 R. N... 100644 100644 100644 abc def R100 new name/x.py",
             "old name/x.py",
             "? dir name/\u4e2d\u6587.md",
