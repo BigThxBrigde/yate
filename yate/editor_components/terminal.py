@@ -84,6 +84,19 @@ def _hex(rgb: tuple[int, int, int] | None) -> str | None:
     return f"#{rgb[0]:02x}{rgb[1]:02x}{rgb[2]:02x}"
 
 
+#: Cache key for ``TerminalView._style_for``: every cell attribute
+#: ``_cell_style`` reads (colors plus SGR flags), in a fixed order.
+type _CellStyleKey = tuple[
+    tuple[int, int, int] | None,
+    tuple[int, int, int] | None,
+    bool,
+    bool,
+    bool,
+    bool,
+    bool,
+]
+
+
 class TerminalView(Widget):
     """Paints :class:`TerminalEmulator` rows and feeds keys to the PTY."""
 
@@ -114,6 +127,13 @@ class TerminalView(Widget):
         # per-frame drain feeds the whole batch to the emulator at once.
         self._output_buffer = bytearray()
         self._drain_scheduled = False
+        # Render-path Style memo keyed on every attribute _cell_style
+        # reads; invalidated wholesale when the active theme identity
+        # changes (theme colors are baked into the cached styles).  Used to
+        # build a fresh Style per cell -- with two _hex f-strings inside --
+        # before comparing it against the current run.
+        self._style_cache: dict[_CellStyleKey, Style] = {}
+        self._style_cache_theme: Theme | None = None
 
     # ------------------------------------------------------------- lifecycle
 
@@ -194,6 +214,26 @@ class TerminalView(Widget):
             self._snapshot = self.emulator.view_lines(self._scroll)
             self._snapshot_key = key
         return self._snapshot
+
+    def _style_for(self, cell: Cell, t: Theme) -> Style:
+        """Cached :meth:`_cell_style` for *cell* under theme *t*.
+
+        A cell state seen twice in one theme yields the identical Style
+        object, which is what lets the run-compare below be an identity
+        check instead of a per-cell attribute equality.
+        """
+        if self._style_cache_theme is not t:
+            self._style_cache.clear()
+            self._style_cache_theme = t
+        key: _CellStyleKey = (
+            cell.fg, cell.bg, cell.bold, cell.dim,
+            cell.italic, cell.underline, cell.reverse,
+        )
+        style = self._style_cache.get(key)
+        if style is None:
+            style = self._cell_style(cell, t)
+            self._style_cache[key] = style
+        return style
 
     def _respond(self, data: bytes) -> None:
         if self.proc is not None:
@@ -398,10 +438,12 @@ class TerminalView(Widget):
                 # Second column of a wide glyph; Rich already advanced by 2.
                 x += 1
                 continue
-            style = self._cell_style(cell, t)
+            style = self._style_for(cell, t)
             if show_cursor and x == cursor_col:
                 style = self._cursor_style(cell, t)
-            if style != current:
+            # The memo guarantees equal cell states share one Style object,
+            # so identity is an exact equality proxy here.
+            if style is not current:
                 flush()
                 current = style
             text_parts.append(cell.char)
