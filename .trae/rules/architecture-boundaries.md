@@ -441,7 +441,7 @@ memo 化，渲染行只做集合成员查询））。
    | Exempt file | Lines |
    |---|---|
    | `keymaps/vim.py` | 1771 |
-   | `editor_components/file_manager/screen.py` | 1047 |
+   | `editor_components/file_manager/screen.py` | 1049 |
    | `editor_components/view.py` | 932 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
