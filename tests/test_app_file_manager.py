@@ -110,8 +110,17 @@ def test_fullscreen_open_file_switches_workspace(tmp_path: Path) -> None:
             )
             screen = app.screen
             assert isinstance(screen, FileManagerScreen)
+
+            def _listing_ready() -> bool:
+                # query (not query_one): under load the predicate can run
+                # between the screen push and the list composing, and
+                # _cursor_path would raise NoMatches instead of None.
+                if not screen.query("#file-manager-list"):
+                    return False
+                return screen._cursor_path() is not None
+
             # wait for the listing, then for the restored cursor row
-            assert await wait_until(pilot, lambda: screen._cursor_path() is not None)
+            assert await wait_until(pilot, _listing_ready)
             # entries are sorted dirs-first: j moves onto a.txt, enter opens
             await pilot.press("j")
             assert await wait_until(pilot, lambda: screen._cursor_path() == file)

@@ -303,7 +303,9 @@ class FileManagerScreen(ModalScreen[None]):
         (row mount/removal is scheduled, so re-check and retry, bounded)."""
         # A scheduled callback can fire after the screen was popped; querying
         # a detached DOM would raise NoMatches and fail the whole app.
-        if not self.is_mounted:
+        # ``is_mounted`` never resets on unmount (see _wire_mount), so the
+        # attached check is the one that actually observes the pop.
+        if not self.is_attached:
             return
         list_view = self.query_one("#file-manager-list", _FileListView)
         if len(list_view) != len(self._entries) and attempt < 10:
