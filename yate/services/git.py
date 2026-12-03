@@ -364,9 +364,10 @@ class GitService:
         (a repo always emits at least the branch headers, so empty output
         at returncode 0 is not a clean tree).  Every degradation clears the
         caches; so does a snapshot that changed in value -- an equal
-        snapshot keeps the marks cache, since the cached hunks are still
-        the valid computation for that state (a root change always changes
-        the value, so it clears too).
+        snapshot keeps the marks cache because porcelain hashes describe
+        the index, not the worktree.  :meth:`invalidate` drops marks after
+        a save or activation, when ``git diff HEAD`` may have changed
+        without the porcelain snapshot changing.
         """
         root = self._workspace_root()
         if root is None:
@@ -431,6 +432,24 @@ class GitService:
         marks = _parse_diff(output)
         self._marks_cache[rel] = marks
         return marks
+
+    def invalidate(self, path: Path | None = None) -> None:
+        """Drop cached line marks for *path*, or every mark when it is ``None``.
+
+        ``git diff HEAD`` can change while ``git status --porcelain=v2`` stays
+        byte-identical: the porcelain hashes describe the index and HEAD,
+        not the worktree.  Callers therefore invalidate marks on document
+        save and activation before re-polling; the snapshot itself is kept.
+        """
+        if path is None:
+            self._marks_cache.clear()
+            return
+        state = self._state
+        if state is None:
+            return
+        rel = _relative_posix(path, state.root)
+        if rel is not None:
+            self._marks_cache.pop(rel, None)
 
     def _clear_caches(self) -> None:
         """Drop the snapshot and every cached mark computation."""

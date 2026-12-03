@@ -369,6 +369,24 @@ def test_document_saved_event_triggers_poll() -> None:
     harness.spawn.close_all()
 
 
+def test_saved_event_forces_repaint_on_equal_snapshot() -> None:
+    """A save repaints once even when the porcelain snapshot is unchanged."""
+    harness = make_flows(["# branch.head main"])
+    asyncio.run(harness.flows._refresh_and_apply())
+    assert harness.counters.status == 1
+    assert harness.counters.file_manager == 1
+
+    harness.events.emit(EditorEvent.DOCUMENT_SAVED, DocumentSaved(Document()))
+    harness.spawn.close_all()
+    asyncio.run(harness.flows._refresh_and_apply())
+    assert harness.counters.status == 2
+    assert harness.counters.file_manager == 2
+
+    asyncio.run(harness.flows._refresh_and_apply())
+    assert harness.counters.status == 2
+    assert harness.counters.file_manager == 2
+
+
 def test_close_unsubscribes_events() -> None:
     """After close() neither event spawns again; the listeners are gone."""
     harness = make_flows(["# branch.head main"])

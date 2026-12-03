@@ -84,6 +84,10 @@ class GitFlows:
         # One async worker ceiling: a tick while the previous refresh is
         # still running is dropped (issue IKZ3YP hard constraint 3).
         self._in_flight = False
+        # A save/activation may change git diff HEAD without changing the
+        # porcelain snapshot; force one repaint even when the states compare
+        # equal.  Cleared after the matching apply, survives a dropped tick.
+        self._force_repaint = False
         # Handles for the one in-flight refresh: close() (the unmount chain)
         # cancels the worker and finalizes the coroutine object.  A worker
         # spawned in the same message batch as app.exit() has its task
@@ -147,9 +151,11 @@ class GitFlows:
             self._in_flight = False
         if not self._mounted():
             return
-        if state == self._last_state:
-            # Identical snapshot (both ``None`` included): zero repaint cost.
+        if state == self._last_state and not self._force_repaint:
+            # Identical snapshot (both ``None`` included): zero repaint cost,
+            # unless a save/activation invalidated worktree-derived marks.
             return
+        self._force_repaint = False
         self._last_state = state
         log.debug("git snapshot changed; repainting chrome")
         self._refresh_status()
@@ -192,9 +198,19 @@ class GitFlows:
             coro.close()
 
     def _on_saved(self, payload: DocumentSaved) -> None:
-        """Save hook: refresh now (poll drops ticks while already in flight)."""
+        """Save hook: invalidate marks and refresh now.
+
+        A save can change ``git diff HEAD`` while porcelain stays identical,
+        so the cached row marks must be dropped and one repaint forced.
+        """
+        if self._config.git_enable:
+            self._git.invalidate(payload.doc.path)
+            self._force_repaint = True
         self.poll()
 
     def _on_activated(self, payload: DocumentActivated) -> None:
-        """Activation hook: the newly shown file may carry a new status."""
+        """Activation hook: refresh the newly shown file's marks and status."""
+        if self._config.git_enable:
+            self._git.invalidate(payload.doc.path)
+            self._force_repaint = True
         self.poll()

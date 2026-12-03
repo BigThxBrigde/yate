@@ -347,6 +347,32 @@ def test_line_marks_cache_kept_when_state_unchanged() -> None:
     assert diff_calls == 1
 
 
+def test_invalidate_reruns_diff_under_identical_snapshot() -> None:
+    """A save invalidates marks even when porcelain output stays identical."""
+    records = ["1 M. N... 100644 100644 100644 abc def a.py"]
+    diffs = iter(["@@ -10,2 +10,2 @@\n", "@@ -2,3 +2,3 @@\n"])
+    diff_calls = 0
+
+    def runner(argv: list[str], cwd: Path) -> tuple[int, str]:
+        nonlocal diff_calls
+        if "status" in argv:
+            return (0, "\x00".join(records) + "\x00")
+        diff_calls += 1
+        return (0, next(diffs))
+
+    service = GitService(workspace_root=lambda: ROOT, runner=runner)
+    assert service.refresh() is not None
+    first = service.line_marks(ROOT / "a.py")
+    assert first is not None
+    assert first.modified == frozenset({9, 10})
+    service.invalidate(ROOT / "a.py")
+    assert service.refresh() is not None
+    second = service.line_marks(ROOT / "a.py")
+    assert second is not None
+    assert second.modified == frozenset({1, 2, 3})
+    assert diff_calls == 2
+
+
 def test_line_marks_recomputed_when_state_changes() -> None:
     """A changed snapshot clears the marks cache: the diff re-runs.
 
