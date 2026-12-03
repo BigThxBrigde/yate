@@ -400,7 +400,10 @@ flowchart TD
 2026-11-12 multi-dim-review r3 复测 879 行（本轮 m5 didOpen 日志修复后
 883 行）；2026-11-20 full-repo sweep 复测 893 行（诊断热路径改用 per-row
 索引）；lsp-navigation wave-4（navigation / chooser 请求编排并入）
-复测 1168 行，维持豁免）、
+复测 1168 行，维持豁免；2026-12-03 perf-render-hotpath plan-e re-measure
+1258 lines（`notify_edit` 的 double-insurance 全文比对改为廉价门：
+pending 脏区间直接布防去抖、跳过 O(全文) 行快照，区间被渲染消费后才
+回退精确比对），维持豁免）、
 `editor.py`（2026-11-12 宏录制与回放 wave-3 接线登记：新增
 `MacroFlows` 类属性注解 / `_build_macro_flows` 工厂接线 / StatusBar
 `recording_label` 回调 / 组装顺序注释后，`splitlines()` 实测 807 行
@@ -442,7 +445,7 @@ memo 化，渲染行只做集合成员查询））。
    | `editor_components/view.py` | 932 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
-   | `editor_lsp/manager.py` | 1249 |
+   | `editor_lsp/manager.py` | 1258 |
    | `editor.py` | 935 |
 
    - 2026-12-01 git-integration 评审迭代波 re-measure 935 lines（`editor.py`：

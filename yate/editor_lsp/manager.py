@@ -543,9 +543,18 @@ class LspManager:
         # changed, so skip the O(document) row snapshot on this keystroke.
         if doc.buffer.content_version == state.last_synced_version:
             return
-        if tuple(doc.buffer.lines) == state.last_synced_lines:
-            # Double insurance: the version can advance without the lines
-            # changing (e.g. chunked fill) -- nothing to send then either.
+        # Cheap gate: every content-changing operation (user edits, chunked
+        # fills, out-of-band bumps) records an edited-row range via
+        # buffer._note_dirty, so a PENDING range proves the text moved
+        # since the last highlight consume -- arm the debounce without the
+        # O(document) snapshot.  Only when a render already consumed the
+        # range do we fall back to the exact compare; a false-positive arm
+        # (edit then undo) is harmless because _flush_change re-compares
+        # and sends nothing.
+        if (
+            doc.buffer.dirty_range is None
+            and tuple(doc.buffer.lines) == state.last_synced_lines
+        ):
             return
         timer = self._change_timers.pop(uri, None)
         if timer is not None:
