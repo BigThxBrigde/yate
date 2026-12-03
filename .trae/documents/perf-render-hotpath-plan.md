@@ -779,12 +779,71 @@ flowchart LR
 
 ## 十、执行回填区（执行者填写，禁止预填）
 
-- wave-0 自证输出：通过——主代理在 worktree 内重建 `.venv` 并
-  `pip install -e ".[dev]"` 后实测
-  `.venv\Scripts\python.exe -c "import yate; print(yate.__file__)"`
-  输出 `D:\Programming\yate-perf-render-hotpath\yate\__init__.py`（退出码 0）。
-  备注：F18 是规划者在 venv 安装进行中探测到的中间态；安装完成后自证已指向
-  worktree，无需重装。
-- plan-a..plan-e 验收命令实测退出码与关键数字：待填
-- view.py / manager.py 豁免行数实测值：待填
-- 偏离记录（阈值 / 范围 / 选型）：待填
+### 提交清单（全部只提交未推送）
+
+| 提交 | 内容 |
+|---|---|
+| `c116f161` | docs(plan): 本方案落盘 |
+| `5ad11c76` | plan-a：Theme.syntax_style memoize |
+| `c24787e8` | plan-b：terminal cell Style memo |
+| `76d617e8` | plan-c：git 仅读缓存 + 异步补热 |
+| `4855a45a` | plan-d：view clamp 集合缓存 + 行数同步 |
+| `22612c4b` | plan-e：LSP dirty_range 廉价门 + 行数同步 |
+| `6e3067ab` | 评审 minor #1：git.py:457 补覆盖 |
+| `b05d3f3f` | 评审 minor #2：terminal 同一性注释措辞修正 |
+| `022a57f8` | 计划外：file-manager pop 后 deferred 回复守卫（is_mounted→is_attached）+ 测试谓词加固 |
+| （本笔） | docs(plan): backfill perf-render-hotpath results（即本回填提交） |
+
+### 验收命令实测（主代理独立复核，非成员自述）
+
+- wave-0：`.venv\Scripts\python.exe -c "import yate; print(yate.__file__)"`
+  → `D:\Programming\yate-perf-render-hotpath\yate\__init__.py`（退出码 0）。
+- 各 plan 四条验收命令：plan-a / plan-b / plan-c / plan-d / plan-e
+  全部退出码 0（pyright 0 errors；定向 pytest 全绿；局部 cov 通过；
+  test_architecture.py 49 passed）。成员报告由主代理重跑复核确认。
+- wave-4 全量门禁（主代理亲跑，退出码全 0）：
+  1. `pyright yate/ tests/ tools/ pack/` → 0 errors, 0 warnings, 0 informations
+  2. `pytest tests/ -q -n auto` → **4284 passed, 10 skipped**
+  3. `pytest tests/test_architecture.py -q` → 49 passed
+  4. `pytest tests --cov=yate --cov-branch --cov-fail-under=75 -n auto`
+     → 分支覆盖率 **92.86%**（门禁 75）
+  5. `tools.smoke_test run --jobs 4` → **129/129 场景、1579/1579 checks**
+
+### 豁免行数实测值（splitlines 口径）
+
+- `editor_components/view.py`：932（916 → 932，plan-d）
+- `editor_lsp/manager.py`：1258（1249 → 1258，plan-e）
+- `editor_components/file_manager/screen.py`：1049（1047 → 1049，计划外 flake 修复连带）
+- rule 表 / `SIZE_EXEMPT_LINE_COUNTS` / 实测三处一致，`test_size_exemption_line_counts_match_rule` 绿。
+
+### 性能佐证
+
+- plan-a 微基准（评审者实测）：`syntax_style` 冷路径 3.61µs/次 → 命中
+  0.246µs/次（14.7x）；80×40 视口每帧 ≈8.9ms 的 Style 构造降到 <1ms。
+- plan-b/c/d/e 为结构性消除：终端逐 cell 构造改查表；git diff 子进程退出
+  渲染线程（miss 走 pending 异步补热，失败 diff 入缓存杜绝自旋）；
+  逐行 clamp 集合重建改单槽缓存；每击键 O(N) 快照改 O(1) 门。
+
+### 偏离记录
+
+1. **plan-a**：`_style_cache` 的 `default_factory` 用参数化
+   `dict[tuple[str, str | None], Style]`（pyright strict 对裸 dict 报
+   reportUnknownVariableType）；`fields()` 迭代 3 处加 `f.init` 过滤
+   （init=False 字段会混入 validate/构造路径）。
+2. **主代理（plan-a 连带）**：tests/test_app_manual.py 两处
+   `Theme(**d)` 构造同步加 `if f.init` 过滤（该文件不在成员独占清单，
+   实测不加则 2 用例 TypeError）。
+3. **plan-c**：`make_service` harness 增加 `diff_code: int = 0` 默认参数
+   （失败 diff 用例必需，默认值不影响既有用例）。
+4. **评审后修复**：git.py:457（root 外路径分支）补断言；terminal.py
+   同一性比较注释措辞由"exact equality proxy"改为如实单向表述。
+5. **计划外（flake 修复，依 §4.7 不得记偶发）**：全量门禁并行下
+   `test_fullscreen_open_file_switches_workspace` 复现
+   NoMatches（`#file-manager-list`）；`-n 1` 复核通过判定为时序问题，
+   根因为 [screen.py]`_restore_index` 的 `is_mounted` 守卫（同文件
+   `_wire_mount` 注释明确记载 is_mounted 在 unmount 后不复位）——
+   pop 后 deferred 回调命中 detached DOM。修复：守卫改 `is_attached`
+   （与 9188d54c 同型先例）+ 测试谓词改为 query 非抛探测；连带
+   screen.py 豁免行数 1047→1049 三处同步。修复后全量并行跑 2 轮全绿。
+6. **用例计数**：新增测试共 21 条（评审者核验，方案分表合计一致），
+   非任务书早先口径的 16 条。
