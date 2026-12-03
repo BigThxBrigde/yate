@@ -1,5 +1,12 @@
 # git-integration plan-h：独立复查修复波（2026-12-02）
 
+> **勘误（2026-12-03 pr-review）**：本波对 `u` porcelain v2 记录的判断
+> （4 hash / `maxsplit=11` / `parts[11]`）是错误的。真实 git 为 4 mode + 3 hash，
+> 路径在 `parts[10]`（`maxsplit=10`）。原因：当时探针以含空格路径
+> `a b.txt` 做 `split(" ")` 计数，误将路径分词当成额外 hash 字段。
+> 该错误已在 `git-integration-pr-review-fixes-plan.md` 的 wave-1 回退；
+> rename 双路径与 file manager 重绘两项修复保留。
+
 状态：APPROVED-UNATTENDED（用户 2026-12-02 明确「进入无人值守，继续执行」，按
 `task-orchestration.md` §二.5 的用户显式预授权执行，不再等待逐项确认）。
 

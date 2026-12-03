@@ -352,14 +352,20 @@ plan-e 逆序 revert；无 schema/持久化状态，revert 即净。
 
 ## 七.8、plan-h 执行实录（2026-12-02，独立复查修复波）
 
+> **勘误（2026-12-03 pr-review）**：本节关于 `u` 记录「4 hash / `fields[11]`」的
+> MAJOR 结论与相应修复是**错误的**：真实 git 输出为 4 mode + 3 hash，路径在
+> `parts[10]`（`maxsplit=10`）。错误源于当时探针用 `split(" ")` 统计含空格路径
+> `a b.txt` 得到 12 段，误把路径的两个空格分词当成额外 hash 字段。正确回退见
+> §七.9；rename 双路径与 file manager 重绘两项修复不受影响。
+
 - 计划：`git-integration-review-fix-plan-h.md`。评审子代理零产出（工具 `code=10003`），
   按 task-orchestration §三由主代理兜底复查；用户明确「进入无人值守，继续执行」，按
   显式预授权推进，无逐项等待。
-- 发现：1 major / 2 minor。MAJOR：真实 git 的 `u` porcelain v2 记录含 4 个 hash 字段，
-  路径在 `fields[11]`；原实现与测试夹具只认 3 个 hash，冲突文件解析错列。
-  MINOR：rename 只键旧路径（m5）；git 快照变化未重绘已打开的 file manager。
-- 修复：`services/git.py` 改 `u` 解析为 `maxsplit=11`/`parts[11]` 并让 rename 新旧路径
-  同时入表；`FileManagerScreen.refresh_git_colors()` + `FileManagerFlows` 委托 +
+- 发现（当时记录，`u` 项已被上方勘误推翻）：1 major / 2 minor。MAJOR：曾误判
+  `u` 记录含 4 个 hash、路径在 `fields[11]`；MINOR：rename 只键旧路径（m5）、
+  git 快照变化未重绘已打开的 file manager。
+- 修复（`u` 部分已由 §七.9 回退，其余保留）：`services/git.py` 曾改 `u` 解析为
+  `maxsplit=11`/`parts[11]`；并让 rename 新旧路径同时入表；`FileManagerScreen.refresh_git_colors()` + `FileManagerFlows` 委托 +
   `GitFlows` 新增可选 `refresh_file_manager` 回调，`editor_compose.py` 接线；
   测试夹具与用例、issue 文案口径核对（仓库文件无需修改）、豁免行数表两处同步。
 - 提交序列：`24f29554`（方案）→ `ec4e891c`（h1 解析）→ `d848490f`（h2 重绘接线）→
