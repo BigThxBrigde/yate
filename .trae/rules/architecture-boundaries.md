@@ -426,7 +426,10 @@ wrap 渲染属其渲染职责，拆出 mixin 会与 render_line / mouse / cursor
 同步（守卫集合扩至 7 项，`test_editor_size_exemption_is_registered` 断言同步为 7）；
 2026-11-30 git-integration plan-c re-measure 911 lines（注入 git_marks 端点与
 gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gutter
-删除行钳位改为每渲染行一次性预计算 `clamped` 集合，成员查询 O(1)））。
+删除行钳位改为每渲染行一次性预计算 `clamped` 集合，成员查询 O(1)）；
+2026-12-03 perf-render-hotpath plan-d re-measure 932 lines（每渲染行的 clamp
+集合构建上移为 `_clamped_deleted` 方法，按 `LineMarks` 身份 + `line_count`
+memo 化，渲染行只做集合成员查询））。
 
    **Current measured line counts (2026-11-30, `splitlines()` guard口径)**:
    此表由 `tests/test_architecture.py::test_size_exemption_line_counts_match_rule`
@@ -436,7 +439,7 @@ gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gu
    |---|---|
    | `keymaps/vim.py` | 1771 |
    | `editor_components/file_manager/screen.py` | 1047 |
-   | `editor_components/view.py` | 916 |
+   | `editor_components/view.py` | 932 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1249 |
