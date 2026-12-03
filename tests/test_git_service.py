@@ -462,10 +462,10 @@ def test_line_marks_cached_miss_returns_none() -> None:
 
 
 def test_line_marks_cached_known_empty_never_misses() -> None:
-    """No state / clean / untracked all yield the shared empty marks.
+    """No state / outside root / clean / untracked all yield empty marks.
 
     Cases that can never produce marks must not read as preheatable
-    misses (the flow would requeue them forever); all three return the
+    misses (the flow would requeue them forever); all four return the
     shared empty marks and none spawns a diff subprocess.
     """
     no_state, no_state_calls = make_service(
@@ -476,6 +476,7 @@ def test_line_marks_cached_known_empty_never_misses() -> None:
     clean, clean_calls = make_service(["# branch.head main"])
     clean.refresh()
     assert clean.line_marks_cached(ROOT / "clean.py") == _EMPTY_MARKS
+    assert clean.line_marks_cached(Path("/elsewhere/a.py")) == _EMPTY_MARKS
 
     untracked, untracked_calls = make_service(["? new.txt"])
     untracked.refresh()
