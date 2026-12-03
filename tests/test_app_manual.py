@@ -135,7 +135,11 @@ def test_startup_falls_back_to_mocha_when_selected_theme_bridge_fails() -> None:
 
     async def scenario() -> None:
         base = THEMES["mocha"]
-        d = {f.name: getattr(base, f.name) for f in dc_fields(base)}
+        d = {
+            f.name: getattr(base, f.name)
+            for f in dc_fields(base)
+            if f.init  # skip init=False memo fields like _style_cache
+        }
         d["name"] = "broken-bridge"
         d["bg"] = "#gggggg"  # invalid -> to_textual_theme raises
         # d re-uses Theme's real field names; pyright only sees dict[str, object].
@@ -164,7 +168,11 @@ def test_valid_custom_yate_theme_gets_working_bridge() -> None:
 
     async def scenario() -> None:
         base = THEMES["mocha"]
-        d = {f.name: getattr(base, f.name) for f in dc_fields(base)}
+        d = {
+            f.name: getattr(base, f.name)
+            for f in dc_fields(base)
+            if f.init  # skip init=False memo fields like _style_cache
+        }
         d["name"] = "custom-ok"
         d["accent2"] = "#ff00ff"  # distinct: must NOT leak into overlay border
         # d re-uses Theme's real field names; pyright only sees dict[str, object].
