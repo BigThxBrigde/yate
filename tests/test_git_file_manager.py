@@ -196,3 +196,17 @@ def test_flows_delegate_git_repaint_only_when_mounted() -> None:
     setattr(flows, "_screen", stale)
     flows.refresh_git_colors()
     assert stale.calls == 0
+
+
+def test_restore_index_skips_detached_screen(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A deferred cursor restore after screen pop must not touch the DOM."""
+    screen = _screen(tmp_path, lambda p: None)
+    screen._is_mounted = False
+
+    def forbid_query(*args: object, **kwargs: object) -> None:
+        raise AssertionError("detached screen must not query the DOM")
+
+    monkeypatch.setattr(screen, "query_one", forbid_query)
+    screen._restore_index(0)

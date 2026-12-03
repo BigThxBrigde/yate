@@ -375,7 +375,8 @@ flowchart TD
      复测 1017 行，维持豁免；     2026-11-30 git-integration plan-c
      re-measure 1030 lines（注入 git_kind 端点与 _rebuild_rows 着色）；
      2026-12-02 plan-h re-measure 1043 lines（新增 refresh_git_colors
-     轻量重绘入口））、
+     轻量重绘入口）；2026-12-03 pr-review re-measure 1047 lines（新增
+     _restore_index 卸载态守卫））、
      `editor_core/buffer.py`（文本模型/撤销/多点原语单一职责，2026-10-10
      评审后由口径注记上提正式名单；2026-10-16 审计复测 1069 行，维持豁免；
      chunked-loading-text-plan-b 波 2026-10-25 复测 1192 行，新增 locked
@@ -434,7 +435,7 @@ gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gu
    | Exempt file | Lines |
    |---|---|
    | `keymaps/vim.py` | 1771 |
-   | `editor_components/file_manager/screen.py` | 1043 |
+   | `editor_components/file_manager/screen.py` | 1047 |
    | `editor_components/view.py` | 916 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
