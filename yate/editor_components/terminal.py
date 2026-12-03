@@ -97,6 +97,13 @@ type _CellStyleKey = tuple[
 ]
 
 
+#: Upper bound for ``TerminalView._style_cache``: truecolor-heavy terminal
+#: output can mint one distinct key per color pair, and the memo is only
+#: cleared on a theme change, so a cap keeps long sessions bounded.  A
+#: mid-frame clear merely splits a run into two equal-looking segments.
+_STYLE_CACHE_LIMIT = 4096
+
+
 class TerminalView(Widget):
     """Paints :class:`TerminalEmulator` rows and feeds keys to the PTY."""
 
@@ -231,6 +238,8 @@ class TerminalView(Widget):
         )
         style = self._style_cache.get(key)
         if style is None:
+            if len(self._style_cache) >= _STYLE_CACHE_LIMIT:
+                self._style_cache.clear()
             style = self._cell_style(cell, t)
             self._style_cache[key] = style
         return style

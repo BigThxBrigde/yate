@@ -724,6 +724,28 @@ def test_style_cache_invalidates_when_theme_identity_changes(
     )
 
 
+def test_style_cache_stays_bounded_under_truecolor_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The memo clears at the limit: long truecolor sessions stay bounded.
+
+    Distinct 24-bit colors mint distinct memo keys and the cache is only
+    wiped on a theme change, so the size cap is what keeps an unbounded
+    stream of truecolor output from growing the memo forever.
+    """
+    monkeypatch.setattr(
+        "yate.editor_components.terminal._STYLE_CACHE_LIMIT", 4
+    )
+    view = TerminalView(cast(Any, None))
+    view.emulator.feed(
+        b"".join(f"\x1b[38;2;{r};0;0mX".encode() for r in range(8)) + b"\r\n"
+    )
+    view.render_line(0)
+    # 8 distinct fg colors crossed the cap of 4: the memo cleared mid-row
+    # and stayed small while still memoizing (not empty).
+    assert 0 < len(view._style_cache) <= 4
+
+
 def test_render_line_uniform_row_yields_single_text_segment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
