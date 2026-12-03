@@ -393,7 +393,14 @@ MAX_SOURCE_LINES: int = 800
 #: registered per section 3.7.
 #: 2026-11-30 post-merge re-measure (single current-value note, M19: the
 #: numbers now live in ``SIZE_EXEMPT_LINE_COUNTS`` below -- ``vim.py`` 1771,
-#: ``editor.py`` 881, ``editor_lsp/manager.py`` 1249).
+#: ``editor.py`` 881, ``editor_lsp/manager.py`` 1249).  2026-11-30
+#: git-integration plan-d re-measure: ``editor.py`` 907 lines.
+#: 2026-12-01 git-integration review-iteration re-measure: ``editor.py``
+#: 935 lines (``set_git_enabled`` now owns the ``:set git_enable`` switch),
+#: ``editor_components/view.py`` 916 lines (gutter deletion clamping is
+#: precomputed once per rendered row).  2026-12-02 plan-h re-measure:
+#: ``editor_components/file_manager/screen.py`` 1047 lines (git repaint hook
+#: plus attached-screen guard for deferred cursor restore).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -410,12 +417,12 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 #: source; this map is the executable half of the two-way sync guard.
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
-    "editor_components/file_manager/screen.py": 1017,
-    "editor_components/view.py": 891,
+    "editor_components/file_manager/screen.py": 1047,
+    "editor_components/view.py": 916,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1249,
-    "editor.py": 881,
+    "editor.py": 935,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules

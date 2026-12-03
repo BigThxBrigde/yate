@@ -74,6 +74,14 @@ use_spaces = True
 #
 # which_key_auto = True
 
+# Passive git integration (on by default): the status bar shows the branch
+# name with a clean/dirty dot, the gutter marks changed lines and the file
+# tree is colored by git status. Outside a git repository the polling
+# degrades silently, so non-git users see nothing and pay nothing.
+#
+# git_enable = True          # passive git status (status bar / gutter / tree colors)
+# git_poll_interval = 3      # seconds between git status polls (1..300)
+
 # ------------------------------------------------------------- trace log
 #
 # Runtime debug log, off by default: nothing is written until it is turned

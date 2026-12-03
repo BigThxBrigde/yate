@@ -21,6 +21,7 @@ from rich.text import Text
 
 from yate.editor_components.icons import IconPalette, icon_color, icon_for_path
 from yate.editor_components.theme.themes import Theme
+from yate.services.git import GitFileKind
 from yate.services.workspace import Entry, EntryStat, Workspace, human_size
 
 #: Sort keys cycled by the file manager's ``s`` key.
@@ -174,6 +175,27 @@ def count_children(path: Path) -> int:
         return -1
 
 
+def git_row_style(kind: GitFileKind | None, t: Theme) -> str | None:
+    """Rich style string for one git status kind (``None`` = keep default).
+
+    The mapping mirrors the explorer tree's module-local table (added =
+    green, modified / renamed = yellow, untracked = orange, unmerged =
+    bold red, deleted = red strike): the two consumers each hold their
+    own mapping -- no shared type layer.
+    """
+    if kind is None:
+        return None
+    if kind is GitFileKind.ADDED:
+        return t.green
+    if kind in (GitFileKind.MODIFIED, GitFileKind.RENAMED):
+        return t.yellow
+    if kind is GitFileKind.UNTRACKED:
+        return t.orange
+    if kind is GitFileKind.UNMERGED:
+        return f"bold {t.red}"
+    return f"{t.red} strike"
+
+
 def build_row_text(
     entry: Entry,
     stat: EntryStat | None,
@@ -182,6 +204,7 @@ def build_row_text(
     *,
     dir_child_count: int | None,
     icon_palette: IconPalette | None = None,
+    git_style: str | None = None,
 ) -> Text:
     """Render one list row as a span-colored rich text.
 
@@ -196,7 +219,9 @@ def build_row_text(
     *dir_child_count* is ``None`` or negative, which is how a failed
     :func:`count_children` reports); files show :func:`human_size`
     right-aligned in a 6-character column (nothing for directories or a
-    missing *stat*).
+    missing *stat*).  *git_style* (from :func:`git_row_style`) recolors
+    the name span when the entry carries a git status: directories keep
+    their accent otherwise, files stay unstyled.
     """
     text = Text()
     if marked:
@@ -205,14 +230,14 @@ def build_row_text(
     text.append(icon + " ", style=icon_color(entry.name, entry.is_dir, accent, icon_palette))
     name = entry.name or str(entry.path)
     if entry.is_dir:
-        text.append(name, style=accent)
+        text.append(name, style=git_style or accent)
         if dir_child_count is not None and dir_child_count >= 0:
             if dir_child_count >= _CHILD_CAP:
                 text.append(" (999+)")
             else:
                 text.append(f" ({dir_child_count})")
     else:
-        text.append(name)
+        text.append(name, style=git_style or None)
         if stat is not None:
             text.append(" " + human_size(stat.size).rjust(6))
     return text

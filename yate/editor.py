@@ -27,9 +27,11 @@ from textual.app import App, ComposeResult
 from textual.containers import Horizontal, Vertical
 from textual.events import Key, MouseEvent
 from textual.screen import Screen
+from textual.timer import Timer
 
 from yate import __version__
 from yate.editor_compose import (
+    _build_git_flows as _build_git_flows,
     _build_key_ui as _build_key_ui,
     _build_macro_flows as _build_macro_flows,
     _build_models as _build_models,
@@ -72,6 +74,7 @@ from yate.flows.completion_flows import CompletionFlows
 from yate.flows.document_flows import DocumentFlows
 from yate.flows.extension_flows import ExtensionFlows
 from yate.flows.file_manager_flows import FileManagerFlows
+from yate.flows.git_flows import GitFlows
 from yate.flows.hover_flows import HoverFlows
 from yate.flows.lsp_navigation_flows import LspNavigationFlows
 from yate.flows.lsp_sync import LspSync
@@ -153,6 +156,7 @@ class Editor:
     macro_flows: MacroFlows
     navigation_flows: NavigationFlows
     quickfix_flows: QuickFixFlows
+    git_flows: GitFlows
 
     def __init__(
         self,
@@ -172,6 +176,9 @@ class Editor:
         self._mounted = False
         # Pending flag for refresh_ui_soon (coalesced refresh scheduling).
         self._refresh_pending = False
+        # Interval timer for the git poll (armed in on_mount, stopped first in
+        # the on_unmount teardown chain); ``None`` while unmounted.
+        self._git_timer: Timer | None = None
         # ``--readonly``: only the *file* argument opens read-only (dirs normal).
         self.startup_readonly = readonly
         self._ext_messages: list[str] = [
@@ -196,7 +203,12 @@ class Editor:
         # Quickfix flows: built in _build_pane_stack after navigation_flows;
         # they share the QuickFixList created with the widgets (the panel
         # is built first, its callbacks resolve the flow lazily).
+        # Git flows: built right after the models (they subscribe the
+        # DOCUMENT_SAVED / DOCUMENT_ACTIVATED events and read the workspace
+        # root through a provider); the repaint callbacks dereference the
+        # widgets lazily, they only fire once mounted.
         _build_models(self, keymap)
+        _build_git_flows(self)
         _build_macro_flows(self)
         _build_widgets(self)
         _open_startup_target(self, target)
@@ -314,6 +326,7 @@ class Editor:
             handle_mouse=partial(self._on_view_mouse, leaf_id),
             ensure_row=partial(self._ensure_chunked_row, leaf_id),
             wrap_enabled=lambda: self.config.wrap,
+            git_marks=self.git_flows.line_marks,
         )
 
     def _ensure_chunked_row(self, leaf_id: int, row: int) -> None:
@@ -388,6 +401,12 @@ class Editor:
                 f"yate {__version__} — F1 help, Ctrl+P quick open, "
                 "Alt+Shift+P command palette"
             )
+        if self.config.git_enable:
+            # Git polling follows the IdleTracker shape (app.py:214): the
+            # interval is the spawn-rate ceiling; poll() self-guards.
+            self._git_timer = self.app.set_interval(
+                float(self.config.git_poll_interval), self.git_flows.poll
+            )
         self.refresh_ui()
         # A binary startup target opened before the overlays existed defers to
         # here (take_pending_hex); call_after_refresh lets the base screen
@@ -398,6 +417,13 @@ class Editor:
 
     async def on_unmount(self) -> None:
         """Tear the extension hooks, terminal and LSP services down in order."""
+        # Git polling goes first: stop the interval timer before the event
+        # hooks are unsubscribed, so a racing tick cannot spawn onto the
+        # teardown path (in-flight workers die with the App lifecycle).
+        if self._git_timer is not None:
+            self._git_timer.stop()
+            self._git_timer = None
+        self.git_flows.close()
         # Each teardown is isolated: a failing terminal/LSP shutdown must not
         # leave the other background service (and its threads) untouched.
         # Extension hooks run first (sync, while editor state is still intact);
@@ -791,6 +817,34 @@ class Editor:
     def toggle_soft_wrap(self) -> None:
         """Flip the soft-wrap display mode (``toggle_soft_wrap`` action)."""
         self.set_soft_wrap(not self.config.wrap)
+
+    # ================================================================== git
+
+    def set_git_enabled(self, enabled: bool) -> None:
+        """Set the git integration switch (``:set git_enable=``).
+
+        Single owner of the whole switch, mirroring :meth:`set_soft_wrap`:
+        the config flag, the poll timer (armed like :meth:`on_mount`, so
+        unmounted editors never touch ``self.app``), one immediate
+        :meth:`~yate.flows.git_flows.GitFlows.poll` (the worker refreshes
+        the chrome right away), the repaint, the explorer re-color and the
+        message all live here -- the ``:set`` applier only delegates.
+        """
+        self.config.git_enable = enabled
+        if enabled:
+            if self.mounted and self._git_timer is None:
+                # Same shape as the on_mount arming: the interval is the
+                # spawn-rate ceiling; poll() self-guards.
+                self._git_timer = self.app.set_interval(
+                    float(self.config.git_poll_interval), self.git_flows.poll
+                )
+            self.git_flows.poll()
+        elif self._git_timer is not None:
+            self._git_timer.stop()
+            self._git_timer = None
+        self.refresh_ui()
+        self.explorer_tree.refresh_git_colors()
+        self.message(f"git integration {'on' if enabled else 'off'}", kind="ok")
 
     def move_display_line(
         self, direction: int, count: int = 1, select: bool = False

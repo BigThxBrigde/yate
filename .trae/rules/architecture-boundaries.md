@@ -31,7 +31,9 @@ L3 调度：editor.py（Editor）/ editor_compose.py（Editor 组装工厂，202
          quickfix_flows.py（quickfix-nav wave-c 接入，import
          editor_components.quickfix_panel，pr-review 修复波补登
          editor_components.find_replace 的 RevealFn 别名，已登记
-         UI_FROZEN_FILES））/
+         UI_FROZEN_FILES）/
+         git_flows.py（git-integration plan-d 接入：git 轮询 L3 调度，
+         不 import editor_components，免登记 UI_FROZEN_FILES））/
          diagnostics.py（2026-11-20 full-repo sweep：改消费 L4 cli.py 注入的只读
          `DiagnosticsInput` 快照，不再反向 import `yate.editor`）/
          services/extensions/（子包：门面 __init__ + api / bridges / loader / lua 子模块；
@@ -370,7 +372,11 @@ flowchart TD
      复测 1044 行；同日用户视觉修订波（去外框 / 去路径标题 / 页头页脚
      背景改 $surface）复测 1041 行；2026-11-07 用户反馈第四波（删除页眉整行
      与 `_refresh_headers`）复测 1018 行；2026-11-12 multi-dim-review r3
-     复测 1017 行，维持豁免）、
+     复测 1017 行，维持豁免；     2026-11-30 git-integration plan-c
+     re-measure 1030 lines（注入 git_kind 端点与 _rebuild_rows 着色）；
+     2026-12-02 plan-h re-measure 1043 lines（新增 refresh_git_colors
+     轻量重绘入口）；2026-12-03 pr-review re-measure 1047 lines（新增
+     _restore_index 卸载态守卫））、
      `editor_core/buffer.py`（文本模型/撤销/多点原语单一职责，2026-10-10
      评审后由口径注记上提正式名单；2026-10-16 审计复测 1069 行，维持豁免；
      chunked-loading-text-plan-b 波 2026-10-25 复测 1192 行，新增 locked
@@ -417,7 +423,10 @@ WrapLayout 后 `splitlines()` 实测 816 行（基线 668 行）；2026-11-18 ma
 wrap 渲染属其渲染职责，拆出 mixin 会与 render_line / mouse / cursor 深度耦合
 且违反 issue「不重构分层与高亮缓存架构」约束，故按本节「单一职责长文件可
 登记豁免」登记，并与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_FILES` 两处
-同步（守卫集合扩至 7 项，`test_editor_size_exemption_is_registered` 断言同步为 7））。
+同步（守卫集合扩至 7 项，`test_editor_size_exemption_is_registered` 断言同步为 7）；
+2026-11-30 git-integration plan-c re-measure 911 lines（注入 git_marks 端点与
+gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gutter
+删除行钳位改为每渲染行一次性预计算 `clamped` 集合，成员查询 O(1)））。
 
    **Current measured line counts (2026-11-30, `splitlines()` guard口径)**:
    此表由 `tests/test_architecture.py::test_size_exemption_line_counts_match_rule`
@@ -426,13 +435,22 @@ wrap 渲染属其渲染职责，拆出 mixin 会与 render_line / mouse / cursor
    | Exempt file | Lines |
    |---|---|
    | `keymaps/vim.py` | 1771 |
-   | `editor_components/file_manager/screen.py` | 1017 |
-   | `editor_components/view.py` | 891 |
+   | `editor_components/file_manager/screen.py` | 1047 |
+   | `editor_components/view.py` | 916 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1249 |
-   | `editor.py` | 881 |
+   | `editor.py` | 935 |
 
+   - 2026-12-01 git-integration 评审迭代波 re-measure 935 lines（`editor.py`：
+     新增 `set_git_enabled` 公共方法承接 `:set git_enable` 的置位 / 武装 /
+     即时 poll / 重绘 / 提示单一路径，`commands.py::_apply_git_enable` 收缩
+     为委托；与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS`
+     同步回填）。
+   - 2026-11-30 git-integration plan-d re-measure 907 lines（`editor.py`：
+     `git_flows` 类属性注解 / `_build_git_flows` 组装序列 / `make_view`
+     `git_marks` 注入 / `on_mount` `set_interval` / `on_unmount` teardown；
+     与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填）。
    - 2026-10-09 复核口径修正：`Measure-Object -Line` 不计空行，
      实际行数以 `splitlines()`（守卫口径）为准——`buffer.py` 据此复测
      820 行维持豁免（2026-10-10 多光标 wave-3 复测 994 行、评审修复后
@@ -497,6 +515,15 @@ wrap 渲染属其渲染职责，拆出 mixin 会与 render_line / mouse / cursor
    组装顺序注释 + 先登记 `UI_FROZEN_FILES` 新键再加 import + §一 L3 清单与本
    清单已同步；`editor.py` 增量后实测 811 行，§三.7 豁免维持；2026-11-18
    两波合流后复测 844 行，豁免继续维持。）
+   （2026-11-30 git-integration plan-d 已按上述 6 条接入 `git_flows.py`：
+   `Editor.git_flows` 类属性注解 + `_build_git_flows` 工厂（`_build_models`
+   之后注入 L0 `GitService` 与 `spawn=app.run_worker` / `mounted` /
+   workspace_root provider / 三个 repaint 回调——lambda 惰性解引用，widgets
+   未构造时安全）+ 组装顺序注释 + `Editor.on_mount` 按 IdleTracker 形状
+   `set_interval`（poll 自守卫：`git_enable` / root 非空 / 在途去重）+
+   `on_unmount` 链首先停 timer 再退订事件钩子 + 不 import `editor_components`
+   故免登记 `UI_FROZEN_FILES` + §一 L3 清单与本清单已同步；`editor.py`
+   增量后实测 907 行，§三.7 表与 `SIZE_EXEMPT_LINE_COUNTS` 同步回填。）
 
 ## 四、跨模块交互
 
