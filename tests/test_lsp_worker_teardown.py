@@ -43,12 +43,10 @@ class _FakeWorker:
 
 def _install_workers(app: YateApp, workers: list[_FakeWorker]) -> None:
     """Swap the app's worker manager for a plain list of fakes."""
-    setattr(app, "_workers", cast(Any, workers))
+    setattr(app, "_workers", cast(Any, workers))  # noqa: Any - swap WorkerManager with a test double
 
 
-def test_on_unmount_drain_cancels_and_awaits_workers(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_on_unmount_drain_cancels_and_awaits_workers() -> None:
     """Every registered worker is cancelled once and then awaited once."""
     app = YateApp()
     workers = [_FakeWorker(), _FakeWorker()]
@@ -60,9 +58,7 @@ def test_on_unmount_drain_cancels_and_awaits_workers(
     assert [w.wait_count for w in workers] == [1, 1]
 
 
-def test_on_unmount_drain_swallows_worker_cancelled_and_failed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_on_unmount_drain_swallows_worker_cancelled_and_failed() -> None:
     """Cancelled and failed workers do not abort the remaining teardown."""
     app = YateApp()
     workers = [
@@ -119,3 +115,45 @@ def test_on_unmount_runs_drain_after_editor_teardown(
     asyncio.run(app.on_unmount())
 
     assert order == ["editor", "drain"]
+
+
+def test_on_unmount_drains_lsp_sync_worker_before_loop_close() -> None:
+    """A real lsp-sync worker is done by the time on_unmount returns."""
+
+    async def pending_work() -> None:
+        await asyncio.Event().wait()
+
+    async def scenario() -> None:
+        app = YateApp()
+        async with app.run_test(size=(100, 30)) as pilot:
+            worker = app.run_worker(
+                pending_work, group="lsp-sync", exit_on_error=False,
+            )
+            await pilot.pause()
+            await app.on_unmount()
+            task = cast(asyncio.Task[None] | None, getattr(worker, "_task"))
+            assert task is not None
+            assert task.done() is True
+            assert worker not in list(app.workers)
+
+    asyncio.run(scenario())
+
+
+def test_teardown_emits_no_pending_worker_or_contextvar_error(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Unmounting an app with a live worker keeps stderr free of teardown warnings."""
+
+    async def pending_work() -> None:
+        await asyncio.Event().wait()
+
+    async def scenario() -> None:
+        app = YateApp()
+        async with app.run_test(size=(100, 30)) as pilot:
+            app.run_worker(pending_work, group="lsp-sync", exit_on_error=False)
+            await pilot.pause()
+
+    asyncio.run(scenario())
+    stderr = capsys.readouterr().err
+    assert "Task was destroyed but it is pending" not in stderr
+    assert "was created in a different Context" not in stderr
