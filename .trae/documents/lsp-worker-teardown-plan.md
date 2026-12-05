@@ -42,7 +42,7 @@
 - N1：不升级 Textual（保留 8.2.8）、不改 `editor_lsp/manager.py` 的启动 / 去重 /
   诊断语义。
 - N2：不修改 `tests/` 下既有测试与冒烟场景断言（`tools/smoke_test/scenarios/**`）。
-- N3：不清理主仓 `d:/Programming/yate` 的 2 个无关未提交改动，不读取后改写它们。
+- N3：不清理主仓（相邻 worktree）的 2 个无关未提交改动，不读取后改写它们。
 - N4：不在本次改 `.venv`（Textual 源码只读取证，绝不 patch site-packages）。
 - N5：不追求"全局消灭所有 asyncio 告警"，仅针对本条 LSP worker 链，避免扩大范围。
 
@@ -424,3 +424,57 @@ flowchart LR
    可给 `--jobs 1` + `--scenario` 逐场景复现，但不影响修复方案。
 5. **计划制定者未运行任何测试**：本方案所有命令由执行者按 §5 验收命令执行；
    本文所有数字为取证事实与验收目标，不代表实测通过。
+
+---
+
+## 9. 评审迭代、偏离记录与实测回填
+
+### 9.1 评审迭代
+
+- 首轮 `code-review-expert`：**REQUEST_CHANGES**（2 MAJOR / 2 MINOR）。
+  - F1（MAJOR）：测试未覆盖方案 Step 2 承诺的真实 worker 与零告警用例。
+  - F2（MAJOR）：CI 无 stderr 告警零命中门禁，唯一观察到告警的 3.12 环境无法背书修复。
+  - F3（MINOR）：方案文档含本机绝对路径。
+  - F4（MINOR）：测试有未用 `monkeypatch` 参数、未注释的 `Any` cast。
+- 修复：测试由 4 例扩至 6 例（新增真实 `run_test` + `group="lsp-sync"` worker 的
+  `task.done()` / 移除断言，以及 `capsys` 零告警断言）；CI 冒烟改用 Python
+  `subprocess.run` 包装保留退出码并写 `smoke.stderr.log`，新增零命中门禁步骤；
+  文档路径脱敏；测试签名与类型窄化清理。
+- 聚焦复审：**APPROVE**（0 BLOCKER / 0 MAJOR / 0 MINOR）。复审以纯内存注入做过判死演练：
+  「on_unmount 不调用 drain」与「drain 只 cancel 不 await」两种退化态下，新增真实
+  worker 用例的 `task.done()` 与 worker 移除断言均翻转，证明守卫有效。
+
+### 9.2 偏离计划之处与依据
+
+- **Step 0 负向复现未在本地成立**：CI 告警来自 Python 3.12.10；本机为 3.13.2，
+  两轮 `YATE_PYTHON_LSP=off --jobs 4` 冒烟均零告警（退出 0、`1579/1579`），
+  无法稳定复现。负向证据以用户提供的 CI 日志为准。
+- **Step 2 用例数从 4 增至 6**：首轮评审要求补齐被合并掉的真实 worker / 零告警
+  用例，故保留 4 个行为单测并新增 2 个端到端用例；判死能力由真实 worker 用例承担。
+- **Step 3（harness 兜底）按计划跳过**：产品侧已在 owner（L4）收敛，harness 只覆盖
+  测试进程、会掩盖真实 CLI 路径；复审亦判定不启用。
+- **新增 CI workflow 改动**：原文件清单不含 `.github/workflows/test.yml`，为闭合 F2
+  而补入；仅增加告警门禁与日志上传，不改场景断言或覆盖数。
+- **负向演练方式变更**：原计划用 `git checkout HEAD~1 -- yate/app.py` 临时回退，
+  该命令因审批超时被取消、未执行；复审改用纯内存注入验证判死，未改工作树。
+- **pytest 临时目录**：本机 `%TEMP%` 积压触发 safe-delete 拦截，后续 pytest 均设
+  `PYTEST_DEBUG_TEMPROOT` 指向独立干净目录，未绕过用户拒绝的批量删除。
+
+### 9.3 实测门禁（主代理亲跑，Python 3.13.2）
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| `pyright yate/ tests/ tools/ pack/` | 0 errors, 0 warnings, 0 informations | 0 |
+| `pytest tests/ -q -n auto` | 4279 tests, 0 failures, 0 errors, 10 skipped | 0 |
+| `pytest tests/test_architecture.py -q` | 49 passed | 0 |
+| `pytest tests/ --cov=yate --cov-branch -q -n auto` | 覆盖率 92.89% | 0 |
+| `pytest tests/test_lsp_worker_teardown.py -q -n 1` | 6 passed | 0 |
+| `smoke_test run --json ... --report ... --jobs 4` | 129/129 scenarios, 1579/1579 checks, 告警零命中 | 0 |
+| `tools.changelog check` | released sections up to date | 0 |
+
+### 9.4 分支状态
+
+提交序列：`aa80ddb6`（方案）→ `a8a9da1c`（产品修复）→ `0f4f8809`（4 例单测）→
+`ac105e0c`（6 例守卫）→ `ff0eb2e8`（CI 门禁）→ 文档回填提交。
+当前分支 `feature/fix-lsp-worker-teardown`，只提交、未推送、未合并。
+CI 3.12 腿需在合并后由新增门禁复核零告警。
