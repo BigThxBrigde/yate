@@ -400,7 +400,9 @@ MAX_SOURCE_LINES: int = 800
 #: ``editor_components/view.py`` 916 lines (gutter deletion clamping is
 #: precomputed once per rendered row).  2026-12-02 plan-h re-measure:
 #: ``editor_components/file_manager/screen.py`` 1047 lines (git repaint hook
-#: plus attached-screen guard for deferred cursor restore).
+#: plus attached-screen guard for deferred cursor restore).  2026-12-07
+#: deferred-restore fix re-measure: ``screen.py`` 1051 lines (the guard now
+#: also checks the list pane's own DOM attachment).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -417,7 +419,7 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 #: source; this map is the executable half of the two-way sync guard.
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
-    "editor_components/file_manager/screen.py": 1047,
+    "editor_components/file_manager/screen.py": 1051,
     "editor_components/view.py": 916,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
