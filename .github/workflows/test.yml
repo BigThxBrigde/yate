@@ -164,8 +164,30 @@ jobs:
           TERM: xterm-256color
           PYTHONDONTWRITEBYTECODE: '1'
         run: >-
-          python -m tools.smoke_test run --json smoke-report.json
-          --report smoke-report.html --jobs 4
+          python -c "import subprocess, sys; p = subprocess.run([sys.executable,
+          '-m', 'tools.smoke_test', 'run', '--json', 'smoke-report.json',
+          '--report', 'smoke-report.html', '--jobs', '4'], text=True,
+          stdout=subprocess.PIPE, stderr=subprocess.PIPE);
+          sys.stdout.write(p.stdout); sys.stderr.write(p.stderr);
+          open('smoke.stderr.log', 'w', encoding='utf-8').write(p.stderr);
+          sys.exit(p.returncode)"
+
+      - name: Assert no LSP worker teardown warnings
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          text = Path("smoke.stderr.log").read_text(encoding="utf-8")
+          needles = (
+              "Task was destroyed but it is pending",
+              "was created in a different Context",
+          )
+          hits = [line for line in text.splitlines()
+                  if any(needle in line for needle in needles)]
+          if hits:
+              print("\n".join(hits))
+              raise SystemExit(1)
+          PY
 
       - name: Upload smoke report
         if: always()
@@ -175,6 +197,7 @@ jobs:
           path: |
             smoke-report.json
             smoke-report.html
+            smoke.stderr.log
           if-no-files-found: warn
 
   # A4: pyproject.toml declares strict zero-diagnostics as the merge gate, so

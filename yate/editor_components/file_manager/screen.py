@@ -301,9 +301,9 @@ class FileManagerScreen(ModalScreen[None]):
     def _restore_index(self, index: int, attempt: int = 0) -> None:
         """Set the list cursor once the rebuilt rows reached the DOM
         (row mount/removal is scheduled, so re-check and retry, bounded)."""
-        # A scheduled callback can fire after the screen was popped; querying
-        # a detached DOM would raise NoMatches and fail the whole app.
-        if not self.is_mounted:
+        # A scheduled callback can fire after the screen was popped; is_mounted
+        # never resets on unmount, and a detached DOM would raise NoMatches.
+        if not self.is_attached:
             return
         list_view = self.query_one("#file-manager-list", _FileListView)
         if len(list_view) != len(self._entries) and attempt < 10:
