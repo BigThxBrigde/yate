@@ -9,6 +9,7 @@ table modules import the editor, so the editor must not import them back).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import sys
 from pathlib import Path
@@ -35,6 +36,9 @@ from yate.services.idle_tracker import IdleTracker
 # `textual_key_to_raw` lives in the L0 keyproto leaf (no import cycles) and
 # is re-exported here for convenience/tests.
 __all__ = ["textual_key_to_raw", "YateApp"]
+
+#: Upper bound for waiting on background workers during unmount.
+_WORKER_DRAIN_TIMEOUT_S: float = 2.0
 
 log = tracing.get_logger(__name__)
 
@@ -238,7 +242,7 @@ class YateApp(App[None]):
             )
 
     async def on_unmount(self) -> None:
-        """Detach the devtools bridge and tear the editor down."""
+        """Detach the devtools bridge, tear the editor down, drain workers."""
         # Detach the R12 bridge by identity (see on_mount): removing only
         # our own handler keeps a concurrently mounted app's bridge intact.
         if self._devtools_bridge is not None:
@@ -246,6 +250,31 @@ class YateApp(App[None]):
             self._devtools_bridge = None
         log.debug("app unmount")
         await self.editor.on_unmount()
+        await self._drain_workers()
+
+    async def _drain_workers(self) -> None:
+        """Cancel and await background workers while the loop is alive.
+
+        Textual's ``workers.cancel_all()`` only requests cancellation, so an
+        app can finish unmounting while a worker is still inside
+        :meth:`textual.app.App._context`. Awaiting the worker tasks here lets
+        their ContextVar tokens reset in the Context where they were created.
+        :meth:`textual.worker.Worker.wait` raises for cancelled or failed
+        workers, so exceptions are collected instead of aborting teardown.
+        """
+        workers = list(self.workers)
+        for worker in workers:
+            worker.cancel()
+        if not workers:
+            return
+        waits = [worker.wait() for worker in workers]
+        try:
+            await asyncio.wait_for(
+                asyncio.gather(*waits, return_exceptions=True),
+                timeout=_WORKER_DRAIN_TIMEOUT_S,
+            )
+        except TimeoutError:
+            log.warning("timed out draining %d worker(s)", len(workers))
 
     @override
     async def on_event(self, event: events.Event) -> None:

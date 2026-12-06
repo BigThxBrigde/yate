@@ -201,9 +201,13 @@ def test_flows_delegate_git_repaint_only_when_mounted() -> None:
 def test_restore_index_skips_detached_screen(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A deferred cursor restore after screen pop must not touch the DOM."""
+    """A deferred cursor restore after screen pop must not touch the DOM.
+
+    Textual keeps ``is_mounted`` true after unmount, so the guard must rely
+    on DOM attachment instead.
+    """
     screen = _screen(tmp_path, lambda p: None)
-    screen._is_mounted = False
+    screen._is_mounted = True
 
     def forbid_query(*args: object, **kwargs: object) -> None:
         raise AssertionError("detached screen must not query the DOM")

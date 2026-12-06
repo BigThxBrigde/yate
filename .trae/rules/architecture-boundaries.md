@@ -378,7 +378,9 @@ flowchart TD
      轻量重绘入口）；2026-12-03 pr-review re-measure 1047 lines（新增
      _restore_index 卸载态守卫）；同日 perf-render-hotpath flake-fix 波
      复测 1049 lines（守卫由 is_mounted 收紧为 is_attached，pop 后的
-     deferred 回调不再命中 detached DOM））、
+     deferred 回调不再命中 detached DOM）；2026-12-07 deferred-restore fix
+     re-measure 1051 lines（守卫追加列表 pane 先于屏幕剪枝时的目标 widget
+     附着检查））、
      `editor_core/buffer.py`（文本模型/撤销/多点原语单一职责，2026-10-10
      评审后由口径注记上提正式名单；2026-10-16 审计复测 1069 行，维持豁免；
      chunked-loading-text-plan-b 波 2026-10-25 复测 1192 行，新增 locked
@@ -443,7 +445,7 @@ memo 化，渲染行只做集合成员查询））。
    | Exempt file | Lines |
    |---|---|
    | `keymaps/vim.py` | 1771 |
-   | `editor_components/file_manager/screen.py` | 1049 |
+   | `editor_components/file_manager/screen.py` | 1051 |
    | `editor_components/view.py` | 932 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |

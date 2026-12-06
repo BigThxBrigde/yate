@@ -301,13 +301,15 @@ class FileManagerScreen(ModalScreen[None]):
     def _restore_index(self, index: int, attempt: int = 0) -> None:
         """Set the list cursor once the rebuilt rows reached the DOM
         (row mount/removal is scheduled, so re-check and retry, bounded)."""
-        # A scheduled callback can fire after the screen was popped; querying
-        # a detached DOM would raise NoMatches and fail the whole app.
-        # ``is_mounted`` never resets on unmount (see _wire_mount), so the
-        # attached check is the one that actually observes the pop.
+        # A scheduled callback can fire after the screen was popped; is_mounted
+        # never resets on unmount, and a detached DOM would raise NoMatches.
+        # The list pane is pruned before the screen itself detaches, so check
+        # the target widget too instead of assuming the screen still owns it.
         if not self.is_attached:
             return
-        list_view = self.query_one("#file-manager-list", _FileListView)
+        list_view = self.query_one_optional("#file-manager-list", _FileListView)
+        if list_view is None or not list_view.is_attached:
+            return
         if len(list_view) != len(self._entries) and attempt < 10:
             list_view.call_after_refresh(self._restore_index, index, attempt + 1)
             return

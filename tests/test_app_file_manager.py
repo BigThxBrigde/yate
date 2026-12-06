@@ -135,6 +135,27 @@ def test_fullscreen_open_file_switches_workspace(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
+def test_restore_index_skips_removed_list_pane(tmp_path: Path) -> None:
+    """A deferred restore bails when the list pane is pruned before the screen."""
+
+    async def scenario() -> None:
+        (tmp_path / "a.txt").write_text("hi\n", encoding="utf-8")
+        app = YateApp(target=tmp_path, file_manager_dir=tmp_path)
+        async with app.run_test(size=(120, 36)) as pilot:
+            assert await wait_until(
+                pilot, lambda: isinstance(app.screen, FileManagerScreen)
+            )
+            screen = app.screen
+            assert isinstance(screen, FileManagerScreen)
+            assert await wait_until(pilot, lambda: screen._cursor_path() is not None)
+            list_view = screen.query_one("#file-manager-list")
+            await list_view.remove()
+            assert screen.is_attached
+            screen._restore_index(0)
+
+    asyncio.run(scenario())
+
+
 def test_fullscreen_open_dir_sets_root(tmp_path: Path) -> None:
     """A marked directory handed to open_selected becomes the workspace root.
 
