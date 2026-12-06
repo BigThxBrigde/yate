@@ -459,6 +459,10 @@ flowchart LR
   该命令因审批超时被取消、未执行；复审改用纯内存注入验证判死，未改工作树。
 - **pytest 临时目录**：本机 `%TEMP%` 积压触发 safe-delete 拦截，后续 pytest 均设
   `PYTEST_DEBUG_TEMPROOT` 指向独立干净目录，未绕过用户拒绝的批量删除。
+- **追加 `c48f7c58` file-manager 守卫修复**：用户要求把该 CI 失败修复借本分支合入；
+  `_restore_index` 的延迟回调在 screen pop 后触发，Textual 的 `is_mounted` 卸载后
+  不复位，改用 `is_attached` 沿 DOM 链判活；`tests/test_git_file_manager.py` 同步
+  回归。该改动与 LSP worker teardown 主题独立，由合并前 pr-review 回填登记。
 
 ### 9.3 实测门禁（主代理亲跑，Python 3.13.2）
 
@@ -474,7 +478,8 @@ flowchart LR
 
 ### 9.4 分支状态
 
-提交序列：`aa80ddb6`（方案）→ `a8a9da1c`（产品修复）→ `0f4f8809`（4 例单测）→
-`ac105e0c`（6 例守卫）→ `ff0eb2e8`（CI 门禁）→ 文档回填提交。
+提交序列（7 笔）：`aa80ddb6`（方案）→ `a8a9da1c`（产品修复）→ `0f4f8809`（4 例单测）→
+`ac105e0c`（6 例守卫）→ `ff0eb2e8`（CI 门禁）→ `2c674337`（文档回填）→
+`c48f7c58`（file-manager 守卫修复，用户指定借道本分支）。
 当前分支 `feature/fix-lsp-worker-teardown`，只提交、未推送、未合并。
 CI 3.12 腿需在合并后由新增门禁复核零告警。
