@@ -14,6 +14,13 @@ DOCUMENT_ACTIVATED ride the same :meth:`poll` entry point for an instant
 refresh after a save or a tab switch; poll self-guards (enabled / mounted /
 rooted / not already in flight), so a burst of events cannot stack spawns
 on top of a pending tick.
+
+Render path: the view's per-row gutter callback goes through
+:meth:`line_marks_read_only`, which reads the marks cache only (never a
+subprocess) and queues any dirty-but-uncached path in ``_preheat_pending``
+for the next worker refresh to drain asynchronously.  :meth:`line_marks`
+stays as the synchronous variant -- the worker's own preheat and tests
+use it.
 """
 
 from __future__ import annotations
@@ -88,6 +95,13 @@ class GitFlows:
         # porcelain snapshot; force one repaint even when the states compare
         # equal.  Cleared after the matching apply, survives a dropped tick.
         self._force_repaint = False
+        # Paths whose read-only render lookup missed the marks cache; the
+        # worker drains them after every refresh so a non-active pane's
+        # dirty file gets its diff off the render path too.  Mutated on the
+        # UI thread, drained on the worker thread: set ops are GIL-atomic
+        # and the drain re-removes exactly the snapshot it processed, so a
+        # path re-added mid-drain survives for the next refresh.
+        self._preheat_pending: set[Path] = set()
         # Handles for the one in-flight refresh: close() (the unmount chain)
         # cancels the worker and finalizes the coroutine object.  A worker
         # spawned in the same message batch as app.exit() has its task
@@ -141,6 +155,10 @@ class GitFlows:
         path = self._active_path()
         if path is not None:
             self._git.line_marks(path)
+        pending = sorted(self._preheat_pending)
+        for preheat_path in pending:
+            self._git.line_marks(preheat_path)
+        self._preheat_pending.difference_update(pending)
         return state
 
     async def _refresh_and_apply(self) -> None:
@@ -173,6 +191,24 @@ class GitFlows:
         if not self._config.git_enable or doc.path is None:
             return None
         return self._git.line_marks(doc.path)
+
+    def line_marks_read_only(self, doc: Document) -> LineMarks | None:
+        """Gutter marks for *doc*, cache reads only -- never a subprocess.
+
+        The render path calls this per visible row per frame.  A
+        preheatable miss queues the path for the next worker refresh, arms
+        one forced repaint, and kicks :meth:`poll` (self-guarded, so a
+        burst of misses in one frame spawns at most one worker); the gutter
+        draws without git marks until the async preheat lands.
+        """
+        if not self._config.git_enable or doc.path is None:
+            return None
+        marks = self._git.line_marks_cached(doc.path)
+        if marks is None:
+            self._preheat_pending.add(doc.path)
+            self._force_repaint = True
+            self.poll()
+        return marks
 
     def kind_for(self, path: Path) -> GitFileKind | None:
         """Tree coloring lookup (``None`` when disabled / outside a repo)."""

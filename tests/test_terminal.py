@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any, cast
 
 import pytest
+from rich.style import Style
+from textual.geometry import Size
 
 from yate.editor_term import (
     PtyProcess,
@@ -25,6 +27,7 @@ from yate.editor_term import (
     shell_label,
 )
 from yate.editor_term import pty_proc
+from yate.editor_components.theme.themes import THEMES
 from yate.editor_components.terminal import TerminalView
 
 
@@ -652,4 +655,111 @@ def test_unmounted_view_drains_output_immediately() -> None:
     assert "direct\nlines" in _text(view.emulator)
     assert not view._output_buffer
     assert not view._drain_scheduled
+
+
+# --- render-path Style memo ---------------------------------------------------
+
+
+def test_render_line_style_cache_reuses_one_object_per_cell_state() -> None:
+    """Two renders of the same row hit the memo: no growth, shared objects."""
+    view = TerminalView(cast(Any, None))
+    view.emulator.feed(b"\x1b[31mabc\x1b[0mabc")
+    first = view.render_line(0)
+    size_after_first = len(view._style_cache)
+    # Two cell states on the row (red / default); the cursor cell's style
+    # is rebuilt per render and never enters the memo.
+    assert size_after_first == 2
+    second = view.render_line(0)
+    assert len(view._style_cache) == size_after_first
+    # Segments with the same foreground across the two strips share one
+    # Style object straight from the memo.
+    first_styles = [seg.style for seg in first if seg.text.strip()]
+    second_styles = [seg.style for seg in second if seg.text.strip()]
+    assert len(first_styles) == 2
+    assert first_styles[0] is not first_styles[1]
+    assert all(a is b for a, b in zip(first_styles, second_styles))
+
+
+def test_render_line_style_cache_grows_once_for_uniform_row() -> None:
+    """Every cell of a uniform row maps to one key: exactly one memo entry."""
+    view = TerminalView(cast(Any, None))
+    view.emulator.feed(b"plain\r\n")
+    assert len(view._style_cache) == 0
+    view.render_line(0)
+    assert len(view._style_cache) == 1
+
+
+def test_style_cache_invalidates_when_theme_identity_changes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A distinct theme object wipes the memo; styles rebuild in its palette."""
+    view = TerminalView(cast(Any, None))
+    view.emulator.feed(b"plain\r\n")
+    view.render_line(0)
+    old_theme = view._style_cache_theme
+    old_styles = list(view._style_cache.values())
+    assert old_theme is not None
+    assert old_styles
+    # The memo is keyed on theme object identity: any theme instance other
+    # than the currently active one must trigger the wholesale rebuild.
+    new_theme = (
+        THEMES["latte"] if old_theme is not THEMES["latte"] else THEMES["mocha"]
+    )
+    monkeypatch.setattr("yate.editor_components.theme.active", lambda: new_theme)
+    view.render_line(0)
+    assert view._style_cache_theme is new_theme
+    new_styles = list(view._style_cache.values())
+    assert len(new_styles) == len(old_styles)  # cleared, then refilled
+    assert all(new is not old for old, new in zip(old_styles, new_styles))
+    # The rebuilt style carries the new palette, not stale theme colors.
+    # _cell_style passes bold/italic/underline explicitly, so the expected
+    # Style must spell them out too (rich compares None vs False as unequal).
+    rebuilt = next(iter(new_styles))
+    assert rebuilt == Style(
+        color=new_theme.fg,
+        bgcolor=new_theme.bg,
+        bold=False,
+        italic=False,
+        underline=False,
+    )
+
+
+def test_style_cache_stays_bounded_under_truecolor_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The memo clears at the limit: long truecolor sessions stay bounded.
+
+    Distinct 24-bit colors mint distinct memo keys and the cache is only
+    wiped on a theme change, so the size cap is what keeps an unbounded
+    stream of truecolor output from growing the memo forever.
+    """
+    monkeypatch.setattr(
+        "yate.editor_components.terminal._STYLE_CACHE_LIMIT", 4
+    )
+    view = TerminalView(cast(Any, None))
+    view.emulator.feed(
+        b"".join(f"\x1b[38;2;{r};0;0mX".encode() for r in range(8)) + b"\r\n"
+    )
+    view.render_line(0)
+    # 8 distinct fg colors crossed the cap of 4: the memo cleared mid-row
+    # and stayed small while still memoizing (not empty).
+    assert 0 < len(view._style_cache) <= 4
+
+
+def test_render_line_uniform_row_yields_single_text_segment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The identity run-compare keeps a uniform row in one unbroken run."""
+    # Viewport wider than the 80-column grid: the row paints one text
+    # segment plus one background pad -- the grid row's blank trail shares
+    # the text cells' style, so nothing may split the run.
+    monkeypatch.setattr(
+        TerminalView, "size", property(lambda self: Size(100, 24))
+    )
+    view = TerminalView(cast(Any, None))
+    view.emulator.feed(b"plain\r\n")
+    segments = list(view.render_line(0))
+    assert len(segments) == 2
+    assert segments[0].text == "plain" + " " * 75
+    assert segments[1].text == " " * 20
 

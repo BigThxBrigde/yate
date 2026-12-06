@@ -376,8 +376,11 @@ flowchart TD
      re-measure 1030 lines（注入 git_kind 端点与 _rebuild_rows 着色）；
      2026-12-02 plan-h re-measure 1043 lines（新增 refresh_git_colors
      轻量重绘入口）；2026-12-03 pr-review re-measure 1047 lines（新增
-     _restore_index 卸载态守卫）；2026-12-07 deferred-restore fix re-measure
-     1051 lines（列表 pane 先于屏幕剪枝时的目标 widget 附着检查））、
+     _restore_index 卸载态守卫）；同日 perf-render-hotpath flake-fix 波
+     复测 1049 lines（守卫由 is_mounted 收紧为 is_attached，pop 后的
+     deferred 回调不再命中 detached DOM）；2026-12-07 deferred-restore fix
+     re-measure 1051 lines（守卫追加列表 pane 先于屏幕剪枝时的目标 widget
+     附着检查））、
      `editor_core/buffer.py`（文本模型/撤销/多点原语单一职责，2026-10-10
      评审后由口径注记上提正式名单；2026-10-16 审计复测 1069 行，维持豁免；
      chunked-loading-text-plan-b 波 2026-10-25 复测 1192 行，新增 locked
@@ -401,7 +404,10 @@ flowchart TD
 2026-11-12 multi-dim-review r3 复测 879 行（本轮 m5 didOpen 日志修复后
 883 行）；2026-11-20 full-repo sweep 复测 893 行（诊断热路径改用 per-row
 索引）；lsp-navigation wave-4（navigation / chooser 请求编排并入）
-复测 1168 行，维持豁免）、
+复测 1168 行，维持豁免；2026-12-03 perf-render-hotpath plan-e re-measure
+1258 lines（`notify_edit` 的 double-insurance 全文比对改为廉价门：
+pending 脏区间直接布防去抖、跳过 O(全文) 行快照，区间被渲染消费后才
+回退精确比对），维持豁免）、
 `editor.py`（2026-11-12 宏录制与回放 wave-3 接线登记：新增
 `MacroFlows` 类属性注解 / `_build_macro_flows` 工厂接线 / StatusBar
 `recording_label` 回调 / 组装顺序注释后，`splitlines()` 实测 807 行
@@ -427,7 +433,10 @@ wrap 渲染属其渲染职责，拆出 mixin 会与 render_line / mouse / cursor
 同步（守卫集合扩至 7 项，`test_editor_size_exemption_is_registered` 断言同步为 7）；
 2026-11-30 git-integration plan-c re-measure 911 lines（注入 git_marks 端点与
 gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gutter
-删除行钳位改为每渲染行一次性预计算 `clamped` 集合，成员查询 O(1)））。
+删除行钳位改为每渲染行一次性预计算 `clamped` 集合，成员查询 O(1)）；
+2026-12-03 perf-render-hotpath plan-d re-measure 932 lines（每渲染行的 clamp
+集合构建上移为 `_clamped_deleted` 方法，按 `LineMarks` 身份 + `line_count`
+memo 化，渲染行只做集合成员查询））。
 
    **Current measured line counts (2026-11-30, `splitlines()` guard口径)**:
    此表由 `tests/test_architecture.py::test_size_exemption_line_counts_match_rule`
@@ -437,10 +446,10 @@ gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gu
    |---|---|
    | `keymaps/vim.py` | 1771 |
    | `editor_components/file_manager/screen.py` | 1051 |
-   | `editor_components/view.py` | 916 |
+   | `editor_components/view.py` | 932 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
-   | `editor_lsp/manager.py` | 1249 |
+   | `editor_lsp/manager.py` | 1258 |
    | `editor.py` | 935 |
 
    - 2026-12-01 git-integration 评审迭代波 re-measure 935 lines（`editor.py`：

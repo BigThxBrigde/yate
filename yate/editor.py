@@ -326,7 +326,7 @@ class Editor:
             handle_mouse=partial(self._on_view_mouse, leaf_id),
             ensure_row=partial(self._ensure_chunked_row, leaf_id),
             wrap_enabled=lambda: self.config.wrap,
-            git_marks=self.git_flows.line_marks,
+            git_marks=self.git_flows.line_marks_read_only,
         )
 
     def _ensure_chunked_row(self, leaf_id: int, row: int) -> None:

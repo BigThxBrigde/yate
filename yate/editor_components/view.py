@@ -159,6 +159,13 @@ class EditorView(ScrollView, HighlightMixin):
         # compares against them so the scheduler can skip unchanged panes.
         self._painted_doc: Document | None = None
         self._painted_version: int = -1
+        # Git deletion rows clamped to the buffer's last row, cached by
+        # (LineMarks identity, line_count): render_line used to rebuild the
+        # set comprehension for every visible row of every frame.  LineMarks
+        # is a frozen dataclass of frozensets, so identity keying cannot go
+        # stale within one refresh generation (the service swaps in a new
+        # object whenever the marks change).
+        self._git_clamp_cache: tuple[LineMarks, int, frozenset[int]] | None = None
 
     # ------------------------------------------------------------ helpers
 
@@ -660,12 +667,7 @@ class EditorView(ScrollView, HighlightMixin):
         if mark == " " and self._git_marks is not None:
             marks = self._git_marks(self.doc)
             if marks is not None:
-                # Clamp the deletion rows once (not per membership probe):
-                # the successor-row anchors fold onto the buffer's last row
-                # here, so the gutter check below is a set lookup.
-                clamped = {
-                    min(row, buf.line_count - 1) for row in marks.deleted
-                }
+                clamped = self._clamped_deleted(marks, buf.line_count)
                 if logical_y in marks.added:
                     mark, git_color = "\u2503", t.green
                 elif logical_y in marks.modified:
@@ -892,6 +894,20 @@ class EditorView(ScrollView, HighlightMixin):
             cached = (search.matches, buckets)
             self._match_buckets = cached
         return cached[1].get(row, [])
+
+    def _clamped_deleted(self, marks: LineMarks, line_count: int) -> frozenset[int]:
+        """Deletion rows clamped to the buffer's last row, memoized per marks.
+
+        The gutter check is one membership probe per rendered row; the clamp
+        (successor-row anchors fold onto the last row, EOF deletions) runs
+        once per marks object instead of once per row per frame.
+        """
+        cached = self._git_clamp_cache
+        if cached is not None and cached[0] is marks and cached[1] == line_count:
+            return cached[2]
+        clamped = frozenset(min(row, line_count - 1) for row in marks.deleted)
+        self._git_clamp_cache = (marks, line_count, clamped)
+        return clamped
 
     @staticmethod
     def _cell_style(t: theme.Theme, sid: int, kind: str | None, line_bg: str | None) -> Style:

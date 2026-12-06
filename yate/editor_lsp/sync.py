@@ -46,6 +46,9 @@ class OpenDocState:
     at the moment the lines were last sent, giving
     :meth:`yate.editor_lsp.manager.LspManager.notify_edit` an O(1) gate
     that avoids materializing the full document text on every key.
+    :meth:`yate.editor_lsp.manager.LspManager.notify_edit` additionally
+    peeks ``buffer.dirty_range`` as a zero-cost gate before the
+    row-snapshot compare.
     """
 
     uri: str

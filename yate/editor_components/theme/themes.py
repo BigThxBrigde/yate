@@ -120,6 +120,19 @@ class Theme:
     #: extra free-form metadata (reserved for user themes)
     extra: dict[str, str] = field(default_factory=dict[str, str])
 
+    #: Per-instance memo of :meth:`syntax_style` results.  The dataclass
+    #: is frozen, so a (kind, bgcolor) key can never go stale within one
+    #: instance; excluded from eq / repr / hash.  The render path asks
+    #: for one style per cell per frame (view.py ``_cell_style`` and
+    #: preview.py), which used to rebuild a fresh Style ~3200 times per
+    #: 80x40 frame.
+    _style_cache: dict[tuple[str, str | None], Style] = field(
+        init=False,
+        repr=False,
+        compare=False,
+        default_factory=dict[tuple[str, str | None], Style],
+    )
+
     def syntax_color(self, kind: str) -> str | None:
         """Return the hex color for a highlight token ``kind`` (``None`` if
         the kind should be drawn with the default foreground)."""
@@ -129,14 +142,22 @@ class Theme:
     def syntax_style(self, kind: str, bgcolor: str | None = None) -> Style:
         """Rich :class:`~rich.style.Style` for a highlight token kind.
 
-        Comments are rendered italic in addition to their dim color.
+        Results are memoized per ``(kind, bgcolor)`` on this immutable
+        instance.  Comments are rendered italic in addition to their dim
+        color.
         """
+        key = (kind, bgcolor)
+        cached = self._style_cache.get(key)
+        if cached is not None:
+            return cached
         color = self.syntax_color(kind)
-        return Style(
+        style = Style(
             color=color if color is not None else self.fg,
             bgcolor=bgcolor,
             italic=(kind == "comment"),
         )
+        self._style_cache[key] = style
+        return style
 
 
 # ---------------------------------------------------------------------------
@@ -466,10 +487,11 @@ def textual_theme_name(name: str) -> str:
 
 #: Every color slot on :class:`Theme` (``name`` / ``label`` / ``dark`` /
 #: ``extra`` are not colors).  Derived from the dataclass so a new color field
-#: cannot silently escape validation.
+#: cannot silently escape validation; ``f.init`` skips derived non-color
+#: fields (the ``init=False`` ``_style_cache`` memo).
 _COLOR_FIELDS: tuple[str, ...] = tuple(
     f.name for f in fields(Theme)
-    if f.name not in ("name", "label", "dark", "extra")
+    if f.init and f.name not in ("name", "label", "dark", "extra")
 )
 
 #: yate ``Theme`` color fields the bridge maps into Textual.  Validation

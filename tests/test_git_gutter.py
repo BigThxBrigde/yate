@@ -224,3 +224,48 @@ def test_gutter_added_mark_green(tmp_path: Path) -> None:
             assert _mark_color_hex(segments[3]) == t.green
 
     asyncio.run(scenario())
+
+
+def test_clamped_deleted_memoizes_per_marks_identity(tmp_path: Path) -> None:
+    """The clamped set is memoized per ``LineMarks`` identity, not equality.
+
+    The cache must return the identical frozenset for repeated calls on one
+    marks object, and re-compute (an equal-valued but distinct frozenset)
+    when the service swaps in a fresh ``LineMarks`` object.
+    """
+
+    async def scenario() -> None:
+        app = YateApp(target=_target(tmp_path, "a\nb\nc"))
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            view = app.editor.panes.active_view
+            assert view is not None
+            m1 = LineMarks(frozenset(), frozenset(), frozenset({999}))
+            first = view._clamped_deleted(m1, 3)
+            second = view._clamped_deleted(m1, 3)
+            assert first is second
+            m2 = LineMarks(frozenset(), frozenset(), frozenset({999}))
+            third = view._clamped_deleted(m2, 3)
+            assert third == second
+            assert third is not second
+
+    asyncio.run(scenario())
+
+
+def test_clamped_deleted_recomputes_when_line_count_changes(tmp_path: Path) -> None:
+    """A ``line_count`` change re-keys the cache and re-clamps the rows."""
+
+    async def scenario() -> None:
+        app = YateApp(target=_target(tmp_path, "a\nb\nc"))
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            view = app.editor.panes.active_view
+            assert view is not None
+            marks = LineMarks(frozenset(), frozenset(), frozenset({999}))
+            small = view._clamped_deleted(marks, 3)
+            large = view._clamped_deleted(marks, 10)
+            assert 2 in small  # min(999, 3 - 1)
+            assert 9 in large  # min(999, 10 - 1)
+            assert small is not large
+
+    asyncio.run(scenario())

@@ -408,8 +408,9 @@ class GitService:
         The diff runs as ``git diff HEAD --unified=0 --no-color --
         <relpath>`` and the marks are cached per refresh (keyed by the
         posix relative path).  ``None`` when there is no state, the path
-        lies outside the root, the kind is UNTRACKED (no HEAD baseline) or
-        the diff run failed.  Clean files (absent from the snapshot's file
+        lies outside the root or the kind is UNTRACKED (no HEAD baseline);
+        a failed diff run caches the shared empty marks instead of
+        returning ``None``.  Clean files (absent from the snapshot's file
         table) yield the shared empty :class:`LineMarks` without spawning
         a diff subprocess.
         """
@@ -428,10 +429,37 @@ class GitService:
             return cached
         code, output = self._runner([*_DIFF_ARGV, rel], state.root)
         if code != 0:
-            return None
-        marks = _parse_diff(output)
+            # A failed diff caches the shared empty marks: the render path
+            # consults this cache per visible row per frame, so an uncached
+            # failure would respawn the subprocess for every row of every
+            # frame.  The next invalidate (save / activation / state
+            # change) retries.
+            marks = _EMPTY_MARKS
+        else:
+            marks = _parse_diff(output)
         self._marks_cache[rel] = marks
         return marks
+
+    def line_marks_cached(self, path: Path) -> LineMarks | None:
+        """Render-path cache read for *path*'s row marks -- never a subprocess.
+
+        Returns ``None`` only for a *preheatable miss* (the path is dirty in
+        the snapshot and its diff has not been cached yet); every case that
+        can never produce marks (no state, outside the root, untracked,
+        clean) returns the shared empty marks so a caller cannot loop on
+        them.  The async preheat is the caller's job (``GitFlows``).
+        """
+        state = self._state
+        if state is None:
+            return _EMPTY_MARKS
+        rel = _relative_posix(path, state.root)
+        if rel is None:
+            return _EMPTY_MARKS
+        if state.kind_for(path) is GitFileKind.UNTRACKED:
+            return _EMPTY_MARKS
+        if rel not in state.files:
+            return _EMPTY_MARKS
+        return self._marks_cache.get(rel)
 
     def invalidate(self, path: Path | None = None) -> None:
         """Drop cached line marks for *path*, or every mark when it is ``None``.

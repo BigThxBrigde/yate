@@ -2150,6 +2150,115 @@ def test_notify_edit_skips_full_text_materialization_on_same_version(
     asyncio.run(scenario())
 
 
+def test_notify_edit_arms_debounce_on_pending_dirty_range(
+    session: ManagerSession,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A pending dirty range proves the text moved: arm without a snapshot.
+
+    Every content-changing buffer operation records an edited-row range, so
+    ``notify_edit`` arms the debounce on a pending range without paying the
+    O(document) row-snapshot compare; that compare stays reserved for the
+    consumed-range fallback.
+    """
+    async def scenario() -> None:
+        mgr = session.mgr
+        doc = session.doc
+        await mgr.on_document_shown(doc)
+        calls = [0]
+
+        real_get_text = doc.buffer.get_text
+
+        def counting_get_text() -> str:
+            calls[0] += 1
+            return real_get_text()
+
+        monkeypatch.setattr(doc.buffer, "get_text", counting_get_text)
+
+        # A real edit: the version bumps and the dirty range stays pending.
+        doc.buffer.insert_text("x")
+        assert doc.buffer.dirty_range is not None
+        mgr.notify_edit(doc)
+        internals = cast(Any, mgr)
+        uri = internals._uri(doc)
+        timer = internals._change_timers.pop(uri, None)
+        assert timer is not None
+        timer.cancel()
+        # The pending range armed the debounce without any O(N) snapshot.
+        assert calls[0] == 0
+        await mgr.shutdown_all()
+
+    asyncio.run(scenario())
+
+
+def test_notify_edit_falls_back_to_snapshot_after_dirty_consumed(
+    session: ManagerSession,
+) -> None:
+    """After a render consumes the dirty range, the exact compare decides.
+
+    ``take_dirty_range`` (the highlight-diff consume) leaves no pending
+    range, so ``notify_edit`` falls back to the row-snapshot compare; a
+    version bump whose lines are equal (chunked fill of identical rows)
+    still schedules nothing -- the double-insurance scenario.
+    """
+    async def scenario() -> None:
+        mgr = session.mgr
+        doc = session.doc
+        await mgr.on_document_shown(doc)
+        internals = cast(Any, mgr)
+        uri = internals._uri(doc)
+        state = internals._open[uri]
+        baseline_lines = state.last_synced_lines
+        # Chunked fill of the very same rows: version advances, lines equal.
+        doc.buffer.fill_lines(0, list(baseline_lines))
+        assert doc.buffer.content_version != state.last_synced_version
+        assert doc.buffer.dirty_range is not None
+        # A render pass consumed the range before notify_edit runs.
+        doc.buffer.take_dirty_range()
+        assert doc.buffer.dirty_range is None
+        mgr.notify_edit(doc)
+        assert mgr._change_timers == {}
+        await mgr.shutdown_all()
+
+    asyncio.run(scenario())
+
+
+def test_notify_edit_undo_false_positive_sends_nothing(
+    session: ManagerSession,
+) -> None:
+    """An edit undone before the debounce fires sends no didChange.
+
+    The pending-range gate arms the debounce on edit-then-undo (lines are
+    back to the synced snapshot, range pending); ``_flush_change`` then
+    re-compares and short-circuits without touching the server state.
+    """
+    async def scenario() -> None:
+        mgr = session.mgr
+        doc = session.doc
+        await mgr.on_document_shown(doc)
+        internals = cast(Any, mgr)
+        uri = internals._uri(doc)
+        state = internals._open[uri]
+        synced_lines = state.last_synced_lines
+        synced_version = state.version
+        doc.buffer.insert_text("x")
+        assert doc.buffer.undo()
+        assert tuple(doc.buffer.lines) == synced_lines
+        assert doc.buffer.dirty_range is not None
+        mgr.notify_edit(doc)
+        timer = internals._change_timers.pop(uri, None)
+        assert timer is not None
+        timer.cancel()
+        internals._flush_change(doc, uri)
+        await asyncio.sleep(0)
+        assert state.last_synced_lines == synced_lines
+        assert state.version == synced_version
+        assert mgr._change_timers == {}
+        await mgr.shutdown_all()
+
+    asyncio.run(scenario())
+
+
 # ------------------------------------------- incremental didChange (sync kind 2)
 
 #: ``(mgr, fakes, doc, internals)`` bundle built by :func:`_sync_session`;

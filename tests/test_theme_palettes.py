@@ -57,11 +57,12 @@ _BUILTIN_THEME_SET: set[str] = set(BUILTIN_THEMES)
 TEMPLATE_FILES: list[str] = ["dracula_theme.example", "ayu_theme.example"]
 TEMPLATE_THEMES: list[str] = ["dracula", "ayu-dark", "ayu-mirage", "ayu-light"]
 
-#: Theme fields that must hold a hex color (everything except identity/extra).
+#: Theme fields that must hold a hex color (everything except identity/extra;
+#: ``f.init`` skips the ``init=False`` ``_style_cache`` memo).
 COLOR_FIELDS: list[str] = [
     f.name
     for f in fields(Theme)
-    if f.name not in ("name", "label", "dark", "extra")
+    if f.init and f.name not in ("name", "label", "dark", "extra")
 ]
 
 
@@ -139,6 +140,43 @@ def test_comments_render_italic_in_their_own_color(
         color = style.color
         assert color is not None, name
         assert color.triplet == Color.parse(t.syn_comment).triplet, name
+
+
+def test_syntax_style_memoizes_same_kind_and_bgcolor(
+    builtin_baseline: None,
+) -> None:
+    """The same (kind, bgcolor) pair returns the identical Style object."""
+    t = THEMES["mocha"]
+    s1 = t.syntax_style("comment", t.bg)
+    s2 = t.syntax_style("comment", t.bg)
+    assert s1 is s2
+
+
+def test_syntax_style_cache_distinguishes_bgcolor(
+    builtin_baseline: None,
+) -> None:
+    """Different bgcolors yield distinct styles, each with its own bg."""
+    from rich.color import Color
+
+    t = THEMES["mocha"]
+    s1 = t.syntax_style("keyword", t.bg)
+    s2 = t.syntax_style("keyword", t.surface)
+    assert s1 is not s2
+    # rich parses the bgcolor str into a Color; compare parsed values.
+    assert s1.bgcolor == Color.parse(t.bg)
+    assert s2.bgcolor == Color.parse(t.surface)
+
+
+def test_syntax_style_distinct_kinds_distinct_styles(
+    builtin_baseline: None,
+) -> None:
+    """Different kinds get separate entries and their own italic flag."""
+    t = THEMES["mocha"]
+    s1 = t.syntax_style("comment", t.bg)
+    s2 = t.syntax_style("keyword", t.bg)
+    assert s1 is not s2
+    assert s1.italic is True
+    assert s2.italic is False
 
 
 def test_set_theme_switches_and_unknown_theme_lists_builtins(
@@ -351,7 +389,11 @@ def test_validate_theme_accepts_mocha(builtin_baseline: None) -> None:
 def _bad(**overrides: object) -> Theme:
     """A copy of mocha with the given fields mutated."""
     base = THEMES["mocha"]
-    fields_dict = {f.name: getattr(base, f.name) for f in fields(base)}
+    # ``f.init``: init=False derived fields (the _style_cache memo) are not
+    # constructor arguments.
+    fields_dict = {
+        f.name: getattr(base, f.name) for f in fields(base) if f.init
+    }
     fields_dict.update(overrides)
     # Theme validates field values itself; the dict here is loosely typed.
     return Theme(**fields_dict)  # type: ignore[arg-type]

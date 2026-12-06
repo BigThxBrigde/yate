@@ -400,9 +400,18 @@ MAX_SOURCE_LINES: int = 800
 #: ``editor_components/view.py`` 916 lines (gutter deletion clamping is
 #: precomputed once per rendered row).  2026-12-02 plan-h re-measure:
 #: ``editor_components/file_manager/screen.py`` 1047 lines (git repaint hook
-#: plus attached-screen guard for deferred cursor restore).  2026-12-07
-#: deferred-restore fix re-measure: ``screen.py`` 1051 lines (the guard now
-#: also checks the list pane's own DOM attachment).
+#: plus attached-screen guard for deferred cursor restore; the guard was
+#: tightened from ``is_mounted`` to ``is_attached`` on 2026-12-03).  The
+#: deferred-restore fix re-measured ``screen.py`` at 1051 lines on 2026-12-07
+#: (the guard now also checks the list pane's own DOM attachment).  2026-12-03
+#: perf-render-hotpath plan-d re-measure: ``editor_components/view.py``
+#: 932 lines (the per-row clamp set build moved into ``_clamped_deleted``,
+#: memoized per LineMarks identity and line_count).  2026-12-03
+#: perf-render-hotpath plan-e re-measure: ``editor_lsp/manager.py``
+#: 1258 lines (the ``notify_edit`` double-insurance compare became a cheap
+#: gate: a pending buffer dirty range arms the debounce without the
+#: O(document) row snapshot; the exact compare runs only after a render
+#: consumed the range).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -420,10 +429,10 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1051,
-    "editor_components/view.py": 916,
+    "editor_components/view.py": 932,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
-    "editor_lsp/manager.py": 1249,
+    "editor_lsp/manager.py": 1258,
     "editor.py": 935,
 }
 
