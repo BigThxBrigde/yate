@@ -109,7 +109,7 @@ sequenceDiagram
     Stack-->>View: 首帧 _welcome_active() == False
     App->>App: call_after_refresh(open_fullscreen) 时序不变
     App->>Stack: push FileManagerScreen
-    Note over Stack: 首个可见帧即全屏文件管理器
+    Note over Stack: 首帧无欢迎页（空白底屏），全屏屏在 refresh 后推入
 ```
 
 ---
@@ -118,7 +118,7 @@ sequenceDiagram
 
 ### 4.1 目标（对应 issue 验收标准）
 
-1. bare `--file-manager`（解析为 cwd）与 `--file-manager PATH` 两种启动，首个可见帧均为全屏文件管理器，**不出现欢迎页哪怕一帧**。
+1. bare `--file-manager`（解析为 cwd）与 `--file-manager PATH` 两种启动，首帧均**不出现欢迎页哪怕一帧**（底屏为空白编辑器）；全屏文件管理器在 `call_after_refresh` 后推入，推屏时序不变。
 2. 普通无参启动（`python -m yate`）欢迎页行为完全不变。
 3. `:welcome` / `:enew` 语义不变（仍可开启 / 关闭欢迎页）。
 4. `<alt-shift-f>` / `:file-manager` overlay 入口行为不变。
@@ -338,18 +338,16 @@ flowchart TD
   - 参数化：`@pytest.mark.parametrize("form", ["bare", "with-path"])`；`fm_dir = Path.cwd()`（bare，对应 CLI `const="."`）或 `tmp_path / "fm"`（with-path）。两例均**不传 `target`**。
 - **操作步骤（arrange / act）**：
   1. `app = ProbeApp(file_manager_dir=fm_dir)`（无 `target`）。
-  2. 同步断言 `app.editor.session.welcome_visible is False`（构造期已生效）。
-  3. `async with app.run_test(size=(120, 36)) as pilot:` 进入运行态。
-  4. 直接读取 `app.first_frame_screens` / `app.first_frame_welcome`（无需 `pilot.pause`，`run_test` 进入时 `on_mount` 已完成）。
-  5. `assert await wait_until(pilot, lambda: isinstance(app.screen, FileManagerScreen))`；再次断言标志仍为 `False`。
+  2. `async with app.run_test(size=(120, 36)) as pilot:` 进入运行态。
+  3. 直接读取 `app.first_frame_screens` / `app.first_frame_welcome`（无需 `pilot.pause`，`run_test` 进入时 `on_mount` 已完成）。
+  4. `assert await wait_until(pilot, lambda: isinstance(app.screen, FileManagerScreen))`；再次断言标志仍为 `False`。
 - **断言（具体值）**：
-  - `app.editor.session.welcome_visible is False`（构造后同步）。
   - `app.first_frame_screens == ["Screen"]`（探针时全屏尚未 push）。
   - `app.first_frame_welcome is False`（首帧 welcome 不 active）。
   - `wait_until(...)` 返回 `True`，且 `app.screen` 为 `FileManagerScreen` 且 `has_class("fullscreen")`。
   - `app.editor.session.welcome_visible is False`（推屏后未被任何路径改回）。
 - **验证方案**：
-  - 目标：证明"构造期赋值 → 首帧无欢迎"的因果链与两种启动形态覆盖，同时证明 `call_after_refresh` 时序未被改动（探针时栈内仍只有 `Screen`）。
+  - 目标：证明两种启动形态的首帧均无欢迎页（行为契约，不钉死赋值发生在 `__init__` 还是 `on_mount`），同时证明 `call_after_refresh` 时序未被改动（探针时栈内仍只有 `Screen`）。
   - 命令：`.venv\Scripts\python.exe -m pytest tests/test_app_file_manager.py -q -n 1 -k "no_positional_target"`；再跑 `-n auto` 与 `-n 1` 各一次比对。
   - 通过判定：2 个参数化用例均通过；`-n auto` 与 `-n 1` 结果一致；无 `WaitForScreenTimeout`。
   - 手工补充（UI 可观测性，仅当执行者需要肉眼确认）：在终端运行 `python -m yate --file-manager` 与 `python -m yate --file-manager <dir>`，观察进入全屏文件管理器前不出现 VS Code 风格欢迎页。
@@ -426,6 +424,8 @@ flowchart TD
 | 3 | pilot 探针在并行负载下时机漂移，误报首帧状态 | 测试 flake | 采用"构造期同步断言 + `on_mount` 捕获"双保险；`-n auto` 与 `-n 1` 双口径复核；按 `python-coding-style.md` §4.7 修用例而非放宽断言 |
 | 4 | 未来有人在 `session.py` 初始化之后新增写回 `welcome_visible=True` 的启动路径 | 首帧重新闪欢迎 | 用例一在推屏后再次断言标志为 `False`，可捕获该回归 |
 | 5 | 插桩 `on_mount` 的 `ProbeApp` 子类与 `@override` 使用 | pyright strict 诊断 | 测试文件沿用已有 `# pyright: reportPrivateUsage=false`，并从 `typing` 导入 `override`（与 `app.py:16` 同款）；pyright 零诊断为准 |
+| 6 | 首帧是"无欢迎页的空白底屏"而非"全屏文件管理器"：`call_after_refresh` 在下一次 refresh 后才 push 全屏屏 | 与 issue「首个可见帧即全屏文件管理器」的字面措辞有差异；用户报告的欢迎页闪烁已消除 | 按非目标保持推屏时序不变；验收措辞在 §4.1 #1 精确为「首帧不出现欢迎页，全屏屏在 refresh 后推入」。若产品要求字面首帧即全屏，须另案改 handoff 时序并回归 `--diff` / `--hex`，本案不扩大范围 |
+| 7 | 测试若断言"构造期标志为 False"会把行为契约耦合到方案 A 的实现位置（等价的 `on_mount` 赋值方案 E 会被误判回归） | 测试可维护性；不改变运行时行为 | 首帧用例只保留行为化断言（`first_frame_welcome is False` + 推屏后标志仍为 `False`），不断言赋值发生的具体时机；`__init__` 赋值仍由 §7.1 与评审记录说明为本案选定实现 |
 
 **回滚路径**：
 
@@ -452,3 +452,18 @@ flowchart TD
   1. 并行覆盖率命令 `pytest tests/ --cov=yate --cov-branch -n auto` 测试全部跑完至 100% 但 exit 1，原因为本机 safe-delete 钩子拦截 pytest 收尾删除 11 个 `.coverage.*` 临时文件（项目已记载的环境伪影，非测试失败）；残留收敛为单个 `.coverage` 后按 `python-coding-style.md` §4.7 用 `-n 1` 权威复核，得 92.85% / exit 0。
   2. 评审 minor #1：计划 §4.1 #1「首个可见帧即全屏文件管理器」措辞严格来说应为「首帧不出现欢迎页（底屏为空白编辑器），全屏屏在 `call_after_refresh` 后推入」；本次修复按非目标保持推屏时序不变，消除的是用户报告的欢迎页闪烁。登记为文档措辞待办，不在本案扩大范围。
   3. 评审 minor #2：首帧用例中的构造期同步断言 `welcome_visible is False` 耦合方案 A 的实现位置（等价的 `on_mount` 方案会被误判）；行为断言 `first_frame_welcome is False` 已覆盖首帧语义。登记为测试可维护性待办。
+
+## 12. pr-review 后续修复（2026-12-08，无人值守）
+
+pr-review（`.trae/reviews/2026-12-07-pr-review-file-manager-welcome-flash.md`，Overall APPROVE）提出的两条 minor 已在本轮闭合：
+
+1. **测试实现耦合**：删除首帧用例的构造期同步断言（原 `tests/test_app_file_manager.py:358`），保留 `first_frame_welcome is False`（行为契约）与推屏后 `welcome_visible is False`（回归捕获）两条断言；§9.1 的操作步骤、断言清单与验证目标同步更新，§10 风险 7 登记该口径。
+2. **验收措辞**：§3 时序图注记与 §4.1 #1 改为「首帧不出现欢迎页（空白底屏），全屏屏在 `call_after_refresh` 后推入」；§10 风险 6 补登该行为差异与另案边界。
+
+本轮仅改 `tests/test_app_file_manager.py`（删 1 行）与本文档；产品源码 `yate/app.py` 零改动，架构守卫不变。
+
+**验证结果（2026-12-08 主代理实测）**：
+- `.venv\Scripts\python.exe -m pyright tests/test_app_file_manager.py` → 0 errors / exit 0。
+- `.venv\Scripts\python.exe -m pytest tests/test_app_file_manager.py -q -n 1` → 18 passed / exit 0；`-q -n auto` → 18 passed / exit 0（双口径一致，无 timing flake）。
+- 负向演练（临时把 `app.py:176-177` 改为 `if False: welcome_visible = True`）：`-k "no_positional_target"` 两条参数化用例均因 `first_frame_welcome is True` 判红（exit 1），证明删除构造期断言后首帧行为断言仍有判别力；随后已还原，`git diff -- yate/app.py` 为空，还原后该 `-k` 用例 exit 0。
+- §11 的两条 minor 待办状态改为已闭合（见本节）。
