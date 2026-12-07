@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from pathlib import Path
+from typing import override
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -25,6 +26,20 @@ from yate.keymaps.base import parse_key
 from yate.keymaps.vim import VimKeymap
 from yate.keymaps.vsc import VscKeymap
 from conftest import wait_until
+
+
+class ProbeApp(YateApp):
+    """Capture the last pre-first-paint state for the startup probe."""
+
+    first_frame_welcome: bool | None = None
+    first_frame_screens: list[str] | None = None
+
+    @override
+    async def on_mount(self) -> None:
+        await super().on_mount()
+        view = self.editor.panes.active_view
+        self.first_frame_welcome = bool(view is not None and view._welcome_active())
+        self.first_frame_screens = [s.__class__.__name__ for s in self.screen_stack]
 
 
 def test_alt_shift_f_opens_overlay_and_esc_restores(tmp_path: Path) -> None:
@@ -328,3 +343,66 @@ def _expect_file_manager_cli_error(argv: list[str]) -> None:
     ):
         main(argv)
     assert ctx.value.code == 2
+
+
+@pytest.mark.parametrize("form", ["bare", "with-path"])
+def test_file_manager_startup_no_positional_target_has_no_welcome_first_frame(
+    tmp_path: Path, form: str
+) -> None:
+    """No positional target means no welcome page on the first visible frame."""
+    async def scenario() -> None:
+        fm_dir = Path.cwd() if form == "bare" else tmp_path / "fm"
+        if form == "with-path":
+            fm_dir.mkdir()
+        app = ProbeApp(file_manager_dir=fm_dir)
+        assert app.editor.session.welcome_visible is False
+        async with app.run_test(size=(120, 36)) as pilot:
+            assert app.first_frame_screens == ["Screen"]
+            assert app.first_frame_welcome is False
+            assert await wait_until(
+                pilot, lambda: isinstance(app.screen, FileManagerScreen)
+            )
+            screen = app.screen
+            assert isinstance(screen, FileManagerScreen)
+            assert screen.has_class("fullscreen")
+            assert app.editor.session.welcome_visible is False
+
+    asyncio.run(scenario())
+
+
+def test_normal_startup_keeps_welcome_active() -> None:
+    """A plain startup keeps the welcome page active on the seeded buffer."""
+    async def scenario() -> None:
+        app = YateApp()
+        assert app.editor.session.welcome_visible is True
+        async with app.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            view = app.editor.panes.active_view
+            assert view is not None
+            assert view._welcome_active() is True
+            assert len(app.screen_stack) == 1
+
+    asyncio.run(scenario())
+
+
+def test_file_manager_startup_welcome_verbs_still_work(tmp_path: Path) -> None:
+    """Construct-time suppression leaves :welcome and :enew semantics intact."""
+    async def scenario() -> None:
+        app = YateApp(file_manager_dir=tmp_path)
+        async with app.run_test(size=(120, 36)) as pilot:
+            await pilot.pause()
+            assert app.editor.session.welcome_visible is False
+            app.editor.document_flows.show_welcome()
+            await pilot.pause()
+            view = app.editor.panes.active_view
+            assert view is not None
+            assert app.editor.session.welcome_visible is True
+            assert view._welcome_active() is True
+            app.editor.document_flows.new_buffer()
+            await pilot.pause()
+            view = app.editor.panes.active_view
+            assert view is not None
+            assert app.editor.session.welcome_visible is False
+            assert view._welcome_active() is False
+
+    asyncio.run(scenario())
