@@ -82,6 +82,21 @@ use_spaces = True
 # git_enable = True          # passive git status (status bar / gutter / tree colors)
 # git_poll_interval = 3      # seconds between git status polls (1..300)
 
+# Session persistence (on by default): on exit the open tabs, the pane
+# layout and each pane's view state are saved to
+# ~/.yate/data/sessions/default.json and restored at the next start; the
+# most-recently-used file list is kept in ~/.yate/data/recent.json. Set
+# False to turn the automatic save/restore off -- the explicit :mksession /
+# :loadsession commands keep working either way.
+#
+# session_persist = True
+
+# Capacity of the most-recently-used file list (0-500). Recent files power
+# the :recent panel and the Ctrl+P "Recent files" group; 0 disables the
+# tracking entirely.
+#
+# mru_size = 100
+
 # ------------------------------------------------------------- trace log
 #
 # Runtime debug log, off by default: nothing is written until it is turned
