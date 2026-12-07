@@ -204,3 +204,20 @@ flowchart TD
   - m5 `decode_snapshot` 未捕 `RecursionError`（极端深树 JSON）；
   - m6 SessionFlows 注入的 `mounted` 查询端点当前无消费者；
   - m7 `tests/test_editor_compose.py` 用例名与工厂集合语义漂移（命名问题）。
+
+### wave-4 收尾门禁（主代理亲跑，2026-12-07，HEAD 07af1fbf 前提交集）
+
+| 门禁 | 实测 | 退出码 |
+|---|---|---|
+| `pyright yate/ tests/ tools/ pack/` | 0 errors / 0 warnings | 0 |
+| `pytest tests/ -q -n auto` | 4353 passed · 10 skipped | 0 |
+| `pytest tests/test_architecture.py -q` | 49 passed | 0 |
+| `pytest tests/ --cov=yate --cov-branch -n auto` | 4353 passed · 92.67%（门槛 75%） | 0 |
+| `python -m tools.smoke_test run --jobs 4` | 129/129 场景 · 1579/1579 检查 | 0 |
+
+分支最终提交序列（parent master @ 67ec1b13，共 11 笔，未推送）：
+84ec862a feat(session) L1 快照与 RecentFiles → 42b4f586 fix(smoke) 按场景 home 隔离
+→ b614f4a5 docs(plans) wave-1/2 记录 → 8872223c feat(commands) 会话命令与 :set
+→ 341514e5 docs(manual) 双语文档 → 97a5cb19 refactor(smoke) 隔离模块拆分
+→ 6b4a1c6a feat(editor) L3 接线（M1 补提交）→ df5b32db fix(session) B1/M2 修复
+→ 63b954f2 docs(review) 评审归档 → 07af1fbf docs(plans) 评审轮记录。
