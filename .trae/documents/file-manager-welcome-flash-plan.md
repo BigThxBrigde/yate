@@ -436,12 +436,19 @@ flowchart TD
 
 ---
 
-## 11. 实施状态回填（由主代理在门禁后填写）
+## 11. 实施状态回填（主代理 2026-12-07 实测）
 
-- 实施提交：待填
-- pyright 诊断数：待填（目标 0）
-- pytest 结果：待填（目标 exit 0）
-- 架构测试：待填（目标 49 passed）
-- 覆盖率：待填（目标 ≥75%）
-- 冒烟：待填
-- 偏离计划的实测依据：待填（无则写"无"）
+- 实施提交：`9f6b6a4e`（方案）、`f4c6550b`（产品修复）、`8e4ff1c8`（测试）、`d69e994e`（评审记录）
+- 评审结论：`code-review-expert` APPROVE，0 blocker / 0 major / 2 minor（措辞精确性 + 测试实现耦合，登记待办不阻塞）
+- pyright 诊断数：0（`.venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/`，exit 0）
+- pytest 结果：`4296 passed, 10 skipped`（`pytest tests/ -q -n auto`，exit 0）
+- 架构测试：`49 passed`（`pytest tests/test_architecture.py -q`，exit 0）
+- 覆盖率：92.85%（`pytest tests/ --cov=yate --cov-branch -n 1`，exit 0；≥75%）
+- 冒烟：`129/129 scenarios, 1579/1579 checks (100%)`（`python -m tools.smoke_test run --jobs 4`，exit 0）
+- 行为前后实测对照（主代理临时 pilot 探针，验证后已删除）：
+  - 修复前：`--file-manager` bare 与带 PATH 两种形态构造期 `welcome_visible=True`，`on_mount` 首帧 `welcome_active=True`；普通启动同为 `True`。
+  - 修复后：两种 `--file-manager` 形态构造期与首帧均 `welcome_visible=False` / `welcome_active=False`，`screen_stack=['Screen']`（推屏时序未变）；普通启动仍 `True`。
+- 偏离计划的实测依据：
+  1. 并行覆盖率命令 `pytest tests/ --cov=yate --cov-branch -n auto` 测试全部跑完至 100% 但 exit 1，原因为本机 safe-delete 钩子拦截 pytest 收尾删除 11 个 `.coverage.*` 临时文件（项目已记载的环境伪影，非测试失败）；残留收敛为单个 `.coverage` 后按 `python-coding-style.md` §4.7 用 `-n 1` 权威复核，得 92.85% / exit 0。
+  2. 评审 minor #1：计划 §4.1 #1「首个可见帧即全屏文件管理器」措辞严格来说应为「首帧不出现欢迎页（底屏为空白编辑器），全屏屏在 `call_after_refresh` 后推入」；本次修复按非目标保持推屏时序不变，消除的是用户报告的欢迎页闪烁。登记为文档措辞待办，不在本案扩大范围。
+  3. 评审 minor #2：首帧用例中的构造期同步断言 `welcome_visible is False` 耦合方案 A 的实现位置（等价的 `on_mount` 方案会被误判）；行为断言 `first_frame_welcome is False` 已覆盖首帧语义。登记为测试可维护性待办。
