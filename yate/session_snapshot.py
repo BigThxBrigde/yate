@@ -179,7 +179,9 @@ def decode_snapshot(text: str) -> SessionSnapshot | None:
     """
     try:
         return _decode_snapshot(text)
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+    except (
+        json.JSONDecodeError, KeyError, TypeError, ValueError, RecursionError
+    ) as exc:
         log.warning("session snapshot rejected: %s", exc)
         return None
 

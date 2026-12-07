@@ -508,7 +508,6 @@ def _build_session_flows(ed: yate.editor.Editor) -> None:
         close_documents=ed.documents_closed,
         refresh_explorer=ed.explorer_tree.refresh_tree,
         message=ed.message,
-        mounted=lambda: ed.mounted,
     )
     # The subscribe thunk rides the flow so the unmount teardown chain can
     # drop the MRU hook again (same shape as the git flows' close()).

@@ -201,9 +201,14 @@ class RecentFiles:
         self._paths: list[Path] = []
 
     def record(self, path: Path, *, cap: int) -> None:
-        """Move *path* to the front (dedup by resolved path) and trim."""
+        """Move *path* to the front (dedup by resolved path) and trim.
+
+        Stored entries are always resolved (here and in ``replace_all``), so
+        the dedup scan compares directly instead of re-resolving the whole
+        table on every ``DOCUMENT_ACTIVATED`` (cap 500 -- review round 1, m2).
+        """
         resolved = path.resolve()
-        self._paths = [p for p in self._paths if p.resolve() != resolved]
+        self._paths = [p for p in self._paths if p != resolved]
         self._paths.insert(0, resolved)
         if cap <= 0:
             self._paths.clear()

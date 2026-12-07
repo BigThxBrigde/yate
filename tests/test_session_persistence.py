@@ -28,6 +28,7 @@ from yate.editor_components.modals import OutputScreen
 from yate.editor_components.palette import PaletteScreen
 from yate.editor_core.document import Document
 from yate.services import data_store
+from yate.services.events import DocumentClosed, EditorEvent
 from yate.session import Leaf
 from yate.session import Split as PaneSplit
 from yate.session import leaves as pane_leaves
@@ -826,3 +827,120 @@ def test_loadsession_all_paths_gone_keeps_current_session(ws_root: Path) -> None
     asyncio.run(scenario())
     # A refused load keeps the slot on disk (AC8 keeps sessions listable).
     assert data_store.names("sessions") == ["gone.json"]
+
+
+def test_loadsession_closes_only_leaving_documents(ws_root: Path) -> None:
+    """The named-slot teardown never didCloses the freshly restored docs (M3)."""
+    data_store.write_text(
+        "sessions/demo.json", json.dumps(_named_slot_payload(ws_root))
+    )
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root / "a.py")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _open(app, pilot, ws_root / "b.py")
+            ed = app.editor
+            closed: list[str] = []
+
+            def _on_closed(payload: object) -> None:
+                if isinstance(payload, DocumentClosed):
+                    for doc in payload.docs:
+                        if doc.path is not None:
+                            closed.append(doc.path.name)
+
+            ed.events.subscribe(EditorEvent.DOCUMENT_CLOSED, _on_closed)
+            await ed.session_flows.load_named_session("demo")
+            # demo holds only a.py: the restored document lands didOpen'd and
+            # stays that way; b.py is the only document that leaves the
+            # session, so it is the only didClose (round-2 M3 regression).
+            assert [doc.path for doc in ed.session.docs] == [ws_root / "a.py"]
+            assert closed == ["b.py"]
+
+    asyncio.run(scenario())
+
+
+def test_loadsession_reused_document_skips_close_reopen(ws_root: Path) -> None:
+    """A doc shared by both sessions is reused without a didClose (M3)."""
+    payload = _named_slot_payload(ws_root)
+    payload["docs"] = ["a.py", "b.py"]
+    data_store.write_text("sessions/demo.json", json.dumps(payload))
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root / "a.py")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            ed = app.editor
+            shared = ed.session.docs[0]
+            closed: list[str] = []
+
+            def _on_closed(payload: object) -> None:
+                if isinstance(payload, DocumentClosed):
+                    for doc in payload.docs:
+                        if doc.path is not None:
+                            closed.append(doc.path.name)
+
+            ed.events.subscribe(EditorEvent.DOCUMENT_CLOSED, _on_closed)
+            await ed.session_flows.load_named_session("demo")
+            # a.py stays in the session throughout: closing it would send a
+            # didClose with no following didOpen and leave the LSP state
+            # broken, so the teardown keeps it (same Document object).
+            assert ed.session.docs[0] is shared
+            assert [doc.path for doc in ed.session.docs] == [
+                ws_root / "a.py",
+                ws_root / "b.py",
+            ]
+            assert closed == []
+
+    asyncio.run(scenario())
+
+
+def test_load_recent_trims_persisted_list_to_mru_size(ws_root: Path) -> None:
+    """A persisted MRU longer than mru_size loads trimmed to the cap (N4)."""
+    order = ["c.py", "a.py", "b.py"]
+    data_store.write_text(
+        "recent.json",
+        json.dumps(
+            {"version": 1, "paths": [(ws_root / n).as_posix() for n in order]}
+        ),
+    )
+    cfg = YateConfig()
+    cfg.mru_size = 2
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root / "a.py", config=cfg)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await pilot.pause()
+            # The explicit target skips the restore but still loads the MRU;
+            # a lowered cap must not resurrect entries it dropped.
+            items = app.editor.session.recent.items()
+            assert [path.name for path in items] == ["c.py", "a.py"]
+
+    asyncio.run(scenario())
+
+
+def test_load_recent_deep_nesting_degrades(ws_root: Path) -> None:
+    """A deep-nested recent.json degrades to an empty MRU (round-1 m5)."""
+    data_store.write_text("recent.json", "[" * 5000 + "]" * 5000)
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root / "a.py")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            with _flow_warnings() as messages:
+                app.editor.session_flows.load_recent()
+            assert app.editor.session.recent.items() == ()
+            assert any(
+                m.startswith("recent document rejected") for m in messages
+            )
+
+    asyncio.run(scenario())
+
+
+def test_decode_snapshot_deep_nesting_rejected() -> None:
+    """A pathologically deep JSON tree degrades to None, not RecursionError."""
+    with _rejections() as messages:
+        assert decode_snapshot('{"tree": ' + "[" * 5000 + "]" * 5000 + "}") is None
+    assert len(messages) == 1
+    assert messages[0].startswith("session snapshot rejected")

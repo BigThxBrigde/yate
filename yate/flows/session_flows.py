@@ -24,7 +24,7 @@ from typing import NamedTuple, cast
 from yate.config import YateConfig
 from yate.editor_components.panes import PaneManager
 from yate.editor_core.document import Document
-from yate.flows import MessageFn, StateQuery
+from yate.flows import MessageFn
 from yate.logs import tracing
 from yate.services.data_store import names, read_text, remove, write_text
 from yate.services.events import DocumentActivated, EventHub
@@ -109,7 +109,7 @@ def _decode_recent(text: str) -> list[Path] | None:
         if not all(isinstance(entry, str) for entry in entries):
             raise ValueError("recent paths must be a list of strings")
         return [Path(entry) for entry in cast(list[str], entries)]
-    except (json.JSONDecodeError, KeyError, TypeError, ValueError) as exc:
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError, RecursionError) as exc:
         log.warning("recent document rejected: %s", exc)
         return None
 
@@ -159,7 +159,6 @@ class SessionFlows:
         close_documents: Callable[[list[Document]], None],
         refresh_explorer: Callable[[], None],
         message: MessageFn,
-        mounted: StateQuery,
     ) -> None:
         self.config = config
         self.session = session
@@ -171,7 +170,6 @@ class SessionFlows:
         self._close_documents = close_documents
         self._refresh_explorer = refresh_explorer
         self._message = message
-        self._mounted = mounted
         #: Unsubscribe thunk of the DOCUMENT_ACTIVATED MRU hook (bound by
         #: the factory right after subscribing); ``None`` before that.
         self._unsubscribe: Callable[[], None] | None = None
@@ -311,7 +309,7 @@ class SessionFlows:
             # (overview R6) instead of tearing it down first.
             self._message(f"cannot load session: {name}", "warn")
             return
-        self._teardown_current_session()
+        self._teardown_current_session(keep=prepared.opened)
         if self._apply_restore(prepared):
             await self._reconcile(self._panes.active)
             self._panes.apply_doc(self._panes.active)
@@ -326,9 +324,13 @@ class SessionFlows:
         ]
 
     def delete_session(self, name: str) -> bool:
-        """``:delsession``: drop one named slot; ``False`` when refused."""
+        """``:delsession``: drop one named slot; ``False`` when refused.
+
+        Silent on purpose: the ``:delsession`` command reports the refusal
+        itself, so a flows-side warning would double the command's own
+        message line (review round 2, N3).
+        """
         if not is_valid_session_name(name):
-            self._message(f"invalid session name: {name}", "warn")
             return False
         return remove(_slot(name))
 
@@ -351,7 +353,9 @@ class SessionFlows:
 
         Runs last in the restore pipeline, so the opened documents never
         rewrite the persisted order (D2); ``mru_size <= 0`` disables the MRU
-        entirely, matching the ``persist_recent`` gate.
+        entirely, matching the ``persist_recent`` gate, and a persisted list
+        longer than the cap loads trimmed to it (``:set mru_size`` lowered
+        since the last run must not resurrect dropped entries).
         """
         if self.config.mru_size <= 0:
             return
@@ -361,6 +365,7 @@ class SessionFlows:
         paths = _decode_recent(text)
         if paths is not None:
             self.session.recent.replace_all(paths)
+            self.session.recent.trim(self.config.mru_size)
 
     # ============================================================= internals
 
@@ -436,6 +441,13 @@ class SessionFlows:
         ``:loadsession`` can refuse here and keep the current session intact
         (overview R6) instead of tearing it down first.  Returns ``None``
         when nothing survived (every file skipped or the tree emptied).
+
+        The open pass itself rides ``session.open``, which appends and
+        activates on the live session; the pre-restore doc list and index go
+        back in a ``finally``, so the pass stays observably read-only: a
+        named-slot teardown must never see -- and never ``didClose`` -- the
+        freshly opened restore documents (review round 2, M3), and a refused
+        restore leaves the live index untouched.
         """
         root = snapshot.workspace_root
         if root is not None:
@@ -443,19 +455,25 @@ class SessionFlows:
             if root_path.is_dir() and root_path != self.workspace.root:
                 self.workspace.set_root(root_path)
                 self._refresh_explorer()
+        docs_before = list(self.session.docs)
+        index_before = self.session.index
         opened: list[Document] = []
         remap: dict[int, int] = {}
-        for index, raw in enumerate(snapshot.docs):
-            resolved = resolve_path(raw, self.workspace.root)
-            if resolved is None or not resolved.exists():
-                log.warning("session restore: path skipped: %s", raw)
-                continue
-            doc = self._open_for_restore(resolved)
-            if doc is None:
-                log.warning("session restore: open failed, skipped: %s", resolved)
-                continue
-            remap[index] = len(opened)
-            opened.append(doc)
+        try:
+            for index, raw in enumerate(snapshot.docs):
+                resolved = resolve_path(raw, self.workspace.root)
+                if resolved is None or not resolved.exists():
+                    log.warning("session restore: path skipped: %s", raw)
+                    continue
+                doc = self._open_for_restore(resolved)
+                if doc is None:
+                    log.warning("session restore: open failed, skipped: %s", resolved)
+                    continue
+                remap[index] = len(opened)
+                opened.append(doc)
+        finally:
+            self.session.docs = docs_before
+            self.session.index = index_before
         if not opened:
             return None
         # Prune the tree onto the opened docs first (restore_tree aborts on
@@ -492,15 +510,21 @@ class SessionFlows:
         self.load_recent()
         return True
 
-    def _teardown_current_session(self) -> None:
+    def _teardown_current_session(self, keep: list[Document] | None = None) -> None:
         """Tear the live session down before a named-slot restore (issue 4.4).
 
         ``didClose`` rides the injected editor endpoint (``DOCUMENT_CLOSED``
         + LSP notify), chunked scan state is dropped, and per-document marks
         are forgotten -- every document leaves the session cleanly before the
-        doc list is swapped.
+        doc list is swapped.  Documents listed in *keep* survive into the
+        restored session (its open pass reused them): closing them would
+        send a ``didClose`` with no following ``didOpen`` and leave the LSP
+        state broken, so they are left untouched (review round 2, M3).
         """
-        docs = list(self.session.docs)
+        keep_ids: set[int] = set()
+        if keep is not None:
+            keep_ids.update(id(doc) for doc in keep)
+        docs = [doc for doc in self.session.docs if id(doc) not in keep_ids]
         if docs:
             self._close_documents(docs)
         for doc in docs:
