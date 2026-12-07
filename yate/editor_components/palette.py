@@ -320,13 +320,20 @@ class PaletteScreen(ModalScreen[None]):
         merged on the UI thread afterwards (``RecentFiles.items()`` is a
         cheap tuple snapshot).  Files mode leads with the recent group and
         drops workspace duplicates of already-listed recent paths; recent
-        mode lists the MRU only.
+        mode lists the MRU only and skips the walk entirely -- its rows
+        would be computed and discarded, so ``:recent`` opens instantly
+        regardless of workspace size (review round 1, m3).
         """
-        try:
-            workspace_entries = await asyncio.to_thread(self._collect_file_entries)
-        except OSError as exc:
-            log.warning("palette file index failed: %s", exc)
-            workspace_entries = []
+        if self.mode == "recent":
+            workspace_entries: list[tuple[str, str, Any]] = []
+        else:
+            try:
+                workspace_entries = await asyncio.to_thread(
+                    self._collect_file_entries
+                )
+            except OSError as exc:
+                log.warning("palette file index failed: %s", exc)
+                workspace_entries = []
         # is_mounted never resets on unmount; is_attached mirrors Textual's
         # own mount check.
         if not self.is_attached:
@@ -368,8 +375,14 @@ class PaletteScreen(ModalScreen[None]):
             self._files_like and not q and self.recent is not None and self._recent_rows
         )
         if self._grouped_view:
+            # Recent rows keep their MRU order; the workspace tail follows
+            # the legacy empty-query display order (lexicographic), so both
+            # empty states of files mode look the same (review round 1, m4).
+            recent = list(range(min(self._recent_rows, len(self._entries))))
+            tail = list(range(self._recent_rows, len(self._entries)))
+            tail.sort(key=lambda i: self._entries_lower[i])
             self._filtered = [
-                (0, [], i) for i in range(min(len(self._entries), MAX_VISIBLE))
+                (0, [], i) for i in (recent + tail)[:MAX_VISIBLE]
             ]
             self._cursor = 0
             self._render_results()
@@ -593,8 +606,8 @@ class PaletteScreen(ModalScreen[None]):
         if self._files_like:
             # walking a big workspace would freeze the modal on open; build
             # the file index in a worker thread with a status line.  Recent
-            # mode shares the worker: its snapshot is tiny, so the extra hop
-            # is imperceptible and both modes keep one entry pipeline.
+            # mode skips the walk (its rows would be discarded), so it shows
+            # its snapshot at once instead of the indexing status line.
             if self.mode == "files":
                 self._status_message = " indexing workspace…"
             self._render_results()

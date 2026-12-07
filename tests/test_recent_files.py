@@ -16,6 +16,7 @@ import asyncio
 from pathlib import Path
 from typing import Any
 
+import pytest
 from rich.text import Text
 from textual.app import App
 from textual.widgets import Static
@@ -383,5 +384,51 @@ def test_palette_without_recent_keeps_legacy_behavior(tmp_path: Path) -> None:
             screen.refilter("x")
             assert screen.filtered_count == 0
             assert "no matches" in _results_text(screen)
+
+    asyncio.run(scenario())
+
+
+def test_recent_mode_skips_workspace_walk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """:recent never walks the workspace -- its rows would be discarded (m3)."""
+    (tmp_path / "a.py").write_text("a\n", encoding="utf-8")
+    recent = RecentFiles()
+    recent.record(tmp_path / "a.py", cap=10)
+
+    def _boom() -> list[tuple[str, str, Any]]:
+        raise AssertionError("workspace walk must not run in recent mode")
+
+    async def scenario() -> None:
+        screen = _palette(tmp_path, "recent", recent)
+        monkeypatch.setattr(screen, "_collect_file_entries", _boom)
+        app = _Host(screen)
+        async with app.run_test(size=(100, 30)) as pilot:
+            assert await wait_until(pilot, lambda: len(screen._entries) == 1)
+            screen.refilter("")
+            assert _filtered_payloads(screen) == [(tmp_path / "a.py").resolve()]
+            assert screen._status_message is None
+
+    asyncio.run(scenario())
+
+
+def test_grouped_view_files_section_is_lexicographic(tmp_path: Path) -> None:
+    """The empty-query Files section follows the legacy display order (m4)."""
+    for name in ("m.py", "a.py", "z.py", "b.py"):
+        (tmp_path / name).write_text("x\n", encoding="utf-8")
+    recent = RecentFiles()
+    recent.record(tmp_path / "z.py", cap=10)
+
+    async def scenario() -> None:
+        screen = _palette(tmp_path, "files", recent)
+        app = _Host(screen)
+        async with app.run_test(size=(100, 30)) as pilot:
+            # 4 entries: z.py (recent, also in the workspace) + 3 others.
+            assert await wait_until(pilot, lambda: len(screen._entries) == 4)
+            screen.refilter("")
+            displays = _filtered_displays(screen)
+            # The recent group leads with its MRU order; the Files section
+            # behind it is lexicographic regardless of the walk order.
+            assert displays == ["z.py", "a.py", "b.py", "m.py"]
 
     asyncio.run(scenario())
