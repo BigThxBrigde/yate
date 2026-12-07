@@ -467,3 +467,5 @@ pr-review（`.trae/reviews/2026-12-07-pr-review-file-manager-welcome-flash.md`�
 - `.venv\Scripts\python.exe -m pytest tests/test_app_file_manager.py -q -n 1` → 18 passed / exit 0；`-q -n auto` → 18 passed / exit 0（双口径一致，无 timing flake）。
 - 负向演练（临时把 `app.py:176-177` 改为 `if False: welcome_visible = True`）：`-k "no_positional_target"` 两条参数化用例均因 `first_frame_welcome is True` 判红（exit 1），证明删除构造期断言后首帧行为断言仍有判别力；随后已还原，`git diff -- yate/app.py` 为空，还原后该 `-k` 用例 exit 0。
 - §11 的两条 minor 待办状态改为已闭合（见本节）。
+- 全量门禁（主代理 2026-12-08 亲自跑，统一并行口径）：pyright `0 errors` / exit 0；`pytest tests/ -q -n auto` 全绿（10 skipped）/ exit 0；架构 `49 passed` / exit 0；覆盖率 `pytest --cov=yate --cov-branch -n 1` 92.87% / exit 0；冒烟 `129/129 scenarios, 1579/1579 checks` / exit 0。
+- 本轮提交：`3ff6637c`（测试修复）、`70e9a5e4`（方案回填）；均未推送。
