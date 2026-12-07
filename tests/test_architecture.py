@@ -157,6 +157,9 @@ _LAYER_RANKS: tuple[tuple[str, int], ...] = (
     # Pure prompt-completion computation consumes both L1 models above and
     # the L0 workspace service; rank 1 keeps those edges same-layer/downward.
     ("cmdline_completions.py", 1),
+    # L1 persistence model: imports yate.session (same layer); unlisted
+    # modules rank L0, which would misjudge that import as upward.
+    ("session_snapshot.py", 1),
     ("keymaps/keys.py", 0),
     ("keymaps/", 1),
 )
@@ -191,6 +194,7 @@ UI_FREE_FILES: tuple[str, ...] = (
     "yaterc.py",
     "yaterc_options.py",
     "dist_meta.py",
+    "session_snapshot.py",
 )
 
 #: L3 collaborator modules that do drive a few widget types by design: they

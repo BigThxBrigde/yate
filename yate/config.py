@@ -187,6 +187,13 @@ class YateConfig:
     #: Bounded 1..300: the lower bound is the spawn-rate ceiling (issue
     #: IKZ3YP acceptance: never one subprocess per keystroke).
     git_poll_interval: int = 3
+    #: Master switch for session persistence (``session_persist = False`` in
+    #: yaterc).  On by default: exit saves the default slot and startup
+    #: restores it; explicit :mksession / :loadsession keep working when off.
+    session_persist: bool = True
+    #: Capacity of the most-recently-used file list (``mru_size = 100``).
+    #: Bounded 0..500; 0 disables MRU tracking and the Ctrl+P recent group.
+    mru_size: int = 100
     #: Runtime trace log switch (``yate_trace = True`` in yaterc). Off by
     #: default: nothing is written until it is turned on. ``YATE_TRACE``
     #: overrides it per session.
@@ -544,6 +551,28 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         invalid_message_fmt="git_poll_interval must be an integer between 1 and "
         "300, got {value!r}",
         summary="git_poll_interval=3",
+    ),
+    OptionSpec(
+        name="session_persist",
+        aliases=(),
+        rc_visible=True,
+        settable=True,
+        kind="bool",
+        domain=None,
+        invalid_message="session_persist must be on|off (true/false/1/0/yes/no accepted)",
+        invalid_message_fmt="session_persist must be True or False, got {value!r}",
+        summary="session_persist=on|off",
+    ),
+    OptionSpec(
+        name="mru_size",
+        aliases=(),
+        rc_visible=True,
+        settable=True,
+        kind="int",
+        domain=(0, 500),
+        invalid_message="mru_size must be an integer between 0 and 500",
+        invalid_message_fmt="mru_size must be an integer between 0 and 500, got {value!r}",
+        summary="mru_size=100",
     ),
     OptionSpec(
         name="yate_trace",

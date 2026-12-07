@@ -189,6 +189,51 @@ class JumpList:
         return (list(self._back), list(self._forward))
 
 
+class RecentFiles:
+    """Most-recently-used file paths with a dynamic capacity cap (L1).
+
+    Paths are stored resolved-and-deduplicated, newest first.  The cap is
+    read from the config on every mutation, so ``:set mru_size`` trims on
+    the next record; ``trim`` applies a lowered cap immediately.
+    """
+
+    def __init__(self) -> None:
+        self._paths: list[Path] = []
+
+    def record(self, path: Path, *, cap: int) -> None:
+        """Move *path* to the front (dedup by resolved path) and trim."""
+        resolved = path.resolve()
+        self._paths = [p for p in self._paths if p.resolve() != resolved]
+        self._paths.insert(0, resolved)
+        if cap <= 0:
+            self._paths.clear()
+            return
+        del self._paths[cap:]
+
+    def items(self) -> tuple[Path, ...]:
+        """Snapshot of the MRU order (newest first)."""
+        return tuple(self._paths)
+
+    def rank_of(self, path: Path) -> int | None:
+        """0-based recency rank of *path*, or ``None`` when absent."""
+        resolved = path.resolve()
+        for index, candidate in enumerate(self._paths):
+            if candidate == resolved:
+                return index
+        return None
+
+    def trim(self, cap: int) -> None:
+        """Drop everything past *cap* (0 clears the list entirely)."""
+        if cap <= 0:
+            self._paths.clear()
+        elif len(self._paths) > cap:
+            del self._paths[cap:]
+
+    def replace_all(self, paths: list[Path]) -> None:
+        """Load a persisted MRU list (restore path; order as given)."""
+        self._paths = list(dict.fromkeys(p.resolve() for p in paths))
+
+
 @dataclass(frozen=True)
 class QuickFixEntry:
     """One quickfix result row: pure display data, positions 0-based."""
@@ -293,6 +338,7 @@ class EditorSession:
         self.macro = MacroState()
         self.marks = MarkBook()
         self.jumps = JumpList()
+        self.recent = RecentFiles()
 
     # ------------------------------------------------------------- documents
 

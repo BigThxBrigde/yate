@@ -286,3 +286,16 @@ class RecentFiles:
   `decode_snapshot` 校验过严拒绝手工编辑的合法文件 → `workspace_root` 允许缺失、
   active 越界钳制而非拒绝。
 - 回滚：三个 yate/ 文件独立还原即回原状；新数据文件（测试用 tmp_path）无残留。
+
+## 7. 执行记录（wave-1，主代理回填）
+
+- 实施完成（2026-12-07，plan-executor 子代理执行，主代理独立复跑确认）。
+- **偏离记录**：新增改动文件 `tests/test_option_specs.py`（计划 §4.3 未列入独占清单，属计划缺口）：
+  新增 2 个 OPTION_SPECS 条目后钉死断言失效——`len(rc_names) == 16` 更新为 `== 18`；
+  SET / rc_visible 顺序元组在 `git_poll_interval` 后插入 `session_persist`、`mru_size`。
+  测试文件补改经主代理授权，产品源码零偏离。
+- **实现偏离**：测试告警断言用仓库既有 `_LogCapture` handler 替代 `caplog`
+  （`yate` 根 logger `propagate=False`，caplog 捕不到 yate logger 记录），断言语义不变。
+- **实测**：`tests/test_session_persistence.py` 20 passed、`tests/test_recent_files.py`
+  8 passed、回归批 215 passed（含 test_option_specs / test_config / test_architecture），
+  pyright 0 errors，全部退出码 0。`session_snapshot.py` 实测 460 行（< 800 无需豁免）。
