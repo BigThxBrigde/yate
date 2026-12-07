@@ -168,6 +168,13 @@ class YateApp(App[None]):
             ext_files=ext_files,
             ext_dirs=ext_dirs,
         )
+        # --file-manager suppresses the one-time welcome page from the very
+        # first frame: the base screen would otherwise paint welcome before
+        # call_after_refresh pushes the fullscreen file manager.  The flag is
+        # owned by L1 EditorSession; setting it here (before mount/render)
+        # keeps :welcome / :enew semantics intact for the rest of the session.
+        if file_manager_dir is not None:
+            self.editor.session.welcome_visible = False
         # The built-in tables are loaded by the shell (R7): the table modules
         # import the editor, so the editor must never import them back.
         populate(self.editor.actions, self.editor)
