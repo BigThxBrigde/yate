@@ -179,3 +179,28 @@ flowchart TD
   `_run_one` 按场景重定向 `Path.home` + `USERPROFILE`/`HOME` 至工作区外层 scratch
   目录（镜像 conftest `isolated_home` 纪律）。修复后冒烟 129/129 场景、
   1579/1579 检查、exit 0；污染的真实用户 `data/sessions/` 已删除。
+
+### 评审迭代轮 1（code-review-expert，2026-12-07）
+
+- 评审结论 REQUEST_CHANGES：1 blocker（B1 显式 target 优先级缺失）+ 2 major
+  （M1 wave-2 产物未提交——主代理提交纪律失误，已补两笔提交；
+  M2 :loadsession 先拆后建）+ 7 minor。评审记录：
+  `.trae/reviews/2026-12-07-pr-review-session-persist-mru.md`。
+- **B1 修复**（commit df5b32db）：`YateApp.__init__` 计算 `restore_session`
+  （target 与 --diff/--hex/--file-manager 任一显式即关）；跳过路径补
+  `load_recent()`，退出保存不再丢失持久化 MRU；`mru_size<=0` 同门
+  `load_recent`（顺带收敛 m1）。新增回归
+  `test_explicit_target_startup_skips_restore_but_loads_mru`。
+- **M2 修复**（同笔）：恢复拆 `_prepare_restore`（只读 open-pass）/
+  `_apply_restore`（拆树+换会话）；`:loadsession` 在 prepare 成功后才
+  teardown，全失效槽拒绝并保持当前会话（R6）。新增回归
+  `test_loadsession_all_paths_gone_keeps_current_session`。
+- 行数再同步：editor.py 968→979（两处表）。
+- **minor 登记（待办，不阻塞合并）**：
+  - m2 RecentFiles.record 每次激活 re-resolve 路径（≤500 条上限内，开销可忽略）；
+  - m3 `:recent`/recent 模式仍执行全量工作区遍历（面板打开路径，无按键热路径）；
+  - m4 空查询分组视图 Files 段排序与遗留纯字典序存在既有差异（进入本任务前
+    排序键已含 display，非本任务引入）；
+  - m5 `decode_snapshot` 未捕 `RecursionError`（极端深树 JSON）；
+  - m6 SessionFlows 注入的 `mounted` 查询端点当前无消费者；
+  - m7 `tests/test_editor_compose.py` 用例名与工厂集合语义漂移（命名问题）。
