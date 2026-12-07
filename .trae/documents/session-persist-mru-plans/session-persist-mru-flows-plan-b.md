@@ -343,3 +343,128 @@ flake 时 `-n 1` 复核）。
 - 回滚：`session_flows.py` 删除、editor.py/compose/document_flows/panes 改动
   还原即回原状；`sessions/`、`recent.json` 数据文件残留无行为（下次代码仍在时
   也可直接使用）。
+
+## 7. 执行记录（wave-2 plan-b 实施落盘，供 context 压缩后续作）
+
+### 7.1 已完成（落盘为证，勿凭记忆重建）
+
+1. **R11 先登记**：`tests/test_architecture.py` `UI_FROZEN_FILES` 已追加键
+   `"flows/session_flows.py": {"yate.editor_components", "yate.editor_components.panes"}`
+   （带注释，位于 lsp_navigation_flows 键之后）。
+2. **新增 `yate/flows/session_flows.py`**（约 430 行）：常量
+   DEFAULT_SLOT="default" / SESSIONS_DIR="sessions" / RECENT_DOC="recent.json" /
+   RECENT_GROUP_CAP=10；私有 `_slot(name)`、`_encode_recent`、`_decode_recent`
+   （`{"version":1,"paths":[...]}`，坏数据 warning 返 None）；
+   `SessionFlows.__init__` 签名与计划 §3.2 一致（config/session/workspace/events/
+   open_for_restore/panes/reconcile/close_documents/refresh_explorer/message/
+   mounted，回调存 `self._*`）；公共 API：`record_document`（isinstance 守卫
+   DocumentActivated + path None/not exists 跳过 + recent.record(cap=mru_size)）、
+   `save_default_session`（try/except→log.warning，`_capture_snapshot` None 不写）、
+   `restore_last_session -> bool`（session_persist 门 + read_text + decode_snapshot
+   + `_restore_snapshot`）、`save_named_session`、`async load_named_session`
+   （teardown → `_restore_snapshot` → await reconcile + apply_doc + message）、
+   `list_sessions`、`delete_session`、`persist_recent`、`load_recent`；
+   私有 `_capture_snapshot`（capture_active→panes.snapshot()、remap 下标、
+   active_leaf 由 panes.snapshot 传出）、`_restore_snapshot(_inner)`（root 恢复
+   + set_root/refresh_explorer、逐条 resolve_path/exists/open_for_restore +
+   remap、全空返 False、panes.restore(tree, active_leaf, resolve_doc)、
+   session.docs/index/welcome_visible 赋值、load_recent 收尾）、
+   `_teardown_current_session`（close_documents + doc.chunked=None +
+   marks.drop_doc + docs=[]）。
+3. **`yate/session_snapshot.py` restore_tree 加 `next_id: Callable[[], int] | None
+   = None` 参数**（§3.3 要求的 id 分配器；默认 count(1) 向后兼容 plan-a 测试）。
+4. **`yate/editor_components/panes.py`**：import session_snapshot（NodeSpec/
+   ViewStateSpec/restore_tree/tree_to_spec）；PaneManager 新增 `snapshot()`、
+   `restore(spec, active_ordinal, resolve_doc)`（next_id=lambda: next(self._ids)、
+   ordinal 钳制）、`_doc_index`、`_state_of`（不写入 states）。
+5. **`yate/flows/document_flows.py`**：`_open_document` 之后新增
+   `open_for_restore`（计划 §3.4 docstring 原文；OSError→warning 返 None；
+   binary→info 返 None；不发 DOCUMENT_ACTIVATED）。
+6. **`yate/editor_compose.py`**：import SessionFlows + EditorEvent；
+   `__all__` 追加；新增 `_build_session_flows` 工厂（§3.5 原文 + 订阅
+   DOCUMENT_ACTIVATED）；调用点在 `_build_pane_stack` 内
+   `attach_pane_stack(...)` 之后、WindowFlows 之前（带注释）。
+7. **`yate/editor.py`**（935→**实测 966 行**）：import `_build_session_flows`
+   + `SessionFlows`；类属性 `session_flows: SessionFlows`；组装注释补
+   session flows 一段；`on_mount` 在 sync_explorer_visibility 之后插入
+   `restored = self.session_flows.restore_last_session()` +
+   `await self._reconcile_restored_session(restored)`；新增 async
+   `_reconcile_restored_session(restored: bool)`（False 早返回；reconcile +
+   apply_doc + after_pane_focus，split_active 时序）；`on_unmount` 在
+   git_flows.close() 之后、extension teardown 之前插入
+   `self.session_flows.save_default_session()`。
+8. **`tests/test_architecture.py` 豁免同步**：SIZE_EXEMPT_LINE_COUNTS
+   `"editor.py": 966`（注释块追加 re-measure 注记）。
+9. **中途验证**：`.venv\Scripts\python.exe -m pyright yate/` → 退出码 0，
+   0 errors。
+
+### 7.2 未完成（下一步）
+
+- [ ] `tests/test_session_persistence.py` 追加 §4.1 的 11 个用例（pilot 构造
+  惯例 `YateApp(target=...)` + `asyncio.run(scenario())` + `app.run_test`；
+  conftest `isolated_home` autouse 已隔离 ~/.yate，无需再 monkeypatch；
+  warning 断言用 `_LogCapture` handler 模式挂 `yate.flows.session_flows` /
+  `yate.session_snapshot` logger）。**注意：:mksession/:loadsession/:delsession/
+  :listsession 命令属 plan-d（wave-3）尚未注册——用例直接驱动
+  `ed.session_flows` 公共方法**（save_named_session / load_named_session /
+  list_sessions / delete_session），用例名保持计划表名称；roundtrip 用例的
+  listsession 断言改为 `list_sessions()` 返回值断言。
+- [ ] `architecture-boundaries.md` 四处同步：§一 L3 flows 枚举追加
+  `session_flows.py`（模仿 navigation_flows 括号补登格式，注明 import
+  editor_components.panes、已登记 UI_FROZEN_FILES）；R11 flows 枚举与登记
+  记述追加；§三.7 表 `editor.py` 935→966 + 注记追加（2026-12-07 wave-2
+  plan-b re-measure 966 lines）；§三.8 追加 wave 记录括号段（六条接入清单
+  执行情况）。
+- [x] 验收命令（§4.3）实测结果（2026-12-07，plan-b 执行收尾）：
+  1. `.venv\Scripts\python.exe -m pyright yate/ tests/` → **退出码 0**，
+     0 errors / 0 warnings / 0 informations。
+  2. `.venv\Scripts\python.exe -m pytest tests/test_session_persistence.py
+     tests/test_panes.py tests/test_document_flows_saveas.py
+     tests/test_app_panes.py tests/test_architecture.py -q -n auto
+     --cov-fail-under=0` → **退出码 0**（131 passed）。
+  3. `.venv\Scripts\python.exe -m pytest tests/ -q -n auto
+     --cov-fail-under=0` → **退出码 1**：唯一失败
+     `tests/test_set_options.py::test_set_option_specs_cover_all_dispatched_options`
+     （`SET_OPTION_SPECS` 含 `session_persist` / `mru_size` 而
+     `commands.SET_APPLY` 未含）——wave-1 提交 84ec862a 改 `config.py`
+     未改 `commands.py` 所致的**遗留失败**，`-n 1` 复核同样失败（非并行
+     flake）；修复属 `commands.py`（plan-d wave-3 独占），plan-b 不碰，
+     **上报主代理**。其余全部通过（含 plan-c 并行成员当前工作区状态的
+     palette/overlay_flows/test_recent_files）。
+  附：中途诊断性修复（均已随上述验收复验通过）——
+  `session_snapshot.restore_tree` 的 `next_id` 约定统一为 callable
+  （`allocate = next_id if next_id is not None else (lambda: next(ids))`，
+  原「function object is not an iterator」崩溃根因）；
+  `PaneManager.snapshot(doc_index)` 接收对齐回调（偏离项 ⑥）；
+  `save_default_session` 补 `session_persist` 守卫（计划 §3.2 步骤 1，
+  初版遗漏）；SessionFlows 增 `bind_event_subscription` / `close()`
+  （偏离项 ⑦）；`_decode_recent` 保留 list 类型检查。
+- [ ] 报告偏离项：① §2 独占清单遗漏 §3.3 明确要求的
+  `yate/editor_components/panes.py`（已按计划正文执行，与 plan-c 文件不重叠）；
+  ② §3.3 要求 restore_tree 接收 id 分配器 → 修改了清单外的
+  `yate/session_snapshot.py`（加默认参数，向后兼容）；③ §3.6 代码片段
+  `self.session_flows.restore_last_session()` 未接收返回值 → 按「定稿返回
+  bool」改为 `restored = ...` 并作为 `_reconcile_restored_session` 参数；
+  ④ roundtrip 用例的 :mksession 等命令驱动改为直接驱动 SessionFlows API
+  （命令注册属 plan-d）；⑤ wave-1 `restore_tree` docstring 契约要求 caller
+  先 prune（缺失 doc 的 leaf 剪除 + 下标重排，否则 AC3 部分恢复会被整树
+  abort 打破）→ session_flows.py 新增模块级 `_prune_tree` 并在
+  `_restore_snapshot_inner` 中接入（plan-b 职责范围内的契约履行）；
+  ⑥ §3.3 的 doc_index lambda（`session.docs.index(doc)`）在目录启动场景
+  （seed buffer 留在 docs[0]、无 path）下与 saved docs 列表错位（快照 tree
+  leaf doc 下标越界，AC 全破）→ `PaneManager.snapshot(doc_index)` 改为接收
+  对齐回调，由 `_capture_snapshot` 传入 saved-list 映射（saved_index），
+  panes 侧 `_doc_index` 方法移除；⑦ 全量回归暴露 `_build_session_flows`
+  订阅的 DOCUMENT_ACTIVATED 钩子在 unmount 后残留 listener
+  （test_git_flows::test_editor_mount_starts_git_timer 断言 count==0）→
+  SessionFlows 新增 `bind_event_subscription` / `close()`（unsubscribe
+  thunk 惰性持有、幂等），`editor.on_unmount` 在 save 后调 close()
+  （editor.py 最终实测 968 行，豁免两处已按 968 同步）；⑧
+  `tests/test_editor_compose.py::test_editor_compose_exports_six_factories`
+  断言 `__all__`/模块函数集合 → 补 `_build_session_flows`（该测试是
+  __all__ 变更的直接同步义务，清单外但必要）；⑨ 全量 pytest 另有
+  wave-1 遗留失败
+  `tests/test_set_options.py::test_set_option_specs_cover_all_dispatched_options`
+  （SET_OPTION_SPECS 已含 session_persist/mru_size 而 commands.SET_APPLY
+  未含——commands.py 属 plan-d wave-3 独占，plan-b 不碰，上报主代理）。
+- [ ] 最终报告（400 字内，不 git commit）。

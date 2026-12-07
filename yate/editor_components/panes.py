@@ -55,6 +55,12 @@ from yate.session import (
     remove_node,
     replace_node,
 )
+from yate.session_snapshot import (
+    NodeSpec,
+    ViewStateSpec,
+    restore_tree,
+    tree_to_spec,
+)
 
 
 # ================================================================ manager
@@ -314,6 +320,76 @@ class PaneManager:
             await self.host.reconcile(keep)
         self.apply_doc(keep)
         self.after_pane_focus()
+
+    # ---------------------------------------------------- session snapshot
+
+    def snapshot(
+        self, doc_index: Callable[[Document], int | None]
+    ) -> tuple[NodeSpec, int] | None:
+        """Capture the tree as a serializable spec; ``None`` prunes the save.
+
+        Captures the active leaf's live cursor/scroll first (the same
+        :meth:`capture_active` every pane switch uses), then walks the model
+        tree through :func:`yate.session_snapshot.tree_to_spec`.  *doc_index*
+        supplies the serializable doc index for each leaf document -- the
+        caller owns the numbering, so its saved doc list and the tree
+        indexes stay aligned even when pathless documents sit in the session
+        list.  Any leaf whose ``doc_index`` is ``None`` (pathless welcome
+        page, ``:enew``) prunes the whole snapshot -- the caller keeps its
+        current session rather than persisting a shape the user never saw.
+        The ordinal is the active leaf's position in ``leaves()`` order.
+        """
+        self.capture_active()
+        spec = tree_to_spec(self.root, doc_index=doc_index, state_of=self._state_of)
+        if spec is None:
+            return None
+        return (spec, leaves(self.root).index(self.active))
+
+    def restore(
+        self,
+        spec: NodeSpec,
+        active_ordinal: int,
+        resolve_doc: Callable[[int], Document | None],
+    ) -> bool:
+        """Swap the model tree to the one *spec* describes; ``False`` degrades.
+
+        Assembles through :func:`yate.session_snapshot.restore_tree`, minting
+        leaf ids from this manager's allocator so restored ids never collide
+        with the ones the live tree already handed out.  The active leaf is
+        clamped onto *active_ordinal*; the caller rebuilds the widgets
+        afterwards (``PaneHost.reconcile`` + ``apply_doc``, the same sequence
+        :meth:`split_active` uses).  ``False`` (a doc the resolver cannot
+        supply) leaves the current tree untouched.
+        """
+        restored = restore_tree(spec, resolve_doc, next_id=lambda: next(self._ids))
+        if restored is None:
+            return False
+        tree, ordered = restored
+        self.root = tree
+        ordinal = min(max(active_ordinal, 0), len(ordered) - 1)
+        self.active = ordered[ordinal]
+        log.info(
+            "pane tree restored: %d leaves, active leaf=%d",
+            len(ordered), self.active.id,
+        )
+        return True
+
+    def _state_of(self, leaf: Leaf, doc: Document) -> ViewStateSpec:
+        """Serializable view state of *leaf* showing *doc* (read-only).
+
+        Mirrors :meth:`yate.session.Leaf.state_for` semantics without
+        writing: a leaf that never showed *doc* falls back to the buffer's
+        live cursor/anchor instead of materializing a state entry.
+        """
+        state = leaf.states.get(doc.uid)
+        if state is None:
+            state = ViewState(cursor=doc.buffer.cursor, anchor=doc.buffer.anchor)
+        return ViewStateSpec(
+            cursor=state.cursor,
+            anchor=state.anchor,
+            scroll_col=state.scroll_col,
+            scroll_row=state.scroll_row,
+        )
 
     # ------------------------------------------------------------ movement
 

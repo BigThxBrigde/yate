@@ -32,6 +32,8 @@ L3 调度：editor.py（Editor）/ editor_compose.py（Editor 组装工厂，202
          editor_components.quickfix_panel，pr-review 修复波补登
          editor_components.find_replace 的 RevealFn 别名，已登记
          UI_FROZEN_FILES）/
+         session_flows.py（session-persist wave-2 接入，import
+         editor_components.panes，已登记 UI_FROZEN_FILES）/
          git_flows.py（git-integration plan-d 接入：git 轮询 L3 调度，
          不 import editor_components，免登记 UI_FROZEN_FILES））/
          diagnostics.py（2026-11-20 full-repo sweep：改消费 L4 cli.py 注入的只读
@@ -184,6 +186,10 @@ flowchart TD
   `editor_components.quickfix_panel`）先落盘，flow 才引入面板 import；
   pr-review 修复波为复用 `RevealFn` 新增
   `editor_components.find_replace` 导入，同批补登到该白名单。
+  `session_flows.py` 于 session-persist wave-2（issue IL0UVG）先登记后
+  import：`UI_FROZEN_FILES` 新键 `flows/session_flows.py`
+  （`editor_components` / `editor_components.panes`——pane 树 snapshot /
+  restore 耦合）先落盘，flow 才引入 `PaneManager` import。
 - **R7 — 外壳装载内置表**：`YateApp.__init__` 调 `populate(editor.actions, editor)` 与
   `register_commands(editor.commands, editor)`。
 - **R8 — 共享模型用具体对象**：跨层传递 `EditorSession` / `KeymapSet` / `ActionRegistry` /
@@ -436,7 +442,15 @@ gutter 单格 git mark）；2026-12-01 评审迭代波 re-measure 916 lines（gu
 删除行钳位改为每渲染行一次性预计算 `clamped` 集合，成员查询 O(1)）；
 2026-12-03 perf-render-hotpath plan-d re-measure 932 lines（每渲染行的 clamp
 集合构建上移为 `_clamped_deleted` 方法，按 `LineMarks` 身份 + `line_count`
-memo 化，渲染行只做集合成员查询））。
+memo 化，渲染行只做集合成员查询））、
+`commands.py`（2026-12-07 session-persist wave-3 plan-d 登记：新增五个
+会话命令（`:mksession` / `:loadsession` / `:listsession` / `:delsession` /
+`:recent`）与两个 `:set` applier 后 `splitlines()` 实测 854 行（基线
+795 行）；主代理迭代波补 issue 4.4 的 `[NAME]` 可选语义（空参
+`:mksession` / `:loadsession` 直走默认槽）后 re-measure 858 行；内置
+`:` 命令注册表单一职责——闭包 + `reg` 声明式数据，拆表会
+破坏 R7 钉死的单表形态，故按本节「单一职责长文件可登记豁免」登记，并与
+`tests/test_architecture.py` 的 `SIZE_EXEMPT_FILES` 两处同步））。
 
    **Current measured line counts (2026-11-30, `splitlines()` guard口径)**:
    此表由 `tests/test_architecture.py::test_size_exemption_line_counts_match_rule`
@@ -450,8 +464,19 @@ memo 化，渲染行只做集合成员查询））。
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1258 |
-   | `editor.py` | 935 |
+   | `editor.py` | 979 |
+   | `commands.py` | 858 |
 
+   - 2026-12-07 session-persist wave-3 plan-d re-measure 854 lines
+     (`commands.py`: 五个会话命令闭包与 reg 登记 + `session_persist` /
+     `mru_size` 两个 `:set` applier 与 SET_APPLY 追加；与
+     `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)；
+     同日主代理迭代波（issue 4.4 `[NAME]` 可选语义）re-measure 858 lines。
+   - 2026-12-07 session-persist wave-2 plan-b re-measure 979 lines
+     (`editor.py`: `SessionFlows` 类属性注解 / import / 组装顺序注释 /
+     `on_mount` 恢复挂点与 `_reconcile_restored_session` 异步薄方法 /
+     `on_unmount` 保存挂点与 MRU 钩子退订；与 `tests/test_architecture.py`
+     的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
    - 2026-12-01 git-integration 评审迭代波 re-measure 935 lines（`editor.py`：
      新增 `set_git_enabled` 公共方法承接 `:set git_enable` 的置位 / 武装 /
      即时 poll / 重绘 / 提示单一路径，`commands.py::_apply_git_enable` 收缩
@@ -534,6 +559,16 @@ memo 化，渲染行只做集合成员查询））。
    `on_unmount` 链首先停 timer 再退订事件钩子 + 不 import `editor_components`
    故免登记 `UI_FROZEN_FILES` + §一 L3 清单与本清单已同步；`editor.py`
    增量后实测 907 行，§三.7 表与 `SIZE_EXEMPT_LINE_COUNTS` 同步回填。）
+   （2026-12-07 session-persist wave-2 plan-b 已按上述 6 条接入
+   `session_flows.py`：`Editor.session_flows` 类属性注解 + `_build_pane_stack`
+   内 `attach_pane_stack` 之后调用的 `_build_session_flows` 工厂（注入
+   config / session / workspace / events / `document_flows.open_for_restore`
+   / panes / `pane_host.reconcile` / `documents_closed` /
+   `explorer_tree.refresh_tree` / message / mounted，工厂尾部直接订阅
+   `DOCUMENT_ACTIVATED` 的 MRU 钩子）+ 组装顺序注释 + 先登记
+   `UI_FROZEN_FILES` 新键再加 import + §一 L3 清单与本清单已同步；
+   `editor.py` 增量后实测 979 行，§三.7 表与 `SIZE_EXEMPT_LINE_COUNTS`
+   同步回填。）
 
 ## 四、跨模块交互
 

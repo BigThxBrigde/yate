@@ -409,25 +409,30 @@ def tree_to_spec(
 def restore_tree(
     spec: NodeSpec,
     resolve_doc: Callable[[int], Document | None],
+    next_id: Callable[[], int] | None = None,
 ) -> tuple[Node, list[Leaf]] | None:
     """Assemble a live pane tree from *spec*; ``None`` when a doc is missing.
 
     Leaves are minted with fresh sequential ids (the same ``count(1)``
-    convention :class:`yate.editor_components.panes.PaneManager` uses) and
-    every persisted view state is translated back onto the restored
-    document's uid.  ``None`` from *resolve_doc* -- for any leaf document or
-    any state entry -- aborts the whole assembly: the caller prunes by
-    dropping unresolvable docs and reindexing before calling, so a missing
-    document here means a broken snapshot and the whole restore degrades.
+    convention :class:`yate.editor_components.panes.PaneManager` uses) unless
+    *next_id* supplies the caller's id allocator -- the restore path injects
+    ``lambda: next(manager._ids)`` so restored leaf ids never collide with
+    the ones the live tree already handed out.  Every persisted view state
+    is translated back onto the restored document's uid.  ``None`` from
+    *resolve_doc* -- for any leaf document or any state entry -- aborts the
+    whole assembly: the caller prunes by dropping unresolvable docs and
+    reindexing before calling, so a missing document here means a broken
+    snapshot and the whole restore degrades.
     """
-    next_id = count(1)
+    ids = count(1)
+    allocate = next_id if next_id is not None else (lambda: next(ids))
 
     def build(node_spec: NodeSpec) -> Node | None:
         if isinstance(node_spec, LeafSpec):
             doc = resolve_doc(node_spec.doc)
             if doc is None:
                 return None
-            leaf = Leaf(next(next_id), doc)
+            leaf = Leaf(allocate(), doc)
             for index, state in node_spec.states.items():
                 owner = resolve_doc(index)
                 if owner is None:

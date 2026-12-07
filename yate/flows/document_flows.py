@@ -229,6 +229,29 @@ class DocumentFlows:
         log.info("opened: %s", path)
         return doc
 
+    def open_for_restore(self, path: Path) -> Document | None:
+        """Open *path* for session restore without user-facing side effects.
+
+        Reuses the :meth:`_open_document` open lifecycle (readonly flag,
+        ``DOCUMENT_OPENED`` emission for LSP didOpen) but skips the message
+        line, the explorer refresh and -- crucially -- the activation event,
+        so the restored tab order never rewrites the persisted MRU order.
+        Returns ``None`` when the path is gone, unreadable or binary.
+        """
+        reused = self.session.is_open(path) is not None
+        try:
+            doc = self.session.open(path)
+        except OSError as exc:
+            log.warning("restore open failed: %s (%s)", path, exc)
+            return None
+        if doc is None:
+            log.info("restore skipped (binary): %s", path)
+            return None
+        if not reused:
+            self._apply_session_readonly(doc)
+            self._events.emit(EditorEvent.DOCUMENT_OPENED, DocumentOpened(doc))
+        return doc
+
     async def _open_document_async(
         self, path: Path, *, target_leaf: Leaf | None = None
     ) -> Document | None:

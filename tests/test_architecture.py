@@ -287,6 +287,13 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.lsp_chooser",
         "yate.editor_components.panes",
     },
+    # session-persist wave-2 plan-b: registered (R11) BEFORE the flow gained
+    # its editor_components import -- the PaneManager coupling (snapshot /
+    # restore of the pane tree) is frozen up front.
+    "flows/session_flows.py": {
+        "yate.editor_components",
+        "yate.editor_components.panes",
+    },
 }
 
 #: Extension-machinery submodules (R14): yate code enters the extension
@@ -415,7 +422,15 @@ MAX_SOURCE_LINES: int = 800
 #: 1258 lines (the ``notify_edit`` double-insurance compare became a cheap
 #: gate: a pending buffer dirty range arms the debounce without the
 #: O(document) row snapshot; the exact compare runs only after a render
-#: consumed the range).
+#: consumed the range).  2026-12-07 session-persist wave-2 plan-b
+#: re-measure: ``editor.py`` 968 lines (``SessionFlows`` class attribute /
+#: import / assembly-order note / ``on_mount`` restore + reconcile helper /
+#: ``on_unmount`` save + MRU-hook unsubscribe).  2026-12-07 session-persist
+#: wave-3 plan-d: ``commands.py`` registered at 858 splitlines (five session
+#: commands plus two ``:set`` appliers pushed it past the threshold; the
+#: built-in ``:`` command registry is one duty -- closures + ``reg``
+#: declarations, and splitting the table would break the R7 single-table
+#: shape).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -424,6 +439,7 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "editor_syntax/langdefs.py",
     "editor_lsp/manager.py",
     "editor.py",
+    "commands.py",
 })
 
 #: Measured ``splitlines()`` counts mirrored from architecture-boundaries.md
@@ -437,7 +453,8 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1258,
-    "editor.py": 935,
+    "editor.py": 979,
+    "commands.py": 858,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
@@ -2120,14 +2137,17 @@ def test_jumplist_keys_are_shared_and_identical() -> None:
 
 
 def test_editor_size_exemption_is_registered() -> None:
-    """``editor.py`` is registered in the size-exemption guard set (AC8).
+    """``editor.py`` and ``commands.py`` are in the size-exemption guard set.
 
-    The rule text list in architecture-boundaries.md section 3.7 is synced
-    by wave-3; this guard only checks the guard-set side, so it stays green
-    in wave-2 when the rule text has not been updated yet.
+    ``editor.py`` entered the set at the macro-replay wave; ``commands.py``
+    joined at session-persist wave-3 (plan-d) when the five session commands
+    plus two ``:set`` appliers pushed it past the threshold.  The rule text
+    list in architecture-boundaries.md section 3.7 is synced in the same
+    wave (the two-way sync guard pins the measured counts).
     """
     assert "editor.py" in SIZE_EXEMPT_FILES
-    assert len(SIZE_EXEMPT_FILES) == 7
+    assert "commands.py" in SIZE_EXEMPT_FILES
+    assert len(SIZE_EXEMPT_FILES) == 8
     assert {
         "keymaps/vim.py",
         "editor_components/file_manager/screen.py",

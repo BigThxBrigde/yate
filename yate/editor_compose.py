@@ -47,6 +47,7 @@ from yate.flows.navigation_flows import NavigationFlows
 from yate.flows.overlay_flows import OverlayFlows
 from yate.flows.prompt_flows import PromptFlows
 from yate.flows.quickfix_flows import QuickFixFlows
+from yate.flows.session_flows import SessionFlows
 from yate.flows.shell_flows import ShellFlows
 from yate.flows.whichkey_flows import WhichKeyFlows
 from yate.flows.window_flows import WindowFlows
@@ -55,7 +56,7 @@ from yate.keymaps.registry import KeymapSet
 from yate.keymaps.vim import VimKeymap
 from yate.keymaps.vsc import VscKeymap
 from yate.registries import ActionRegistry, CommandRegistry
-from yate.services.events import EventHub
+from yate.services.events import EditorEvent, EventHub
 from yate.services.extensions import ExtensionAPI, ExtensionLoader
 from yate.services.git import GitService
 from yate.services.workspace import Workspace
@@ -67,6 +68,7 @@ __all__ = [
     "_build_macro_flows",
     "_build_models",
     "_build_pane_stack",
+    "_build_session_flows",
     "_build_widgets",
     "_open_startup_target",
 ]
@@ -455,6 +457,11 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
         has_modal_screen=ed.has_modal_screen,
     )
     ed.document_flows.attach_pane_stack(ed.panes, ed.completion)
+    # Session persistence flows: document_flows / panes / pane_host are all
+    # ready from the line above (it opens documents through the flows' side
+    # door and reconciles through the pane host).  Subscribing the MRU hook
+    # here keeps the whole wiring inside one factory (plan-b decision).
+    _build_session_flows(ed)
     # Window flows need the pane stack, the document flows (``:sp <dir>``
     # opens a directory) and the widgets; the explorer's ctrl+w prefix hook
     # is late-bound here for the same construction-order reason.
@@ -486,6 +493,28 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
     # WindowFlows notifies on every ctrl+w flip, covering the explorer path
     # whose on_key never reaches Editor.handle_key.
     ed.window_flows.on_chord_change = ed.whichkey.refresh
+
+
+def _build_session_flows(ed: yate.editor.Editor) -> None:
+    """Build the session persistence flows and subscribe the MRU hook."""
+    ed.session_flows = SessionFlows(
+        ed.config,
+        ed.session,
+        ed.workspace,
+        ed.events,
+        open_for_restore=ed.document_flows.open_for_restore,
+        panes=ed.panes,
+        reconcile=ed.pane_host.reconcile,
+        close_documents=ed.documents_closed,
+        refresh_explorer=ed.explorer_tree.refresh_tree,
+        message=ed.message,
+        mounted=lambda: ed.mounted,
+    )
+    # The subscribe thunk rides the flow so the unmount teardown chain can
+    # drop the MRU hook again (same shape as the git flows' close()).
+    ed.session_flows.bind_event_subscription(
+        ed.events.subscribe(EditorEvent.DOCUMENT_ACTIVATED, ed.session_flows.record_document)
+    )
 
 
 def _build_key_ui(ed: yate.editor.Editor) -> None:

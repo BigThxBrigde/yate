@@ -43,6 +43,7 @@ def test_editor_compose_exports_six_factories() -> None:
         "_build_key_ui",
         "_build_macro_flows",
         "_build_git_flows",
+        "_build_session_flows",
     }
     assert funcs == expected, f"expected {expected}, got {funcs}"
 

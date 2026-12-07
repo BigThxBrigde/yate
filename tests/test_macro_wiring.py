@@ -104,7 +104,7 @@ def _load_architecture_guard() -> ModuleType:
 
 
 def test_size_exemption_rule_and_guard_are_in_sync() -> None:
-    """All seven exempt files are mirrored in rule text and pass the guard."""
+    """All eight exempt files are mirrored in rule text and pass the guard."""
     arch = ARCH_SRC.read_text(encoding="utf-8")
     start = arch.index("SIZE_EXEMPT_FILES: frozenset[str] = frozenset({")
     end = arch.index("})", start)
@@ -116,7 +116,7 @@ def test_size_exemption_rule_and_guard_are_in_sync() -> None:
 
     guard = _load_architecture_guard()
     keys = cast(frozenset[str], getattr(guard, "SIZE_EXEMPT_FILES"))
-    assert len(keys) == 7
+    assert len(keys) == 8
     for key in keys:
         assert f'"{key}"' in arch[start:end], key
         assert key in section, key

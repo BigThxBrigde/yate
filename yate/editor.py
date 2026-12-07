@@ -36,6 +36,7 @@ from yate.editor_compose import (
     _build_macro_flows as _build_macro_flows,
     _build_models as _build_models,
     _build_pane_stack as _build_pane_stack,
+    _build_session_flows as _build_session_flows,
     _build_widgets as _build_widgets,
     _open_startup_target as _open_startup_target,
 )
@@ -84,6 +85,7 @@ from yate.flows.navigation_flows import NavigationFlows
 from yate.flows.overlay_flows import OverlayFlows
 from yate.flows.prompt_flows import PromptFlows
 from yate.flows.quickfix_flows import QuickFixFlows
+from yate.flows.session_flows import SessionFlows
 from yate.flows.shell_flows import ShellFlows
 from yate.flows.whichkey_flows import WhichKeyFlows
 from yate.flows.window_flows import WindowFlows
@@ -157,6 +159,7 @@ class Editor:
     navigation_flows: NavigationFlows
     quickfix_flows: QuickFixFlows
     git_flows: GitFlows
+    session_flows: SessionFlows
 
     def __init__(
         self,
@@ -168,9 +171,14 @@ class Editor:
         readonly: bool = False,
         ext_files: list[str | Path] | None = None,
         ext_dirs: list[str | Path] | None = None,
+        restore_session: bool = True,
     ) -> None:
         self.app = app
         self.config = config
+        # Issue goal 2: an explicit startup target or CLI mode (--diff/--hex/
+        # --file-manager) wins over the default-slot auto-restore; the shell
+        # decides (it owns the CLI modes) and the mount hook just obeys.
+        self.restore_session_on_mount = restore_session
         self.ext_files = [Path(p) for p in (ext_files or [])]
         self.ext_dirs = [Path(p) for p in (ext_dirs or [])]
         self._mounted = False
@@ -207,6 +215,10 @@ class Editor:
         # DOCUMENT_SAVED / DOCUMENT_ACTIVATED events and read the workspace
         # root through a provider); the repaint callbacks dereference the
         # widgets lazily, they only fire once mounted.
+        # Session flows: built inside _build_pane_stack, right after panes /
+        # document_flows / pane_host are ready (attach_pane_stack tail); they
+        # own the default-slot save/restore and the MRU orchestration, and
+        # subscribe DOCUMENT_ACTIVATED themselves.
         _build_models(self, keymap)
         _build_git_flows(self)
         _build_macro_flows(self)
@@ -382,6 +394,16 @@ class Editor:
         await self.editor_col.mount(self.hover_popup)
         self.explorer_tree.refresh_tree()
         self.sync_explorer_visibility()
+        # Session restore runs before the chunked-scan loop below so restored
+        # chunked documents start their scans with the rest (issue IL0UVG).
+        # Skipped restores still load the MRU list, so the exit-time save
+        # never loses persisted entries behind an explicit startup target.
+        restored = False
+        if self.restore_session_on_mount:
+            restored = self.session_flows.restore_last_session()
+        else:
+            self.session_flows.load_recent()
+        await self._reconcile_restored_session(restored)
         view = self.panes.active_view
         if view is not None:
             view.focus()
@@ -415,6 +437,22 @@ class Editor:
         if pending_hex is not None:
             self.app.call_after_refresh(self.overlays.open_hex_view, pending_hex)
 
+    async def _reconcile_restored_session(self, restored: bool) -> None:
+        """Rebuild the pane widgets after a session restore swapped the tree.
+
+        ``False`` (nothing restored, or the seed session was kept) is a
+        no-op: the compose()-built tree is already live.  Otherwise the
+        sequence mirrors :meth:`~yate.editor_components.panes.PaneManager.split_active`:
+        reconcile rebuilds the widget subtree from the model tree,
+        ``apply_doc`` lands the active leaf's cursor/scroll, and the
+        pane-focus sync repaints the chrome around the restored active tab.
+        """
+        if not restored:
+            return
+        await self.pane_host.reconcile(self.panes.active)
+        self.panes.apply_doc(self.panes.active)
+        self.after_pane_focus()
+
     async def on_unmount(self) -> None:
         """Tear the extension hooks, terminal and LSP services down in order."""
         # Git polling goes first: stop the interval timer before the event
@@ -424,6 +462,12 @@ class Editor:
             self._git_timer.stop()
             self._git_timer = None
         self.git_flows.close()
+        # Session save runs while the editor state is still intact (before
+        # the extension/terminal/LSP teardown): pure model reads plus one
+        # atomic write, and it never raises.  The MRU event hook is
+        # unsubscribed right after, so no listener outlives the editor.
+        self.session_flows.save_default_session()
+        self.session_flows.close()
         # Each teardown is isolated: a failing terminal/LSP shutdown must not
         # leave the other background service (and its threads) untouched.
         # Extension hooks run first (sync, while editor state is still intact);
