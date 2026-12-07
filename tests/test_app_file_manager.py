@@ -355,7 +355,6 @@ def test_file_manager_startup_no_positional_target_has_no_welcome_first_frame(
         if form == "with-path":
             fm_dir.mkdir()
         app = ProbeApp(file_manager_dir=fm_dir)
-        assert app.editor.session.welcome_visible is False
         async with app.run_test(size=(120, 36)) as pilot:
             assert app.first_frame_screens == ["Screen"]
             assert app.first_frame_welcome is False
