@@ -159,6 +159,17 @@ class YateApp(App[None]):
         self._idle = IdleTracker() if self.config.screen_saver.enable else None
         self._report_unknown_screen_saver_characters()
 
+        # Issue section 3 (goal 2): the default-slot auto-restore only runs
+        # for a plain startup; an explicit path or a CLI mode (--diff/--hex/
+        # --file-manager) takes precedence. The editor still loads the MRU
+        # list on the skipped path, so the exit-time save never loses
+        # persisted entries.
+        restore_session = (
+            target is None
+            and diff_files is None
+            and hex_file is None
+            and file_manager_dir is None
+        )
         self.editor = Editor(
             self,
             self.config,
@@ -167,6 +178,7 @@ class YateApp(App[None]):
             readonly=readonly,
             ext_files=ext_files,
             ext_dirs=ext_dirs,
+            restore_session=restore_session,
         )
         # The built-in tables are loaded by the shell (R7): the table modules
         # import the editor, so the editor must never import them back.

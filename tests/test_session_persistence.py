@@ -769,3 +769,60 @@ def test_mksession_default_slot_works_with_persist_off(ws_root: Path) -> None:
             assert data_store.resolve("sessions/default.json").exists()
 
     asyncio.run(scenario())
+
+
+def test_explicit_target_startup_skips_restore_but_loads_mru(
+    ws_root: Path,
+) -> None:
+    """An explicit startup path wins over auto-restore; the MRU still loads."""
+    data_store.write_text(
+        "sessions/default.json", json.dumps(_named_slot_payload(ws_root))
+    )
+    data_store.write_text(
+        "recent.json",
+        json.dumps({"version": 1, "paths": [(ws_root / "a.py").as_posix()]}),
+    )
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root / "b.py")
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await pilot.pause()
+            ed = app.editor
+            # The explicit target wins: b.py only, no default-slot restore.
+            assert [doc.path for doc in ed.session.docs] == [ws_root / "b.py"]
+            assert ed.panes.leaf_count == 1
+            # The persisted MRU still loaded on the skipped path, so the
+            # exit-time save never loses entries behind an explicit target.
+            names = [path.name for path in ed.session.recent.items()]
+            assert "a.py" in names
+
+    asyncio.run(scenario())
+
+
+def test_loadsession_all_paths_gone_keeps_current_session(ws_root: Path) -> None:
+    """A slot whose every file vanished refuses without tearing down (R6)."""
+    (ws_root / "gone.py").write_text("temp\n", encoding="utf-8")
+    payload = _named_slot_payload(ws_root)
+    payload["docs"] = ["gone.py"]
+    data_store.write_text("sessions/gone.json", json.dumps(payload))
+    (ws_root / "gone.py").unlink()
+
+    async def scenario() -> None:
+        cfg = YateConfig()
+        # The persist gate is off so the exit-time auto-save cannot shadow the
+        # slots assertion below (the refused load path is orthogonal to it).
+        cfg.session_persist = False
+        app = YateApp(target=ws_root / "a.py", config=cfg)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            ed = app.editor
+            docs_before = list(ed.session.docs)
+            await ed.session_flows.load_named_session("gone")
+            assert list(ed.session.docs) == docs_before
+            assert ed.panes.leaf_count == 1
+            assert "cannot load session" in message_text(app)
+
+    asyncio.run(scenario())
+    # A refused load keeps the slot on disk (AC8 keeps sessions listable).
+    assert data_store.names("sessions") == ["gone.json"]

@@ -568,7 +568,8 @@ memo 化，渲染行只做集合成员查询））、
    `DOCUMENT_ACTIVATED` 的 MRU 钩子）+ 组装顺序注释 + 先登记
    `UI_FROZEN_FILES` 新键再加 import + §一 L3 清单与本清单已同步；
    `editor.py` 增量后实测 979 行，§三.7 表与 `SIZE_EXEMPT_LINE_COUNTS`
-   同步回填。）
+   同步回填；评审迭代波（B1 target 优先级闸门 + M2 loadsession
+   open-pass 前移）后 re-measure 979 行，两处再同步。）
 
 ## 四、跨模块交互
 

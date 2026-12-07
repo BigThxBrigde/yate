@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import cast
+from typing import NamedTuple, cast
 
 from yate.config import YateConfig
 from yate.editor_components.panes import PaneManager
@@ -44,6 +44,21 @@ from yate.session_snapshot import (
 )
 
 log = tracing.get_logger(__name__)
+
+
+class _PreparedRestore(NamedTuple):
+    """Resolved snapshot pieces ready to swap into the live session.
+
+    Produced by the read-only open pass (:meth:`SessionFlows._prepare_restore`);
+    consumed by :meth:`SessionFlows._apply_restore` after any teardown.
+    """
+
+    opened: list[Document]
+    remap: dict[int, int]
+    tree: NodeSpec
+    active_leaf: int
+    active: int
+
 
 #: Name of the default (auto-save) session slot: ``sessions/default.json``.
 DEFAULT_SLOT: str = "default"
@@ -286,8 +301,18 @@ class SessionFlows:
         if snapshot is None:
             self._message(f"cannot load session: {name}", "warn")
             return
+        try:
+            prepared = self._prepare_restore(snapshot)
+        except Exception as exc:  # noqa: BLE001 - report, never fatal
+            log.warning("session restore failed: %s", exc)
+            prepared = None
+        if prepared is None:
+            # Nothing survived the open pass: keep the current session intact
+            # (overview R6) instead of tearing it down first.
+            self._message(f"cannot load session: {name}", "warn")
+            return
         self._teardown_current_session()
-        if self._restore_snapshot(snapshot):
+        if self._apply_restore(prepared):
             await self._reconcile(self._panes.active)
             self._panes.apply_doc(self._panes.active)
             self._message(f"session loaded: {name}", "ok")
@@ -325,8 +350,11 @@ class SessionFlows:
         """Load the MRU list into the session (restore tail).
 
         Runs last in the restore pipeline, so the opened documents never
-        rewrite the persisted order (D2).
+        rewrite the persisted order (D2); ``mru_size <= 0`` disables the MRU
+        entirely, matching the ``persist_recent`` gate.
         """
+        if self.config.mru_size <= 0:
+            return
         text = read_text(RECENT_DOC)
         if text is None:
             return
@@ -392,13 +420,23 @@ class SessionFlows:
         without ever blocking startup (AC1/AC2).
         """
         try:
-            return self._restore_snapshot_inner(snapshot)
+            prepared = self._prepare_restore(snapshot)
+            if prepared is None:
+                return False
+            return self._apply_restore(prepared)
         except Exception as exc:  # noqa: BLE001 - restore must never block
             log.warning("session restore failed: %s", exc)
             return False
 
-    def _restore_snapshot_inner(self, snapshot: SessionSnapshot) -> bool:
-        """Restore helper (see :meth:`_restore_snapshot` for the contract)."""
+    def _prepare_restore(self, snapshot: SessionSnapshot) -> _PreparedRestore | None:
+        """Run the read-only open pass of a restore (M2 open-before-teardown).
+
+        Resolves every saved path, opens the survivors and prunes the tree
+        onto them.  Nothing in the live session is touched, so a named-slot
+        ``:loadsession`` can refuse here and keep the current session intact
+        (overview R6) instead of tearing it down first.  Returns ``None``
+        when nothing survived (every file skipped or the tree emptied).
+        """
         root = snapshot.workspace_root
         if root is not None:
             root_path = Path(root)
@@ -419,26 +457,36 @@ class SessionFlows:
             remap[index] = len(opened)
             opened.append(doc)
         if not opened:
-            return False
+            return None
         # Prune the tree onto the opened docs first (restore_tree aborts on
         # any missing doc by contract): a leaf whose file was skipped (AC3)
         # is dropped and the survivors reindexed, so the restore still
         # lands with the remaining documents.
         pruned = _prune_tree(snapshot.tree, remap)
         if pruned is None:
-            return False
+            return None
+        return _PreparedRestore(
+            opened=opened,
+            remap=remap,
+            tree=pruned,
+            active_leaf=snapshot.active_leaf,
+            active=remap.get(snapshot.active, 0),
+        )
 
+    def _apply_restore(self, prepared: _PreparedRestore) -> bool:
+        """Swap a prepared restore into the live session; ``True`` swapped."""
         def resolve_doc(index: int) -> Document | None:
             """Map a pruned-tree doc index onto the opened documents."""
-            return opened[index]
+            return prepared.opened[index]
 
-        if not self._panes.restore(pruned, snapshot.active_leaf, resolve_doc):
+        if not self._panes.restore(prepared.tree, prepared.active_leaf, resolve_doc):
             return False
         # The seed startup buffer never reached didOpen (no LSP server yet),
-        # so swapping the doc list needs no didClose round trip.
-        self.session.docs = opened
+        # so swapping the doc list needs no didClose round trip; on the named
+        # slot path the teardown already ran between prepare and apply.
+        self.session.docs = prepared.opened
         self.session.index = min(
-            max(remap.get(snapshot.active, 0), 0), len(opened) - 1
+            max(prepared.active, 0), len(prepared.opened) - 1
         )
         self.session.welcome_visible = False
         self.load_recent()
