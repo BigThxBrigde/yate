@@ -159,3 +159,23 @@ flowchart TD
 
 整体回滚：各子计划文件清单互斥（同波内），按子计划逐个 `git revert`/还原即可；
 `~/.yate/data/sessions/`、`recent.json` 为新增数据文件，残留不产生行为。
+
+## 十、执行记录（主代理回填）
+
+### wave-1（plan-a，commit 84ec862a）
+
+- plan-executor 子代理执行，主代理独立复跑确认（215 passed / pyright 0 errors）。
+- 偏离：补改 `tests/test_option_specs.py` 两处钉死断言（16→18 + 顺序元组插入新选项）；
+  告警断言改用 `_LogCapture`（yate 根 logger `propagate=False`，caplog 捕不到）。
+  详见 plan-a §7。
+
+### wave-2（plan-b + plan-c，commit 84ec862a 之后、42b4f586 之前）
+
+- 双成员并行执行（文件互斥），主代理独立复跑（相关测试全绿 / pyright 0 errors）。
+- plan-b 偏离 9 项已回填 plan-b §7.2（核心：panes.py 为计划遗漏的目标文件、
+  editor.py 实测 968 行并同步两处豁免表）。
+- **主代理补修（计划外，commit 42b4f586）**：会话自动保存使 smoke harness 出现
+  跨场景会话泄漏（真实 `~/.yate/data` 被读写，最多 208 个检查失败）。修复：
+  `_run_one` 按场景重定向 `Path.home` + `USERPROFILE`/`HOME` 至工作区外层 scratch
+  目录（镜像 conftest `isolated_home` 纪律）。修复后冒烟 129/129 场景、
+  1579/1579 检查、exit 0；污染的真实用户 `data/sessions/` 已删除。
