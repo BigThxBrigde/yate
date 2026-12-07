@@ -196,7 +196,7 @@ flowchart TD
   teardown，全失效槽拒绝并保持当前会话（R6）。新增回归
   `test_loadsession_all_paths_gone_keeps_current_session`。
 - 行数再同步：editor.py 968→979（两处表）。
-- **minor 登记（待办，不阻塞合并）**：
+- **minor 登记（评审轮 2 已全部关闭，见下）**：
   - m2 RecentFiles.record 每次激活 re-resolve 路径（≤500 条上限内，开销可忽略）；
   - m3 `:recent`/recent 模式仍执行全量工作区遍历（面板打开路径，无按键热路径）；
   - m4 空查询分组视图 Files 段排序与遗留纯字典序存在既有差异（进入本任务前
@@ -221,3 +221,46 @@ flowchart TD
 → 341514e5 docs(manual) 双语文档 → 97a5cb19 refactor(smoke) 隔离模块拆分
 → 6b4a1c6a feat(editor) L3 接线（M1 补提交）→ df5b32db fix(session) B1/M2 修复
 → 63b954f2 docs(review) 评审归档 → 07af1fbf docs(plans) 评审轮记录。
+
+### 评审迭代轮 2（pr-review，2026-12-08，无人值守修复）
+
+- 评审结论（修复后）APPROVE；记录：`.trae/reviews/2026-12-08-pr-review-round2-session-persist-mru.md`。
+- **M3（major）修复**（919ae871）：df5b32db 的 open-pass 前移使 `session.open`
+  把恢复文档追加进活会话，`:loadsession` 的 teardown 对刚 didOpen 的恢复文档发
+  didClose 并清 chunked 态，共享文档出现"didClose 无 didOpen"的 LSP 错位。修复：
+  `_prepare_restore` 以 finally 还原 open pass 前的 docs/index（open pass 可观测
+  只读）+ `_teardown_current_session(keep=prepared.opened)` 只关闭不进恢复集的
+  文档。新增回归两笔（leaving-only / reused-identity）。
+- **N1 撤回**：`is_text_file` 捕获 `UnicodeDecodeError` 返回 False、
+  `Document._decode` 有 `errors="replace"` 终底——解码异常不可能穿透 restore，
+  前轮论断系误报，未实施修复。
+- **N2（历史重写）**：checkout 实测发现三处红中间提交——8872223c 引用未落库的
+  wave-2 接线；6b4a1c6a 登记 editor.py=968 而实测 979（该笔自身亦红）；42b4f586
+  使 harness.py=809 越阈。修复（未推送分支，最终树与重写前逐字节一致）：
+  squash 8872223c+6b4a1c6a → 8b52ddeb；squash 42b4f586+97a5cb19 → 7867a40a；
+  重写后 12 笔提交逐笔 pyright + 架构/守卫测试全绿。
+- **N3/N4**：`delete_session` 静默（命令层单点消息，杜绝双提示）；
+  `load_recent` 按 `mru_size` trim（回归 `test_load_recent_trims_persisted_list_to_mru_size`）。
+- **第 1 轮 minor m2~m7 全部关闭**（919ae871 / 927e7230）：record 去重复
+  resolve、recent 模式跳过 walk、分组视图 Files 段字典序、双解码器捕
+  RecursionError、死参数 mounted 移除、compose 工厂用例改名 + import 断言补齐。
+
+#### 重写后提交序列（12 笔，未推送；旧哈希映射）
+
+| 旧哈希 | 新哈希 | 说明 |
+|---|---|---|
+| 6941eba8 / 84ec862a | 不变 | docs(plans) / wave-1 |
+| 42b4f586 + 97a5cb19 | 7867a40a | squash：smoke 隔离 + 抽取一笔（harness 回落 800 以下） |
+| b614f4a5 | eb32df1c | docs(plans) |
+| 8872223c + 6b4a1c6a | 8b52ddeb | squash：wave-2 接线 + wave-3 命令一笔（editor.py 登记修正为 979） |
+| 341514e5 | 302ccf78 | docs(manual) |
+| df5b32db | 96605d43 | fix(session) B1/M2 |
+| 63b954f2 | 715a59ea | docs(review) |
+| 07af1fbf | 50cf4343 | docs(plans) |
+| af6b5925 | 133bfd66 | docs(plans) |
+| —（新增） | 919ae871 | fix(session) 轮 2：M3/N3/N4 + m2/m5/m6/m7 |
+| —（新增） | 927e7230 | fix(palette) 轮 2：m3/m4 |
+
+门禁终验（HEAD 927e7230）：pyright 0；`pytest tests/ -q -n auto` 全绿；
+coverage 与 smoke 见下方 wave-4 表（最终树与重写前仅差规则文档 2 行历史数字
+诚实性修正，产品代码零变化）。
