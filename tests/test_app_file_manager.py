@@ -376,8 +376,9 @@ def _expect_file_manager_cli_error(argv: list[str]) -> None:
 def test_file_manager_startup_no_positional_target_has_no_welcome_first_frame(
     tmp_path: Path, form: str
 ) -> None:
-    """The first visible frame is the fullscreen file manager (no welcome,
-    no blank base screen)."""
+    """The first visible frame is the fullscreen file manager, never the
+    blank base screen or the welcome page.
+    """
     async def scenario() -> None:
         fm_dir = Path.cwd() if form == "bare" else tmp_path / "fm"
         if form == "with-path":
