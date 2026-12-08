@@ -169,10 +169,10 @@ class YateApp(App[None]):
             ext_dirs=ext_dirs,
         )
         # --file-manager suppresses the one-time welcome page from the very
-        # first frame: the base screen would otherwise paint welcome before
-        # call_after_refresh pushes the fullscreen file manager.  The flag is
-        # owned by L1 EditorSession; setting it here (before mount/render)
-        # keeps :welcome / :enew semantics intact for the rest of the session.
+        # first frame: the fullscreen FM screen is the first visible frame;
+        # the flag governs what the base screen shows after the FM pops and
+        # keeps :welcome / :enew semantics intact.  The flag is owned by L1
+        # EditorSession; setting it here (before mount/render) is safe.
         if file_manager_dir is not None:
             self.editor.session.welcome_visible = False
         # The built-in tables are loaded by the shell (R7): the table modules
@@ -238,15 +238,17 @@ class YateApp(App[None]):
                 self.editor.overlays.open_hex_view, self._hex_file
             )
         # CLI --file-manager request: bind the fullscreen exit verb before
-        # the screen is pushed, then open the file manager fullscreen after
-        # the base screen has laid out (same deferred-handoff shape as
-        # --diff/--hex above).
+        # the screen is pushed, then open the file manager fullscreen right
+        # here.  on_mount runs inside Textual's startup batch_update
+        # (textual/app.py _process_messages) which suspends every repaint,
+        # so a screen pushed here is already on the stack top before the
+        # first paint: the first visible frame is the fullscreen file
+        # manager (IL1416 follow-up).  No call_after_refresh handoff here
+        # (unlike --diff/--hex): deferring would paint the empty base
+        # screen first -- the flash this removes.
         if self._file_manager_dir is not None:
             self.editor.bind_file_manager_exit(self.exit)
-            self.call_after_refresh(
-                self.editor.file_manager_flows.open_fullscreen,
-                self._file_manager_dir,
-            )
+            self.editor.file_manager_flows.open_fullscreen(self._file_manager_dir)
 
     async def on_unmount(self) -> None:
         """Detach the devtools bridge, tear the editor down, drain workers."""
