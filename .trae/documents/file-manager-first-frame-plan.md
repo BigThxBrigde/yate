@@ -305,9 +305,11 @@ sequenceDiagram
 
 ---
 
-## 11. 批准与实施记录（回填区）
+## 11. 批准与实施记录（主代理 2026-12-08 回填）
 
-- 方案状态：待批准（无人值守时段按规则视为已批准，进入实施）。
-- Step 3 负向演练结果：（执行者回填：红/绿退出码）
-- 门禁结果：（执行者回填：pyright / pytest / 架构 / 覆盖率 / 冒烟）
-- 偏离记录：（执行者回填；无偏离写「无」）
+- 方案状态：已批准（无人值守按规则视为批准，提交 6e97aa0f 后进入实施）。
+- 实施提交：`097e8b84`（产品：on_mount 直推）、`e400ecfd`（测试：首帧契约 + 非目录用例）、`149d6eae` / `41596887`（评审 M1/M2 修复）。
+- Step 3 负向演练（主代理独立复演）：临时还原 `call_after_refresh` 形态 → `-k "no_positional_target" -n 1` 两条参数化用例红（`['Screen'] != ['Screen', 'FileManagerScreen']`，exit 1，预期红）→ 编辑工具精确还原（`git diff -- yate/app.py` 为空）→ 复跑 exit 0 转绿。评审者亦独立复演并 `git checkout` 还原，结论一致。
+- 门禁结果（主代理 2026-12-08 最终态实测，统一口径）：pyright `0 errors` / exit 0；`pytest tests/ -q -n auto` 全绿（10 skipped）/ exit 0；架构 `49 passed` / exit 0；覆盖率 `pytest tests/ --cov=yate --cov-branch -n 1` 92.85% / exit 0（≥75）；冒烟 `129/129 scenarios, 1579/1579 checks` / exit 0。
+- 评审记录：`.trae/reviews/2026-12-08-file-manager-first-frame.md` — **APPROVE（0 blocker / 0 major / 3 minor）**；M1（构造期注释失真）与 M2（docstring 闭合格式）已分别随 `149d6eae` / `41596887` 闭合，M3（本回填）随本提交闭合。
+- 偏离记录：无。方案 Step 1/2 的代码与测试改动均逐字落地；`--diff` / `--hex` 分支与 overlay 路径零改动（评审逐行核对确认）。
