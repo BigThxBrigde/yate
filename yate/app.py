@@ -185,8 +185,8 @@ class YateApp(App[None]):
         # CLI --hex request: handed to the overlay flow once mounted (same
         # deferred-handoff shape as --diff).
         self._hex_file = hex_file
-        # CLI --file-manager request: handed to the file manager flows once
-        # mounted (same deferred-handoff shape as --diff/--hex).
+        # CLI --file-manager request: pushed directly in on_mount (before
+        # the first paint); the flag only carries the dir across construction.
         self._file_manager_dir = file_manager_dir
 
     @override
