@@ -315,6 +315,33 @@ def test_fullscreen_startup_rejects_non_directory(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
+def test_file_manager_startup_non_directory_first_frame_is_base_screen(
+    tmp_path: Path,
+) -> None:
+    """A non-directory --file-manager path keeps the base screen first frame."""
+    async def scenario() -> None:
+        file = tmp_path / "a.txt"
+        file.write_text("x\n", encoding="utf-8")
+        app = ProbeApp(file_manager_dir=file)
+        async with app.run_test(size=(120, 36)) as pilot:
+            # the invalid path pushes no screen: the first visible frame is
+            # still the base screen (welcome suppressed by the constructor).
+            assert app.first_frame_screens == ["Screen"]
+            assert app.first_frame_welcome is False
+            assert await wait_until(
+                pilot,
+                lambda: app.editor.prompt_bar._message is not None
+                and "not a directory" in app.editor.prompt_bar._message[0],
+            )
+            assert not isinstance(app.screen, FileManagerScreen)
+            message = app.editor.prompt_bar._message
+            assert message is not None
+            assert str(file) in message[0]
+            assert message[1] == MESSAGE_COLORS["error"]
+
+    asyncio.run(scenario())
+
+
 def test_cli_file_manager_rejects_diff_combination() -> None:
     """--file-manager cannot be combined with --diff."""
 
@@ -349,18 +376,19 @@ def _expect_file_manager_cli_error(argv: list[str]) -> None:
 def test_file_manager_startup_no_positional_target_has_no_welcome_first_frame(
     tmp_path: Path, form: str
 ) -> None:
-    """No positional target means no welcome page on the first visible frame."""
+    """The first visible frame is the fullscreen file manager (no welcome,
+    no blank base screen)."""
     async def scenario() -> None:
         fm_dir = Path.cwd() if form == "bare" else tmp_path / "fm"
         if form == "with-path":
             fm_dir.mkdir()
         app = ProbeApp(file_manager_dir=fm_dir)
-        async with app.run_test(size=(120, 36)) as pilot:
-            assert app.first_frame_screens == ["Screen"]
+        async with app.run_test(size=(120, 36)):
+            assert app.first_frame_screens == ["Screen", "FileManagerScreen"]
             assert app.first_frame_welcome is False
-            assert await wait_until(
-                pilot, lambda: isinstance(app.screen, FileManagerScreen)
-            )
+            # the FM screen is already the stack top at first paint: no
+            # wait_until needed here (the deferred handoff would still show
+            # the bare Screen at this point).
             screen = app.screen
             assert isinstance(screen, FileManagerScreen)
             assert screen.has_class("fullscreen")
