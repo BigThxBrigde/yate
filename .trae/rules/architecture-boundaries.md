@@ -460,13 +460,22 @@ memo 化，渲染行只做集合成员查询））、
    |---|---|
    | `keymaps/vim.py` | 1771 |
    | `editor_components/file_manager/screen.py` | 1051 |
-   | `editor_components/view.py` | 932 |
+   | `editor_components/view.py` | 968 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1258 |
-   | `editor.py` | 979 |
+   | `editor.py` | 993 |
    | `commands.py` | 858 |
 
+   - 2026-12-09 welcome-recents plan-a re-measure 968 lines
+     (`view.py`: `welcome_data` provider 注入端点、1Hz 节流的
+     `_welcome_snapshot`、`render_line` / `_welcome_lines` 双调用点传数、
+     `_welcome_cache` 键型扩为三元组；与 `tests/test_architecture.py`
+     的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
+   - 2026-12-09 welcome-recents plan-a re-measure 993 lines
+     (`editor.py`: `make_view` 传 `welcome_data`、`_welcome_data` 快照
+     方法与 `WelcomeData` import；与 `tests/test_architecture.py`
+     的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
    - 2026-12-07 session-persist wave-3 plan-d re-measure 854 lines
      (`commands.py`: 五个会话命令闭包与 reg 登记 + `session_persist` /
      `mru_size` 两个 `:set` applier 与 SET_APPLY 追加；与

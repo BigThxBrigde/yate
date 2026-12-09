@@ -69,6 +69,7 @@ from yate.editor_components.quickfix_panel import QuickFixPanel
 from yate.editor_components.statusbar import StatusBar, mode_chip
 from yate.editor_components.terminal import TerminalPanel
 from yate.editor_components.view import EditorView
+from yate.editor_components.welcome import WelcomeData
 from yate.editor_components.whichkey import EditorColumn, WhichKeyPanel
 from yate.flows.chunked_flows import ChunkedFlows
 from yate.flows.completion_flows import CompletionFlows
@@ -339,6 +340,19 @@ class Editor:
             ensure_row=partial(self._ensure_chunked_row, leaf_id),
             wrap_enabled=lambda: self.config.wrap,
             git_marks=self.git_flows.line_marks_read_only,
+            welcome_data=self._welcome_data,
+        )
+
+    def _welcome_data(self) -> WelcomeData:
+        """Snapshot the welcome-page data: named slots + MRU order.
+
+        Called by every visible welcome view at most 1 Hz (the view
+        throttles the probe); the directory walk lives in
+        ``SessionFlows.list_sessions`` and stays off the render hot path.
+        """
+        return WelcomeData(
+            sessions=tuple(self.session_flows.list_sessions()),
+            files=self.session.recent.items(),
         )
 
     def _ensure_chunked_row(self, leaf_id: int, row: int) -> None:

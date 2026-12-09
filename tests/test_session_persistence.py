@@ -944,3 +944,47 @@ def test_decode_snapshot_deep_nesting_rejected() -> None:
         assert decode_snapshot('{"tree": ' + "[" * 5000 + "]" * 5000 + "}") is None
     assert len(messages) == 1
     assert messages[0].startswith("session snapshot rejected")
+
+
+def test_welcome_page_lists_slots_and_recent_files(ws_root: Path) -> None:
+    """welcome-recents plan-a: the provider feeds slots + MRU into the page.
+
+    A welcome view renders both data sections from the ``welcome_data``
+    provider snapshot once ``:enew`` + ``:welcome`` re-enter the page: the
+    named session slots (alphabetical) and the MRU order (newest first).
+    """
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root)
+        async with app.run_test(size=(100, 40)) as pilot:
+            await pilot.pause()
+            flows = app.editor.session_flows
+            await _open(app, pilot, ws_root / "a.py")
+            await _open(app, pilot, ws_root / "b.py")
+            flows.save_named_session("demo")
+            # The provider's raw sources, asserted through public API:
+            # alphabetical slots and the MRU in newest-first order.
+            assert flows.list_sessions() == ["demo"]
+            assert app.editor.session.recent.items() == (
+                (ws_root / "b.py").resolve(),
+                (ws_root / "a.py").resolve(),
+            )
+            # :enew then :welcome: an empty unnamed active doc with the
+            # flag re-enabled is the official re-entry into the welcome
+            # page, which now carries both sections from the snapshot.
+            app.editor.document_flows.new_buffer()
+            app.editor.document_flows.show_welcome()
+            await pilot.pause()
+            view = app.editor.panes.active_view
+            assert view is not None
+            # The 1 Hz probe throttle needs the wall clock to move past the
+            # pre-save snapshot before the render below re-probes.
+            await asyncio.sleep(1.05)  # outlast the 1 Hz snapshot probe
+            rendered = " ".join(view.render_line(y).text for y in range(40))
+            assert "recent sessions" in rendered
+            assert ":loadsession demo" in rendered
+            assert "recent files" in rendered
+            assert "b.py" in rendered
+            assert "a.py" in rendered
+
+    asyncio.run(scenario())
