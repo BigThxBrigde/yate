@@ -38,7 +38,7 @@ welcome page 在原有 banner/键位提示之下，追加两组只读数据行�
 
 ## 波次
 
-- wave A（plan-a.md）：welcome.py + view.py + editor.py + 登记表；
+- wave A（welcome-recents-plan-a.md）：welcome.py + view.py + editor.py + 登记表；
 - wave B：测试（test_welcome.py 单测 + wiring 测试）+ 双语 manual/changelog；
 - wave C：门禁（pyright/pytest 全量/smoke/coverage）+ 自审迭代 + 提交。
 
