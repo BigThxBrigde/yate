@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import cast, override
 
 import pytest
+from textual import events
 
 from yate import yaterc as yrc
 from yate.app import YateApp
@@ -83,6 +84,37 @@ def test_toggle_twice_returns_to_the_editor(tmp_path: Path) -> None:
             app.editor.execute_action("toggle_screensaver")
             await pilot.pause()
             assert not isinstance(app.screen, ScreensaverScreen)
+
+    asyncio.run(scenario())
+
+
+def test_trailing_mouse_move_after_dismiss_is_ignored(tmp_path: Path) -> None:
+    """A mouse-move delivered after the pop must not raise ScreenStackError.
+
+    Production crash: the first movement pops the screensaver, a queued
+    second movement is still routed to the (already popped) screen, and
+    the unguarded ``dismiss()`` tries to pop the bare default screen.
+    """
+
+    async def scenario() -> None:
+        app = YateApp(target=_doc(tmp_path))
+        async with app.run_test(size=(80, 24)) as pilot:
+            await pilot.pause()
+            app.editor.execute_action("toggle_screensaver")
+            await pilot.pause()
+            screen = app.screen
+            assert isinstance(screen, ScreensaverScreen)
+            first = events.MouseMove(
+                screen, 44, 14, 1, -2, 0, False, False, False
+            )
+            second = events.MouseMove(
+                screen, 45, 15, 1, 1, 0, False, False, False
+            )
+            screen.on_mouse_move(first)
+            assert not isinstance(app.screen, ScreensaverScreen)
+            screen.on_mouse_move(second)
+            await pilot.pause()
+            assert app.screen is not screen
 
     asyncio.run(scenario())
 

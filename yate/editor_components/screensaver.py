@@ -331,10 +331,14 @@ class ScreensaverScreen(ModalScreen[None]):
         event.prevent_default()
         # dismiss() (not awaited) pops this screen without needing the App
         # handle -- the documented way for a screen to close itself.
-        self.dismiss()
+        # A queued second input can still be delivered to this screen after
+        # the pop; only the current screen may dismiss (no ScreenStackError).
+        if self.is_current:
+            self.dismiss()
 
     def on_mouse_move(self, event: events.MouseMove) -> None:
         """Mouse movement counts as input and exits too."""
         event.stop()
         event.prevent_default()
-        self.dismiss()
+        if self.is_current:
+            self.dismiss()
