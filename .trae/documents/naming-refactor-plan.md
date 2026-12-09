@@ -5,7 +5,7 @@
 ## 1. 输入（唯一事实来源）
 
 - [iktbxc-issue-notes.md](iktbxc-issue-notes.md) —— 逐字 issue 素材。
-- [iktbxc-reference-inventory.md](iktbxc-reference-inventory.md) —— 三处旧路径面、守卫常量，以及 issue 主张与仓库事实之间差异的 file:line 只读清单。
+- [naming-refactor-reference-inventory.md](naming-refactor-reference-inventory.md) —— 三处旧路径面、守卫常量，以及 issue 主张与仓库事实之间差异的 file:line 只读清单。
 - 规则：[architecture-boundaries.md](../rules/architecture-boundaries.md)、[python-coding-style.md](../rules/python-coding-style.md)、[subagent-workflow.md](../rules/subagent-workflow.md)、[doc-conventions.md](../rules/doc-conventions.md)、[task-orchestration.md](../rules/task-orchestration.md)。
 - 子计划索引：[naming-refactor-plans/overview.md](naming-refactor-plans/overview.md)。
 
@@ -129,7 +129,7 @@ git grep -n -E "keyproto/legacy|editor_components/editor|flows/cmdline_completio
 ### 9.3 偏离（附证据）
 
 1. `cmdline_completions` 落在根级 L1（issue 第二建议目标），在 `_LAYER_RANKS` 中带 `("cmdline_completions.py", 1)`，而非 `services/` L0 —— drill-3 证明该 rank 条目承载关键（§3/C4）。
-2. `tools/smoke_test/scenarios/stress.py` 收敛修复超出 issue §五 的 diff 范围，但 §二.7 要求在 `-n 1` / `--jobs 1` 复核后修复时序 flake；孤立在提交 `c9f5589` 中，从未混入三个实现提交（见 [iktbxc-review-fixes-plan.md](iktbxc-review-fixes-plan.md) §四）。
+2. `tools/smoke_test/scenarios/stress.py` 收敛修复超出 issue §五 的 diff 范围，但 §二.7 要求在 `-n 1` / `--jobs 1` 复核后修复时序 flake；孤立在提交 `c9f5589` 中，从未混入三个实现提交（见 [naming-refactor-review-fixes-plan.md](naming-refactor-review-fixes-plan.md) §四）。
 3. `plan-architect-designer` spawn 两次，均因模型未注册失败；主代理产出计划（§8，规划角色子代理零产出）。
 4. 三个波次全部由主代理执行：`subagent-workflow.md` §一.3 禁止子代理编辑 `yate/`。
 5. 无人值守 §二.5 记录：7 个未跟踪的一次性工具在删除清单落盘后删除（review fixes plan §三）：`.iktbxc_wave1.py`、`.iktbxc_wave2.py`、`.iktbxc_wave3.py`、`.iktbxc_wave3b.py`、`.iktbxc_drill1.py`、`.iktbxc_drill2.py`、`.iktbxc_drill3.py`。最终 `git status --short` 为空。

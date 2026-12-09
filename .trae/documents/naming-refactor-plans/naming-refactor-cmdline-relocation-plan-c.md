@@ -1,7 +1,7 @@
 # 波次 3 子计划 C：将 `cmdline_completions` 迁出 L3 `flows/`
 
-索引：[overview.md](overview.md) | 主计划：[../iktbxc-plan.md](../iktbxc-plan.md)
-事实：[../iktbxc-reference-inventory.md](../iktbxc-reference-inventory.md) §D/§E/§G。
+索引：[overview.md](overview.md) | 主计划：[../naming-refactor-plan.md](../naming-refactor-plan.md)
+事实：[../naming-refactor-reference-inventory.md](../naming-refactor-reference-inventory.md) §D/§E/§G。
 
 所有路径均相对仓库根（命令基准）。编辑前先读每个区域；不做盲目全局替换。
 

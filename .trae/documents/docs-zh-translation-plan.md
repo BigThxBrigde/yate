@@ -49,7 +49,7 @@
 | 2 | T04 | `.trae/documents/full-repo-sweep-plan.md`、`full-repo-sweep-issue-brief.md`、`full-repo-sweep-review-fixes-plan.md` |
 | 2 | T05 | `.trae/documents/full-repo-sweep-plans/` 下 6 篇（lsp-diagnostics-plan-a、robustness-plan-b、yaterc-plan-c、diff3-plan-d、tests-readme-plan-e、review-index-plan-f） |
 | 2 | T06 | `.trae/documents/full-repo-sweep-plans/` 下 6 篇（test-guard-plan-g、doc-index-plan-h、doc-status-plan-i、bridges-plan-j、diagnostics-plan-k、workspace-plan-l、`overview.md`） |
-| 3 | T07 | `.trae/documents/iktbxc-plan.md`、`iktbxc-issue-notes.md`、`iktbxc-reference-inventory.md`、`naming-refactor-plans/` 下 5 篇（cmdline-relocation-plan-c、key-codec-plan-a、view-plan-b、overview 等，以实际清单为准） |
+| 3 | T07 | `.trae/documents/naming-refactor-plan.md`、`iktbxc-issue-notes.md`、`naming-refactor-reference-inventory.md`、`naming-refactor-plans/` 下 5 篇（cmdline-relocation-plan-c、key-codec-plan-a、view-plan-b、overview 等，以实际清单为准） |
 | 3 | T08 | `.trae/documents/lsp-hover-docs-plan.md`、`lsp-hover-docs-plans/overview.md`、`lsp-hover-docs-plans/` 下 3 篇（capabilities-plan-b、keymap-plan-c、parsing-plan-a） |
 | 3 | T09 | `.trae/documents/lsp-hover-docs-plans/` 下剩余 6 篇（manager-plan-d、popup-plan-e、docs-plan-f、flows-plan-g、integration-plan-h、smoke-plan-i） |
 | 4 | T10 | `.trae/documents/lsp-navigation-plan.md`、`lsp-navigation-issue-brief.md`、`lsp-navigation-review-fixes-plan.md`、`lsp-navigation-plans/` 下 6 篇（a–e + overview） |
@@ -122,12 +122,12 @@ flowchart LR
 .trae/documents/full-repo-sweep-plans/overview.md | 4573 | 16
 .trae/documents/full-repo-sweep-review-fixes-plan.md | 2371 | 7
 .trae/documents/iktbxc-issue-notes.md | 9162 | 31
-.trae/documents/iktbxc-plan.md | 20737 | 21
+.trae/documents/naming-refactor-plan.md | 20737 | 21
 .trae/documents/naming-refactor-plans/naming-refactor-cmdline-relocation-plan-c.md | 8533 | 6
 .trae/documents/naming-refactor-plans/naming-refactor-key-codec-plan-a.md | 6973 | 1
 .trae/documents/naming-refactor-plans/naming-refactor-view-plan-b.md | 8365 | 0
 .trae/documents/naming-refactor-plans/overview.md | 8716 | 7
-.trae/documents/iktbxc-reference-inventory.md | 9784 | 1
+.trae/documents/naming-refactor-reference-inventory.md | 9784 | 1
 .trae/documents/lsp-hover-docs-plan.md | 24314 | 18
 .trae/documents/lsp-hover-docs-plans/lsp-hover-docs-capabilities-plan-b.md | 4333 | 0
 .trae/documents/lsp-hover-docs-plans/lsp-hover-docs-docs-plan-f.md | 5862 | 18

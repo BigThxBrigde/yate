@@ -1,7 +1,7 @@
 # 波次 1 子计划 A：`keyproto/legacy.py` -> `key_codec.py`
 
-索引：[overview.md](overview.md) | 主计划：[../iktbxc-plan.md](../iktbxc-plan.md)
-事实：[../iktbxc-reference-inventory.md](../iktbxc-reference-inventory.md) §B。
+索引：[overview.md](overview.md) | 主计划：[../naming-refactor-plan.md](../naming-refactor-plan.md)
+事实：[../naming-refactor-reference-inventory.md](../naming-refactor-reference-inventory.md) §B。
 
 以下所有路径均相对仓库根（命令基准）。每次编辑前必须先 `read_file` 精确区域；**不做盲目全局替换**。
 

@@ -2,8 +2,8 @@
 
 来源评审记录：[2026-11-07-pr-review-naming-hygiene.md](../reviews/2026-11-07-pr-review-naming-hygiene.md)
 （合并前 PR 级预评审，`review` 模式，3 只读审查员并行 + 主代理逐条回读复核）。
-来源方案：[iktbxc-plan.md](iktbxc-plan.md)、
-[iktbxc-review-fixes-plan.md](iktbxc-review-fixes-plan.md)、
+来源方案：[naming-refactor-plan.md](naming-refactor-plan.md)、
+[naming-refactor-review-fixes-plan.md](naming-refactor-review-fixes-plan.md)、
 [naming-refactor-plans/overview.md](naming-refactor-plans/overview.md)。
 无人值守会话：批准视为已通过，不询问；本计划是迭代波的唯一规范来源。
 
