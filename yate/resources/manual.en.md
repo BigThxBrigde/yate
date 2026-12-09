@@ -169,7 +169,10 @@ yate's layout mimics VS Code, top to bottom:
 - Selections and search matches (the active match in a stronger color) render
   as theme-colored overlays.
 - An empty unnamed buffer shows the welcome page: the YATE figlet banner,
-  version and common key hints. The welcome page appears once at startup:
+  version and common key hints. Below the hints it lists up to five named
+  sessions (`:loadsession NAME` loads one) and up to five recently opened
+  files (Ctrl+P or `:e PATH` reopens one); each section is hidden while
+  empty. The welcome page appears once at startup:
   typing into it or creating a buffer with `:enew` (and the "new empty
   buffer" action) dismisses it, and it never comes back when switching tabs;
   run `:welcome` to show it again (on an empty unnamed buffer).

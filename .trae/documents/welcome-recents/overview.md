@@ -47,3 +47,16 @@ welcome page 在原有 banner/键位提示之下，追加两组只读数据行�
 - pyright 0；pytest 全量绿；smoke 129 场景绿；coverage ≥75%；
 - 新增用例覆盖：空数据不渲染、两段渲染与排序、cap=5、缓存键失效、
   editor._welcome_data 接线返回槽位+MRU。
+
+## 闭环记录（2026-12-09）
+
+- 代码提交 `e2e343f5`（wave A+B 一体落盘），docs 回填紧随其后。
+- 门禁实测：pyright 0（exit 0）；pytest 全量 exit 0；smoke 129/129 场景、
+  1579/1579 检查（exit 0）；coverage 92.69%（exit 0）。
+- 尺寸登记：view.py 932→968、editor.py 979→993，§三.7 表与
+  `SIZE_EXEMPT_LINE_COUNTS` 两处同步（先例沿用）。
+- 已知观察：`test_mksession_..._roundtrip` 曾单次出现 "pane leaf 2 not
+  found" 时序抖动（单测与整文件复跑均绿，与 welcome-recents 改动无关，
+  与 2026-12-08 逐笔验证期间的负载抖动同签名）；后续复现则立项排查。
+- 测试补注：wiring 用例以公共 API 断言原始数据源（`list_sessions` /
+  `recent.items`），节流以 1.05s 真等待穿过，避免私有态访问。
