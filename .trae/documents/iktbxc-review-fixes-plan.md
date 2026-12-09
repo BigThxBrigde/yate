@@ -4,7 +4,7 @@
 （code-review-expert 交付，0 blocker / **1 major** / 3 minor；评审者无写盘工具，
 记录由主代理原样代落盘）。
 来源方案：[iktbxc-plan.md](iktbxc-plan.md) 与
-[iktbxc-plans/overview.md](iktbxc-plans/overview.md)。
+[naming-refactor-plans/overview.md](naming-refactor-plans/overview.md)。
 无人值守会话：批准视为已通过，不询问；本计划为迭代波的唯一规范来源。
 
 ## 一、目标 / 非目标
@@ -87,7 +87,7 @@ git grep -n -E "keyproto\.legacy|editor_components\.editor|flows\.cmdline_comple
 6. 主代理亲跑收尾全量门禁（六项，规则 §二.7）：pyright / 全量 pytest `-n auto` /
 架构 / 覆盖率 `--cov-fail-under=75` / 冒烟 `--jobs 4` / `python -m yate --help`。
 7. 回填 [iktbxc-plan.md](iktbxc-plan.md) §9 与
-[iktbxc-plans/overview.md](iktbxc-plans/overview.md) §9，提交。
+[naming-refactor-plans/overview.md](naming-refactor-plans/overview.md) §9，提交。
 
 ## 六、风险与回滚
 

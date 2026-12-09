@@ -7,7 +7,7 @@
 - [iktbxc-issue-notes.md](iktbxc-issue-notes.md) —— 逐字 issue 素材。
 - [iktbxc-reference-inventory.md](iktbxc-reference-inventory.md) —— 三处旧路径面、守卫常量，以及 issue 主张与仓库事实之间差异的 file:line 只读清单。
 - 规则：[architecture-boundaries.md](../rules/architecture-boundaries.md)、[python-coding-style.md](../rules/python-coding-style.md)、[subagent-workflow.md](../rules/subagent-workflow.md)、[doc-conventions.md](../rules/doc-conventions.md)、[task-orchestration.md](../rules/task-orchestration.md)。
-- 子计划索引：[iktbxc-plans/overview.md](iktbxc-plans/overview.md)。
+- 子计划索引：[naming-refactor-plans/overview.md](naming-refactor-plans/overview.md)。
 
 ## 2. 目标与非目标
 
@@ -52,7 +52,7 @@
 
 ## 5. 波次
 
-三个严格串行的波次（见 [overview.md](iktbxc-plans/overview.md)）：wave-1 [plan-a](iktbxc-plans/iktbxc-key-codec-plan-a.md)、wave-2 [plan-b](iktbxc-plans/iktbxc-view-plan-b.md)、wave-3 [plan-c](iktbxc-plans/iktbxc-cmdline-relocation-plan-c.md)。它们都涉及 `tests/test_architecture.py` 与 `.trae/rules/architecture-boundaries.md`，因此不能并行；每个波次以一次独立提交收尾，保留 `git mv` 重命名跟踪。
+三个严格串行的波次（见 [overview.md](naming-refactor-plans/overview.md)）：wave-1 [plan-a](naming-refactor-plans/naming-refactor-key-codec-plan-a.md)、wave-2 [plan-b](naming-refactor-plans/naming-refactor-view-plan-b.md)、wave-3 [plan-c](naming-refactor-plans/naming-refactor-cmdline-relocation-plan-c.md)。它们都涉及 `tests/test_architecture.py` 与 `.trae/rules/architecture-boundaries.md`，因此不能并行；每个波次以一次独立提交收尾，保留 `git mv` 重命名跟踪。
 
 ## 6. 验收
 
