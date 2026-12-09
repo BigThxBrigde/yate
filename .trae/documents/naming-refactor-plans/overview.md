@@ -1,14 +1,14 @@
 # IKTBXC 子计划总览（三个串行波次）
 
-主计划：[../iktbxc-plan.md](../iktbxc-plan.md)。事实：[../iktbxc-reference-inventory.md](../iktbxc-reference-inventory.md)，issue 文本：[../iktbxc-issue-notes.md](../iktbxc-issue-notes.md)。
+主计划：[../naming-refactor-plan.md](../naming-refactor-plan.md)。事实：[../naming-refactor-reference-inventory.md](../naming-refactor-reference-inventory.md)，issue 文本：[../iktbxc-issue-notes.md](../iktbxc-issue-notes.md)。
 
 ## 1. 子计划索引
 
 | 波次 | 子计划 | 主题 | 独立提交 |
 |---|---|---|---|
-| wave-1 | [iktbxc-key-codec-plan-a.md](iktbxc-key-codec-plan-a.md) | `keyproto/legacy.py` -> `key_codec.py` | `refactor(keyproto): rename legacy key codec to key_codec` |
-| wave-2 | [iktbxc-view-plan-b.md](iktbxc-view-plan-b.md) | `editor_components/editor.py` -> `view.py` | `refactor(editor-components): rename editor module to view` |
-| wave-3 | [iktbxc-cmdline-relocation-plan-c.md](iktbxc-cmdline-relocation-plan-c.md) | `flows/cmdline_completions.py` -> 根级 `cmdline_completions.py`（L1） | `refactor(architecture): relocate cmdline_completions out of flows` |
+| wave-1 | [naming-refactor-key-codec-plan-a.md](naming-refactor-key-codec-plan-a.md) | `keyproto/legacy.py` -> `key_codec.py` | `refactor(keyproto): rename legacy key codec to key_codec` |
+| wave-2 | [naming-refactor-view-plan-b.md](naming-refactor-view-plan-b.md) | `editor_components/editor.py` -> `view.py` | `refactor(editor-components): rename editor module to view` |
+| wave-3 | [naming-refactor-cmdline-relocation-plan-c.md](naming-refactor-cmdline-relocation-plan-c.md) | `flows/cmdline_completions.py` -> 根级 `cmdline_completions.py`（L1） | `refactor(architecture): relocate cmdline_completions out of flows` |
 
 ## 2. 波次表（严格串行）
 
@@ -51,7 +51,7 @@ flowchart LR
 - 无人值守会话：计划审批视为已授予；不提问/不审批；所有子代理使用 `bypassPermissions`。
 - `subagent-workflow.md` §一.3 禁止子代理编辑 `yate/` 产品源码，因此主代理在 `plan-executor` 脚本下执行全部三个波次，以本计划为唯一规范。仅评审步骤外包。
 - 每波：`git mv`（绝不删除+创建）-> 精确字符串编辑 -> 逐波验收命令 -> `git status --short` 复核 -> 按 §1 表主题提交一次 -> `git log --follow -- <new path>` 抽查。
-- 每波之后，[../iktbxc-plan.md](../iktbxc-plan.md) 中计划的收尾回填章节记录真实命令结果。
+- 每波之后，[../naming-refactor-plan.md](../naming-refactor-plan.md) 中计划的收尾回填章节记录真实命令结果。
 
 ## 5. 残余 grep 范围
 
@@ -106,7 +106,7 @@ flowchart LR
 | 2 | 0 | 37 | 0 | 121/121 · 1463/1463 | R2 + R11 红 1 / 绿 0 | `55aee7e` |
 | 3 | 0 | 37 | 0 | 121/121 · 1463/1463 | rank 红 1（2 条向上边）/ 绿 0 | `f3299a1` |
 
-评审：`code-review-expert` 0 阻塞项 / 1 严重 / 3 次要；记录见 [../../reviews/2026-11-07-iktbxc-naming-refactor.md](../../reviews/2026-11-07-iktbxc-naming-refactor.md)，修复计划见 [../iktbxc-review-fixes-plan.md](../iktbxc-review-fixes-plan.md)。M1（7 个一次性脚本）已删除，m2/m3 规则文本已修复，m1 延期；`stress_rapid_toggles` 时序 flake 依据 §二.7 在 `c9f5589` 中修复。
+评审：`code-review-expert` 0 阻塞项 / 1 严重 / 3 次要；记录见 [../../reviews/2026-11-07-iktbxc-naming-refactor.md](../../reviews/2026-11-07-iktbxc-naming-refactor.md)，修复计划见 [../naming-refactor-review-fixes-plan.md](../naming-refactor-review-fixes-plan.md)。M1（7 个一次性脚本）已删除，m2/m3 规则文本已修复，m1 延期；`stress_rapid_toggles` 时序 flake 依据 §二.7 在 `c9f5589` 中修复。
 
 收尾门禁（主代理，真实数字）：pyright `0 errors, 0 warnings`；`pytest -q -n auto` 退出 0；架构 37 点 退出 0；覆盖率 `TOTAL ... 93%`、`Total coverage: 92.84%`、`3395 passed, 10 skipped`，退出 0；冒烟 `1463/1463 checks`、`121/121 scenarios`，退出 0；`python -m yate --help` 退出 0；合并残余 grep 0 命中（退出 1）。
 

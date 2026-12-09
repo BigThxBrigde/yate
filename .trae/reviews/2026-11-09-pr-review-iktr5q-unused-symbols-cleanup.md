@@ -3,7 +3,7 @@
 > 模式：`review`（[`pr-review` skill](../skills/pr-review/SKILL.md) 默认模式，六维度 + 裁决）。
 > 基线 `master` `fb3c398`，范围整条分支 `master..HEAD`（35 文件，`+3009 / -57`），
 > 非单文件/片段。主计划
-> [`iktr5q-pr-review-plan.md`](../documents/iktr5q-pr-review-plan.md)。
+> [`unused-symbols-pr-review-plan.md`](../documents/unused-symbols-pr-review-plan.md)。
 > **AI 预评审，不合并、不推送；最终合流决策归人工评审者。**
 
 Overall: **APPROVE** — 0 BLOCKER / 0 MAJOR / 4 MINOR（2 项已修复，2 项登记待办）

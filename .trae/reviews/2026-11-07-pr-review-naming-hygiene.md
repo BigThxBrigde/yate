@@ -3,7 +3,7 @@
 > `pr-review` skill 的 `review` 模式：AI 预评审 + 人工决策，本文不代替合并决定。
 > 迭代方案：[naming-hygiene-pr-review-plan.md](../documents/naming-hygiene-pr-review-plan.md)；
 > 首轮评审：[2026-11-07-iktbxc-naming-refactor.md](2026-11-07-iktbxc-naming-refactor.md)；
-> 主方案：[iktbxc-plan.md](../documents/iktbxc-plan.md)。
+> 主方案：[naming-refactor-plan.md](../documents/naming-refactor-plan.md)。
 
 - 范围：merge-base `3e92532` → 评审起始 PR HEAD `38a918b`（48 文件 / +1641 / −65）；
   master `d53d238` 领先 47 提交；worktree `yate-naming-hygiene`，分支 `ref/naming-hygiene`。

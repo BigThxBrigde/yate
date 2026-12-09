@@ -2,7 +2,7 @@
 
 > 主代理代落盘：`code-review-expert` 本次运行无写盘工具，下列报告全文由其返回、
 > 主代理原样登记（2026-11-07 无人值守会话）。报告 §九「未解决项 1」已由本次代写闭环；
-> 其余未解决项保持原样登记，修复处置见 [iktbxc-review-fixes-plan.md](../documents/iktbxc-review-fixes-plan.md)。
+> 其余未解决项保持原样登记，修复处置见 [naming-refactor-review-fixes-plan.md](../documents/naming-refactor-review-fixes-plan.md)。
 
 - Worktree：`yate-naming-hygiene`，分支 `ref/naming-hygiene`，基线 `3e92532`（评审后按语义化命名要求重命名，仅同步元信息，评审结论与实测数字不变）
 - 评审范围：`3e615a9`（wave-1 key_codec 更名）、`55aee7e`（wave-2 view 更名）、`f3299a1`（wave-3 cmdline_completions 归位），`3e92532..f3299a1`（评审当时 HEAD）共 44 文件 / +1139 / −65；记录归档后 PR 又增加迭代波与命名同步提交，至 `38a918b` 为 48 文件 / +1641 / −65（订正见 §十一）

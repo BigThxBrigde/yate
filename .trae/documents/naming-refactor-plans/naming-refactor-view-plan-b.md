@@ -1,7 +1,7 @@
 # 波次 2 子计划 B：`editor_components/editor.py` -> `view.py`
 
-索引：[overview.md](overview.md) | 主计划：[../iktbxc-plan.md](../iktbxc-plan.md)
-事实：[../iktbxc-reference-inventory.md](../iktbxc-reference-inventory.md) §C。
+索引：[overview.md](overview.md) | 主计划：[../naming-refactor-plan.md](../naming-refactor-plan.md)
+事实：[../naming-refactor-reference-inventory.md](../naming-refactor-reference-inventory.md) §C。
 
 所有路径均相对仓库根（命令基准）。编辑前先读每个区域；不做盲目全局替换。`editor_view.py` 为**禁用**。
 

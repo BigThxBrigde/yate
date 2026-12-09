@@ -13,20 +13,20 @@
 
 | 子计划 | 修的条目 | 独占文件 |
 |---|---|---|
-| [fix-preview.md](fix-preview.md) | m5、m9 | `yate/editor_view/preview.py`、`yate/editor_view/palette.py`、`yate/editor_view/filemgr.py`、`tests/test_palette_preview.py` |
-| [fix-editor.md](fix-editor.md) | m8 | `yate/editor.py` |
-| [fix-navtest.md](fix-navtest.md) | m10 | `tests/test_filemgr.py`、`yate/editor_view/filemgr_keys.py`（见下方偏离记录） |
+| [pr-review-deferred-fixes-preview-plan-a.md](pr-review-deferred-fixes-preview-plan-a.md) | m5、m9 | `yate/editor_view/preview.py`、`yate/editor_view/palette.py`、`yate/editor_view/filemgr.py`、`tests/test_palette_preview.py` |
+| [pr-review-deferred-fixes-editor-plan-b.md](pr-review-deferred-fixes-editor-plan-b.md) | m8 | `yate/editor.py` |
+| [pr-review-deferred-fixes-navtest-plan-c.md](pr-review-deferred-fixes-navtest-plan-c.md) | m10 | `tests/test_filemgr.py`、`yate/editor_view/filemgr_keys.py`（见下方偏离记录） |
 
 三批文件集互不重叠。执行波次：
 
-- **Wave 1（并行 2 批）**：fix-preview ∥ fix-editor；
-- **Wave 2（串行 1 批）**：fix-navtest——必须在 Wave 1 全部落盘后执行，
+- **Wave 1（并行 2 批）**：preview ∥ editor；
+- **Wave 2（串行 1 批）**：navtest——必须在 Wave 1 全部落盘后执行，
   其 pilot 用例要跑在 m5/m9 改动后的 `filemgr.py` 上。
 
 **偏离记录（Wave 2，主代理裁决）**：m10 新用例先红命中真实产品缺陷——
 `filemgr_keys.py` 的 `nav(...)` 绑定裸参数无法被 Textual 解析，六键真实派发失败；
-主代理亲自修复该产品源码（参数加引号），文件归入 fix-navtest 批名下。
-证据链见 fix-navtest.md「执行偏离记录」。
+主代理亲自修复该产品源码（参数加引号），文件归入 navtest 批名下。
+证据链见 pr-review-deferred-fixes-navtest-plan-c.md「执行偏离记录」。
 
 禁止触碰上表之外的任何文件（评审记录本身不修改）。跑测试不受独占限制，
 改文件受。
