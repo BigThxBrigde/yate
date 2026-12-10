@@ -429,7 +429,7 @@ def test_restart_restores_tabs_active_and_viewstates(ws_root: Path) -> None:
     asyncio.run(first_run())
 
     async def restart() -> None:
-        app = YateApp()
+        app = YateApp(config=YateConfig(session_restore=True))
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
             await pilot.pause()
@@ -467,7 +467,7 @@ def test_restore_skips_missing_files_with_warning_and_no_blank_leaf(
 
     async def restart() -> None:
         with _flow_warnings() as messages:
-            app = YateApp()
+            app = YateApp(config=YateConfig(session_restore=True))
             async with app.run_test(size=(100, 30)) as pilot:
                 await pilot.pause()
                 await pilot.pause()
@@ -493,7 +493,7 @@ def test_restore_corrupt_json_starts_pristine(ws_root: Path) -> None:
 
     async def scenario() -> None:
         with _rejections():
-            app = YateApp()
+            app = YateApp(config=YateConfig(session_restore=True))
             async with app.run_test(size=(100, 30)) as pilot:
                 await pilot.pause()
                 await pilot.pause()
@@ -650,7 +650,7 @@ def test_restore_does_not_rewrite_recent_order(ws_root: Path) -> None:
     )
 
     async def scenario() -> None:
-        app = YateApp()
+        app = YateApp(config=YateConfig(session_restore=True))
         async with app.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
             await pilot.pause()
@@ -1028,7 +1028,7 @@ def test_restore_applies_the_saved_explorer_state(ws_root: Path) -> None:
             await _open(app, pilot, ws_root / "a.py")
             app.editor.session_flows.save_default_session()
 
-        app2 = YateApp(target=None)  # plain launch: the restore runs
+        app2 = YateApp(config=YateConfig(session_restore=True), target=None)
         async with app2.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
             ed = app2.editor
@@ -1068,10 +1068,11 @@ def test_restore_without_explorer_field_keeps_the_live_flag(ws_root: Path) -> No
         payload.pop("explorer_visible", None)
         data_store.write_text(slot, json.dumps(payload))
 
-        app2 = YateApp(target=None)
+        app2 = YateApp(config=YateConfig(session_restore=True), target=None)
         async with app2.run_test(size=(100, 30)) as pilot:
             await pilot.pause()
             ed = app2.editor
+            assert ed.restore_session_on_mount
             assert [
                 d.path.name if d.path else None for d in ed.session.docs
             ] == ["a.py"]
@@ -1082,6 +1083,32 @@ def test_restore_without_explorer_field_keeps_the_live_flag(ws_root: Path) -> No
             ed.toggle_explorer()
             assert ed.explorer_visible is True
             assert ed.explorer_tree.display is True
+
+    asyncio.run(scenario())
+
+
+def test_plain_launch_does_not_restore_by_default(ws_root: Path) -> None:
+    """``session_restore`` defaults off: a plain launch ignores the slot.
+
+    The exit-time save keeps running (``session_persist``), so opting in
+    later restores the last exit state; the default stays a pristine
+    welcome page.
+    """
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _open(app, pilot, ws_root / "a.py")
+            app.editor.session_flows.save_default_session()
+
+        app2 = YateApp(target=None)  # default config: restore is opt-in
+        async with app2.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            ed = app2.editor
+            assert not ed.restore_session_on_mount
+            assert [d.path for d in ed.session.docs] == [None]
+            assert ed.session.welcome_visible is True
 
     asyncio.run(scenario())
 

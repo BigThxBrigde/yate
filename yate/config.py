@@ -191,6 +191,12 @@ class YateConfig:
     #: yaterc).  On by default: exit saves the default slot and startup
     #: restores it; explicit :mksession / :loadsession keep working when off.
     session_persist: bool = True
+    #: Restore the default session slot on a plain startup
+    #: (``session_restore = True``).  Default off: a plain launch opens the
+    #: pristine welcome page, and ``:loadsession`` / an explicit target stay
+    #: the ways into a session.  Exit-time saving keeps following
+    #: ``session_persist``, so opting in later restores the last exit state.
+    session_restore: bool = False
     #: Capacity of the most-recently-used file list (``mru_size = 100``).
     #: Bounded 0..500; 0 disables MRU tracking and the Ctrl+P recent group.
     mru_size: int = 100
@@ -562,6 +568,17 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         invalid_message="session_persist must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="session_persist must be True or False, got {value!r}",
         summary="session_persist=on|off",
+    ),
+    OptionSpec(
+        name="session_restore",
+        aliases=(),
+        rc_visible=True,
+        settable=True,
+        kind="bool",
+        domain=None,
+        invalid_message="session_restore must be on|off (true/false/1/0/yes/no accepted)",
+        invalid_message_fmt="session_restore must be True or False, got {value!r}",
+        summary="session_restore=on|off",
     ),
     OptionSpec(
         name="mru_size",

@@ -174,6 +174,16 @@ def _apply_session_persist(editor: Editor, value: object) -> None:
     editor.message(f"session persistence {'on' if enabled else 'off'}", kind="ok")
 
 
+def _apply_session_restore(editor: Editor, value: object) -> None:
+    """Apply ``:set session_restore`` (the startup gate reads it per launch)."""
+    enabled = cast(bool, value)
+    editor.config.session_restore = enabled
+    editor.message(
+        f"startup session restore {'on' if enabled else 'off'} (next launch)",
+        kind="ok",
+    )
+
+
 def _apply_mru_size(editor: Editor, value: object) -> None:
     """Apply ``:set mru_size`` (trim the in-memory list immediately)."""
     size = cast(int, value)
@@ -197,6 +207,7 @@ SET_APPLY.update(
     git_enable=_apply_git_enable,
     git_poll_interval=_apply_git_poll_interval,
     session_persist=_apply_session_persist,
+    session_restore=_apply_session_restore,
     mru_size=_apply_mru_size,
 )
 

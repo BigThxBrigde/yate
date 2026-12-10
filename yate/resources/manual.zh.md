@@ -862,15 +862,17 @@ quickfix 跳转记录一条跳转列表条目，`<alt-left>` / `<alt-right>` 可
 
 ### 8.2 会话持久化
 
-yate 在退出时保存会话，并在下次启动时恢复：
+yate 在退出时保存会话；启动恢复需显式开启：
 
 - 退出时，打开的标签、窗格树与每个窗格的视图状态（光标、anchor、滚动）
-  写入 `~/.yate/data/sessions/default.json`（默认槽）；启动时自动恢复该槽。
+  写入 `~/.yate/data/sessions/default.json`（默认槽）。
   `:mksession NAME` / `:loadsession NAME` 保存的命名会话位于同目录的
   `sessions/<NAME>.json`；不带 NAME 调用同一命令可直接保存 / 载入默认槽
   （`session_persist` 关闭时仍然可用）。
-- 自动保存 / 恢复由 `session_persist` 选项控制（默认开启）；设为
-  `session_persist = False` 后仅显式会话命令可用。
+- 退出时的自动保存由 `session_persist` 选项控制（默认开启）；设为
+  `session_persist = False` 后不保存。启动时的自动恢复为可选：
+  设 `session_restore = True` 后，无参数启动才会重开上次会话；
+  默认是干净的欢迎页。
 - 命令行显式目标优先于自动恢复：文件路径参数、`--hex FILE`、`--diff FILES`
   与 `--file-manager` 都会跳过自动恢复。损坏的快照记录 warning 后忽略；
   快照中已不存在的路径跳过并给出 warning。

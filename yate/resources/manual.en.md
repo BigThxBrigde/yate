@@ -946,13 +946,15 @@ yate saves the session on exit and restores it at the next start:
 
 - On exit the open tabs, the pane tree and each pane's view state (cursor,
   anchor, scroll) are written to `~/.yate/data/sessions/default.json` (the
-  default slot); at startup that slot is restored automatically. Named
+  default slot). Named
   sessions from `:mksession NAME` / `:loadsession NAME` live next to it as
   `sessions/<NAME>.json`; the same commands without NAME save and restore the
   default slot directly (even with `session_persist` off).
-- The automatic save/restore pair is controlled by the `session_persist`
-  option (on by default); with `session_persist = False` only the explicit
-  session commands work.
+- The exit-time save is controlled by the `session_persist` option (on by
+  default); with `session_persist = False` nothing is saved. The startup
+  restore is opt-in: set `session_restore = True` to have a plain startup
+  (no path arguments) reopen the last session; the default is a pristine
+  welcome page.
 - An explicit command-line target wins over the automatic restore: a file
   path argument, `--hex FILE`, `--diff FILES` and `--file-manager` all skip
   it. A corrupt snapshot is reported as a warning and ignored; snapshot

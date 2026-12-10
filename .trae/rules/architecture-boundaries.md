@@ -465,8 +465,11 @@ memo 化，渲染行只做集合成员查询））、
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1258 |
    | `editor.py` | 1008 |
-   | `commands.py` | 858 |
+   | `commands.py` | 869 |
 
+   - 2026-12-10 session-optin-restore re-measure 869 lines
+     (`commands.py`: `_apply_session_restore` applier + SET_APPLY entry;
+     与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
    - 2026-12-10 session-bugfix re-measure 1008 lines
      (`editor.py`: `refresh_explorer_chrome` / `set_explorer_visible`
      restore-time explorer-chrome seams; 与 `tests/test_architecture.py`

@@ -75,7 +75,8 @@ vim 的 `~/.vimrc` → `./.vimrc` 规则一致）：
 | `wrap` | `bool` | `False` | `True` / `False`（经 `:set` 时也接受 `on`/`off`、`1`/`0`、`yes`/`no`） | 软换行显示开关：长行按视口宽度以显示单元格折行（tab 展开、宽字符整字不拆）；续行行号槽留空；诊断仍按逻辑行显示。只影响显示——不改 buffer 文本、撤销历史与文件字节；横向滚动仅在 wrap off 时生效。会话内可用 `:set wrap=on|off` 或 `Alt+Z` 切换。非法取值被拒绝 |
 | `git_enable` | `bool` | `True` | `True` / `False` | 被动 git 集成总开关：状态栏显示分支名与干净/脏标记，gutter 标注行级变更，文件树按 git 状态着色。非 git 目录下轮询静默降级，非 git 用户无感知。非法取值被拒绝 |
 | `git_poll_interval` | `int` | `3` | `1`–`300` 的整数（布尔/浮点/字符串被拒绝） | 两次 git status 轮询的间隔秒数；上限即子进程产生频率上限。启动时读取——改动需重启生效 |
-| `session_persist` | `bool` | `True` | `True` / `False` | 会话持久化总开关：同时控制退出时的自动保存与启动时的自动恢复。`False` 两者皆关闭；显式 `:mksession` / `:loadsession` 仍可用。非布尔值被拒绝 |
+| `session_persist` | `bool` | `True` | `True` / `False` | 会话持久化总开关：控制退出时的自动保存（配合 `session_restore` 才有启动恢复）。`False` 关闭保存；显式 `:mksession` / `:loadsession` 仍可用。非布尔值被拒绝 |
+| `session_restore` | `bool` | `False` | `True` / `False` | 无参数启动时自动恢复上次会话。默认关闭：普通启动显示干净的欢迎页；`:loadsession` 与目录/文件参数不受影响。非布尔值被拒绝 |
 | `mru_size` | `int` | `100` | `0`–`500` 的整数（布尔/浮点/字符串被拒绝） | 最近文件（MRU）列表容量；`0` 禁用最近文件记录与 Ctrl+P 最近文件分组 |
 | `language_servers` | `list[dict]` | 无 | 见[下文](#声明式语言服务器language_servers) | 声明式注册 LSP 语言服务器；打开匹配文件时自动激活，无需写扩展 |
 | `screen_saver` | `dict` | 见[下文](#空闲屏保screen_saver) | 含 `enable` / `interval` / `switch` / `dist_*_bound` / `characters` 键的 dict | 空闲屏保设置，见[下文](#空闲屏保screen_saver) |

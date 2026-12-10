@@ -160,8 +160,9 @@ class YateApp(App[None]):
         self._report_unknown_screen_saver_characters()
 
         # Issue section 3 (goal 2): the default-slot auto-restore only runs
-        # for a plain startup; an explicit path or a CLI mode (--diff/--hex/
-        # --file-manager) takes precedence. The editor still loads the MRU
+        # for a plain startup AND only when the user opted in
+        # (``session_restore``); an explicit path or a CLI mode (--diff/--hex/
+        # --file-manager) takes precedence.  The editor still loads the MRU
         # list on the skipped path, so the exit-time save never loses
         # persisted entries.
         restore_session = (
@@ -169,6 +170,7 @@ class YateApp(App[None]):
             and diff_files is None
             and hex_file is None
             and file_manager_dir is None
+            and self.config.session_restore
         )
         self.editor = Editor(
             self,

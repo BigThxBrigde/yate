@@ -91,6 +91,12 @@ use_spaces = True
 #
 # session_persist = True
 
+# True to reopen the last session automatically on a plain startup (no path
+# arguments). Default off: a plain launch opens the pristine welcome page;
+# :loadsession and explicit targets are unaffected.
+#
+# session_restore = False
+
 # Capacity of the most-recently-used file list (0-500). Recent files power
 # the :recent panel and the Ctrl+P "Recent files" group; 0 disables the
 # tracking entirely.

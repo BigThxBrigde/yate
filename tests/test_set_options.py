@@ -380,6 +380,21 @@ def test_set_session_persist_invalid_value_warns() -> None:
     assert editor.config.session_persist is True
 
 
+def test_set_session_restore_off_and_on() -> None:
+    """``:set session_restore=`` flips the startup-restore opt-in."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("session_restore=on")
+    assert editor.config.session_restore is True
+    assert any("startup session restore on" in text for text, _ in editor.notes)
+
+    entry.func("session_restore=off")
+    assert editor.config.session_restore is False
+    assert any("startup session restore off" in text for text, _ in editor.notes)
+
+
 def test_set_usage_lists_new_options() -> None:
     """The bare ``:set`` usage line includes the two session options."""
     registry, editor = _set_driver()
