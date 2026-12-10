@@ -175,7 +175,9 @@ yate's layout mimics VS Code, top to bottom:
   empty. The welcome page appears once at startup:
   typing into it or creating a buffer with `:enew` (and the "new empty
   buffer" action) dismisses it, and it never comes back when switching tabs;
-  run `:welcome` to show it again (on an empty unnamed buffer).
+  run `:welcome` to show it again -- it switches to a fresh empty unnamed
+  buffer first when the active document is a file, so the command always
+  lands on the welcome screen.
 
 ### 3.5 Input assist
 

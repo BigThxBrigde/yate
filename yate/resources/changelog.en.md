@@ -42,6 +42,8 @@
 
 ### Bug Fixes
 
+- restore the explorer chrome with the session and land :welcome on the page ([`b13bcd33`](https://gitee.com/jermaine/yate/commit/b13bcd33))
+
 - clear stale search results on empty batches ([`69016a8`](https://gitee.com/jermaine/yate/commit/69016a84ea65d30d6a7fe56e7c33f5476860b644))
 - skip drive-escaped diagnostic echo on POSIX tmp roots ([`b97a695`](https://gitee.com/jermaine/yate/commit/b97a695c100b266ad8117c5b22cf30f407a54d37))
 - resolve the TemporaryDirectory root before running scenarios ([`ecc3ef1`](https://gitee.com/jermaine/yate/commit/ecc3ef1b80982a3c41990ff5856580116a4438d5))
