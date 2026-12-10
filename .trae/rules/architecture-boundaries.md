@@ -465,8 +465,12 @@ memo 化，渲染行只做集合成员查询））、
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1258 |
    | `editor.py` | 1008 |
-   | `commands.py` | 869 |
+   | `commands.py` | 870 |
 
+   - 2026-12-11 multi-dim-review wave-1 re-measure 870 splitlines
+     (`commands.py`: `from functools import partial` import for
+     `_loadsession` coroutine-function payload;
+     与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
    - 2026-12-10 session-optin-restore re-measure 869 lines
      (`commands.py`: `_apply_session_restore` applier + SET_APPLY entry;
      与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。

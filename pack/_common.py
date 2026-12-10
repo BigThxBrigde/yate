@@ -165,7 +165,7 @@ def collect(specpath: str) -> SpecInputs:
     # yate.diagnostics): whatever pyproject lists without an extra marker
     # ships its dist-info, so a new core dep never needs a spec edit;
     # duplicate datas entries are deduplicated by PyInstaller.
-    yate_datas: list[Any] = list(hooks.copy_metadata("yate"))  # noqa: Any
+    yate_datas: list[Any] = list(hooks.copy_metadata("yate"))  # noqa: Any - PyInstaller has no type stubs
     dist_meta = importlib.import_module("yate.dist_meta")
     for core_pkg in sorted(dist_meta.requirement_groups().get("core", {}).values()):
         yate_datas += hooks.copy_metadata(core_pkg)
