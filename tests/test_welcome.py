@@ -170,3 +170,16 @@ def test_welcome_rows_cache_key_includes_data_snapshot() -> None:
     )
     assert changed is not first
     assert len(cache) == 2
+
+
+def test_welcome_rows_cache_evicts_oldest_beyond_cap() -> None:
+    """pr-review round 4 N2: snapshot churn must not grow the cache forever."""
+    t = theme.active()
+    cache = _cache()
+    oldest = welcome_rows(t, False, cache, _data())
+    for i in range(20):
+        welcome_rows(t, False, cache, WelcomeData(sessions=(f"s{i}",), files=()))
+    assert len(cache) == 16
+    assert (t.name, False, _data()) not in cache  # oldest key evicted
+    # the evicted rows rebuild on the next request (no stale identity)
+    assert welcome_rows(t, False, cache, _data()) is not oldest

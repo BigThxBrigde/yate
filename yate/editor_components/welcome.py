@@ -19,7 +19,7 @@ from yate import __version__
 
 from yate.editor_components import theme
 
-# ``editor.py`` imports the private ``_WelcomeRow`` alias for its cache
+# ``view.py`` imports the private ``_WelcomeRow`` alias for its cache
 # annotation; listing it in ``__all__`` keeps pyright's reportPrivateUsage
 # quiet (same pattern as the wave-a private registry re-exports).
 __all__ = ["WelcomeData", "_WelcomeRow", "render_welcome_row", "welcome_rows"]
@@ -41,6 +41,10 @@ _WelcomeRow = list[tuple[str, str | None, bool, bool]]
 #: Display cap for the recent-sessions / recent-files sections (5 rows each;
 #: ``mru_size`` defaults to 100, so the MRU side must be sliced here).
 _RECENT_SHOW = 5
+
+#: FIFO cap for the caller-owned rows cache: each changed data snapshot
+#: would otherwise leave a dead entry behind (pr-review round 4, N2).
+_CACHE_MAX = 16
 
 
 class WelcomeData(NamedTuple):
@@ -68,12 +72,17 @@ def welcome_rows(
     rebuild the rows each time.  A theme or keymap switch changes the cache
     key and forces a rebuild, and so does a *data* change (the snapshot is
     probed at most 1 Hz by the host view, sessions/files sections included
-    in the key keep a stale list from outliving its probe).
+    in the key keep a stale list from outliving its probe).  The cache is
+    capped: each snapshot change would otherwise leave a dead entry behind,
+    so when the cap is exceeded the oldest keys are evicted FIFO and the
+    affected rows rebuild on the next request.
     """
     key = (t.name, vim_keys, data)
     cached = cache.get(key)
     if cached is not None:
         return cached
+    while len(cache) >= _CACHE_MAX:
+        del cache[next(iter(cache))]
     rows: list[_WelcomeRow] = [
         [],  # row 0: keep the cursor line blank
     ]
