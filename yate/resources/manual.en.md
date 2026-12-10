@@ -959,6 +959,10 @@ yate saves the session on exit and restores it at the next start:
   path argument, `--hex FILE`, `--diff FILES` and `--file-manager` all skip
   it. A corrupt snapshot is reported as a warning and ignored; snapshot
   paths that no longer exist are skipped with a warning.
+- Snapshots also record the explorer sidebar state. The startup restore
+  applies it as saved; a named `:loadsession` never hides the sidebar,
+  though — it may only reveal it, so loading a slot cannot collapse a
+  file tree you have open.
 - Snapshots store file paths and view state only — never unsaved buffer
   content, so `:q` keeps blocking on unsaved changes exactly as before.
 - The most-recently-used file list is kept next to the slots in

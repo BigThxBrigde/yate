@@ -296,6 +296,9 @@ class SessionFlows:
         A missing, damaged or refused slot keeps the current session intact
         (issue 4.4): the teardown only runs once the snapshot decoded.  The
         restore ends with the same widget rebuild the startup path uses.
+        A named load never hides the explorer: a slot captured from an
+        explorer-hidden run must not collapse a sidebar the user opened in
+        the live session (revealing one stays allowed).
         """
         if not is_valid_session_name(name):
             self._message(f"invalid session name: {name}", "warn")
@@ -316,6 +319,10 @@ class SessionFlows:
             self._message(f"cannot load session: {name}", "warn")
             return
         self._teardown_current_session(keep=prepared.opened)
+        # Only a snapshot that says visible may touch the sidebar flag;
+        # ``False``/``None`` degrade to "keep the live flag" (never hide).
+        if prepared.explorer_visible is not True:
+            prepared = prepared._replace(explorer_visible=None)
         if self._apply_restore(prepared):
             await self._reconcile(self._panes.active)
             self._panes.apply_doc(self._panes.active)

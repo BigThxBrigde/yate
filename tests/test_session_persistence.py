@@ -1087,6 +1087,33 @@ def test_restore_without_explorer_field_keeps_the_live_flag(ws_root: Path) -> No
     asyncio.run(scenario())
 
 
+def test_loadsession_never_hides_the_explorer(ws_root: Path) -> None:
+    """A named load must not collapse a sidebar the user opened.
+
+    The slot was captured from an explorer-hidden run (file launch saves
+    ``explorer_visible: false``); loading it after the user revealed the
+    sidebar keeps it visible.  Only a snapshot that says visible may flip
+    the flag, and only towards showing.
+    """
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root / "a.py")  # file launch: explorer hidden
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            flows = app.editor.session_flows
+            flows.save_named_session("demo")
+            app.editor.toggle_explorer()
+            assert app.editor.explorer_visible is True
+            await flows.load_named_session("demo")
+            assert [d.path.name if d.path else None for d in
+                    app.editor.session.docs] == ["a.py"]
+            assert app.editor.explorer_visible is True
+            assert app.editor.explorer_tree.display is True
+            assert app.editor.sidebar.display is True
+
+    asyncio.run(scenario())
+
+
 def test_plain_launch_does_not_restore_by_default(ws_root: Path) -> None:
     """``session_restore`` defaults off: a plain launch ignores the slot.
 
