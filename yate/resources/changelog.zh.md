@@ -6,6 +6,7 @@
 
 ### 新功能
 
+- 启动自动恢复会话改为可选（`session_restore`，默认关闭） ([`b05f9c4a`](https://gitee.com/jermaine/yate/commit/b05f9c4a))
 - 欢迎页列出命名会话与最近打开的文件 ([`e2e343f5`](https://gitee.com/jermaine/yate/commit/e2e343f5))
 - feed diagnostics search and references into results [缺中文] ([`ed7c32c`](https://gitee.com/jermaine/yate/commit/ed7c32c74478ce79fb3ac98bbfd390b8445fac79))
 - wire docked flow and key actions [缺中文] ([`58b47bd`](https://gitee.com/jermaine/yate/commit/58b47bdb45baf0c3bea56b204cc448d4a5d485b6))

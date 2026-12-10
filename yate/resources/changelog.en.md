@@ -6,6 +6,7 @@
 
 ### Features
 
+- make startup session restore opt-in (`session_restore`, default off) ([`b05f9c4a`](https://gitee.com/jermaine/yate/commit/b05f9c4a))
 - list named sessions and recent files on the welcome page ([`e2e343f5`](https://gitee.com/jermaine/yate/commit/e2e343f5))
 - feed diagnostics search and references into results ([`ed7c32c`](https://gitee.com/jermaine/yate/commit/ed7c32c74478ce79fb3ac98bbfd390b8445fac79))
 - wire docked flow and key actions ([`58b47bd`](https://gitee.com/jermaine/yate/commit/58b47bdb45baf0c3bea56b204cc448d4a5d485b6))
