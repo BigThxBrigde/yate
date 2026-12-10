@@ -17,7 +17,7 @@ import logging
 from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import override
+from typing import cast, override
 
 import pytest
 from textual.pilot import Pilot
@@ -26,6 +26,8 @@ from yate.app import YateApp
 from yate.config import YateConfig
 from yate.editor_components.modals import OutputScreen
 from yate.editor_components.palette import PaletteScreen
+from yate.flows.session_flows import SESSIONS_DIR
+from yate.services import data_store
 from yate.editor_core.document import Document
 from yate.services import data_store
 from yate.services.events import DocumentClosed, EditorEvent
@@ -105,6 +107,7 @@ def _snapshot() -> SessionSnapshot:
         docs=("src/a.py", "src/b.py", "README.md"),
         active=1,
         active_leaf=2,
+        explorer_visible=True,
         tree=SplitSpec(
             axis="horizontal",
             sizes=[0.4, 0.6],
@@ -163,6 +166,7 @@ def test_encode_decode_roundtrip_preserves_snapshot() -> None:
     assert restored.docs == snapshot.docs
     assert restored.active == snapshot.active
     assert restored.active_leaf == snapshot.active_leaf
+    assert restored.explorer_visible == snapshot.explorer_visible
     assert restored.tree == snapshot.tree
     # The anchor=None / anchor=(3, 5) states survive as the same quadruples.
     assert isinstance(restored.tree, SplitSpec)
@@ -221,6 +225,24 @@ def test_decode_snapshot_missing_workspace_root_tolerated() -> None:
     assert restored is not None
     assert restored.workspace_root is None
     assert restored.docs == ("src/a.py", "src/b.py")
+
+
+def test_decode_snapshot_missing_explorer_visible_tolerated() -> None:
+    """A pre-field snapshot (no ``explorer_visible`` key) reads as ``None``."""
+    payload = _payload()
+    assert "explorer_visible" not in payload
+    restored = decode_snapshot(json.dumps(payload))
+    assert restored is not None
+    assert restored.explorer_visible is None
+
+
+def test_decode_snapshot_non_bool_explorer_visible_rejected() -> None:
+    """A non-boolean ``explorer_visible`` rejects with one warning."""
+    with _rejections() as messages:
+        payload = _payload(explorer_visible="yes")
+        assert decode_snapshot(json.dumps(payload)) is None
+    assert len(messages) == 1
+    assert messages[0].startswith("session snapshot rejected")
 
 
 def test_decode_snapshot_out_of_range_active_clamped() -> None:
@@ -986,5 +1008,123 @@ def test_welcome_page_lists_slots_and_recent_files(ws_root: Path) -> None:
             assert "recent files" in rendered
             assert "b.py" in rendered
             assert "a.py" in rendered
+
+    asyncio.run(scenario())
+
+
+def test_restore_applies_the_saved_explorer_state(ws_root: Path) -> None:
+    """Explorer chrome round-trips (flag + widgets stay in sync).
+
+    Regression for the two-press ``:explorer`` bug: the restore used to
+    swap the workspace root without re-syncing the sidebar, leaving
+    ``display`` trailing the flag so the first toggle flipped the flag
+    with nothing to show on screen.
+    """
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root)  # dir launch: explorer starts visible
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _open(app, pilot, ws_root / "a.py")
+            app.editor.session_flows.save_default_session()
+
+        app2 = YateApp(target=None)  # plain launch: the restore runs
+        async with app2.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            ed = app2.editor
+            assert ed.restore_session_on_mount
+            assert [
+                d.path.name if d.path else None for d in ed.session.docs
+            ] == ["a.py"]
+            assert ed.explorer_visible is True
+            assert ed.explorer_tree.display is True
+            assert ed.sidebar.display is True
+            # flag and display move together: one toggle = one state flip
+            ed.toggle_explorer()
+            assert ed.explorer_visible is False
+            assert ed.explorer_tree.display is False
+
+    asyncio.run(scenario())
+
+
+def test_restore_without_explorer_field_keeps_the_live_flag(ws_root: Path) -> None:
+    """A pre-field snapshot (``explorer_visible: null``) keeps the flag."""
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _open(app, pilot, ws_root / "a.py")
+            app.editor.session_flows.save_default_session()
+
+        # Hand-strip the new field: an older yate wrote no such key.  This
+        # runs AFTER the first app exits -- its unmount auto-save would
+        # otherwise write the field right back.
+        slot = f"{SESSIONS_DIR}/default.json"
+        payload = cast(
+            dict[str, object],
+            json.loads(data_store.read_text(slot) or "{}"),
+        )
+        payload.pop("explorer_visible", None)
+        data_store.write_text(slot, json.dumps(payload))
+
+        app2 = YateApp(target=None)
+        async with app2.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            ed = app2.editor
+            assert [
+                d.path.name if d.path else None for d in ed.session.docs
+            ] == ["a.py"]
+            # Plain launch starts hidden; the restore must not touch it.
+            assert ed.explorer_visible is False
+            assert ed.explorer_tree.display is False
+            # One toggle reveals it: flag and widgets stay in sync.
+            ed.toggle_explorer()
+            assert ed.explorer_visible is True
+            assert ed.explorer_tree.display is True
+
+    asyncio.run(scenario())
+
+
+def test_welcome_command_switches_to_an_empty_buffer(ws_root: Path) -> None:
+    """``:welcome`` on a file doc lands on the page, not just the message."""
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            await _open(app, pilot, ws_root / "a.py")
+            ed = app.editor
+            docs_before = len(ed.session.docs)
+            ed.document_flows.show_welcome()
+            await pilot.pause()
+            doc = ed.session.docs[ed.session.index]
+            assert doc.path is None  # fresh empty unnamed buffer
+            assert len(ed.session.docs) == docs_before + 1
+            view = ed.panes.active_view
+            assert view is not None
+            # The welcome banner renders on the switched-to buffer.
+            assert "██╗" in view.render_line(1).text
+
+    asyncio.run(scenario())
+
+
+def test_welcome_command_on_empty_buffer_adds_no_buffer(ws_root: Path) -> None:
+    """``:welcome`` with the seed doc active changes nothing but the flag."""
+
+    async def scenario() -> None:
+        app = YateApp(target=ws_root)
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            ed = app.editor
+            docs_before = len(ed.session.docs)
+            ed.document_flows.show_welcome()
+            await pilot.pause()
+            assert len(ed.session.docs) == docs_before
+            assert ed.session.welcome_visible is True
+            view = ed.panes.active_view
+            assert view is not None
+            # The welcome banner renders on the seed buffer.
+            assert "██╗" in view.render_line(1).text
 
     asyncio.run(scenario())

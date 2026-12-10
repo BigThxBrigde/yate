@@ -94,6 +94,9 @@ class SessionSnapshot:
     #: Active window as an index into the tree's ``leaves()`` order.
     active_leaf: int
     tree: NodeSpec
+    #: Explorer sidebar state at capture time; ``None`` when the snapshot
+    #: predates the field (decode tolerance) -- the live flag is kept then.
+    explorer_visible: bool | None = None
 
 
 # ------------------------------------------------------------- session names
@@ -127,6 +130,7 @@ def encode_snapshot(snapshot: SessionSnapshot) -> str:
         "active": snapshot.active,
         "active_leaf": snapshot.active_leaf,
         "tree": _encode_tree(snapshot.tree),
+        "explorer_visible": snapshot.explorer_visible,
     }
     return json.dumps(payload)
 
@@ -213,6 +217,17 @@ def _decode_snapshot(text: str) -> SessionSnapshot:
             )
         workspace_root = root_value
 
+    # Same tolerance as workspace_root: a missing key reads as None (the
+    # snapshot predates the field) and the live flag is kept on restore.
+    explorer_visible: bool | None = None
+    if "explorer_visible" in payload:
+        flag_value = payload["explorer_visible"]
+        if not isinstance(flag_value, bool):
+            raise ValueError(
+                f"explorer_visible must be a boolean or null, got {flag_value!r}"
+            )
+        explorer_visible = flag_value
+
     tree = _decode_tree(payload["tree"], len(docs))
     # Out-of-range indexes clamp into the legal range instead of rejecting;
     # the tree (and therefore the leaf count) is already valid at this point.
@@ -225,6 +240,7 @@ def _decode_snapshot(text: str) -> SessionSnapshot:
         active=active,
         active_leaf=active_leaf,
         tree=tree,
+        explorer_visible=explorer_visible,
     )
 
 

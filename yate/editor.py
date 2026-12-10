@@ -986,6 +986,21 @@ class Editor:
         self.explorer_visible = True
         self.sync_explorer_visibility()
 
+    def refresh_explorer_chrome(self) -> None:
+        """Refresh the tree AND re-sync the sidebar after a root change.
+
+        The session restore swaps the workspace root without a toggle; a
+        tree-only refresh would leave ``display`` trailing the flag and the
+        next ``:explorer`` toggle would need two presses to recover.
+        """
+        self.explorer_tree.refresh_tree()
+        self.sync_explorer_visibility()
+
+    def set_explorer_visible(self, flag: bool) -> None:
+        """Restore the snapshot's explorer state (flag + widgets in sync)."""
+        self.explorer_visible = flag
+        self.sync_explorer_visibility()
+
     def sync_explorer_visibility(self) -> None:
         """Apply the explorer visibility to the sidebar widgets."""
         visible = self.explorer_visible and self.workspace.root is not None

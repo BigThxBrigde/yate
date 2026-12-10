@@ -385,7 +385,25 @@ class DocumentFlows:
         self._refresh_ui()
 
     def show_welcome(self) -> None:
-        """Re-enable the welcome page (``:welcome``)."""
+        """``:welcome``: show the welcome page, switching buffers if needed.
+
+        The page renders on an empty unnamed buffer only; with a file (or
+        edited buffer) active the bare flag enable would print the message
+        and change nothing on screen, so land on a fresh empty buffer first
+        (``show=False``: the internal replacement must not dismiss the page
+        or print the ``:enew`` message -- the explicit enable below owns
+        both).
+        """
+        doc = self.session.doc
+        buf = doc.buffer
+        eligible = (
+            doc.path is None
+            and not doc.modified
+            and buf.line_count == 1
+            and buf.lines[0] == ""
+        )
+        if not eligible:
+            self.new_buffer(show=False)
         self.session.welcome_visible = True
         self._refresh_ui()
         self._message("welcome page enabled", "info")

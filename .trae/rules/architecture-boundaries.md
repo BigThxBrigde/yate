@@ -464,9 +464,13 @@ memo 化，渲染行只做集合成员查询））、
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1258 |
-   | `editor.py` | 993 |
+   | `editor.py` | 1008 |
    | `commands.py` | 858 |
 
+   - 2026-12-10 session-bugfix re-measure 1008 lines
+     (`editor.py`: `refresh_explorer_chrome` / `set_explorer_visible`
+     restore-time explorer-chrome seams; 与 `tests/test_architecture.py`
+     的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
    - 2026-12-09 welcome-recents plan-a re-measure 968 lines
      (`view.py`: `welcome_data` provider 注入端点、1Hz 节流的
      `_welcome_snapshot`、`render_line` / `_welcome_lines` 双调用点传数、

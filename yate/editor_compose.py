@@ -274,6 +274,12 @@ def _open_startup_target(ed: yate.editor.Editor, target: str | Path | None) -> N
         # :explorer reveals it later). With no argument the workspace
         # root is None and the explorer stays hidden regardless.
         ed.explorer_visible = kind == "dir"
+    else:
+        # Plain startup: hidden until a workspace root exists. Leaving the
+        # compose-time ``True`` here would desync the flag from the mount
+        # sync (root is still None -> display False) and a session restore
+        # then needs two :explorer presses to recover.
+        ed.explorer_visible = False
     if not ed.session.docs:
         ed.session.new_buffer()
 
@@ -506,7 +512,9 @@ def _build_session_flows(ed: yate.editor.Editor) -> None:
         panes=ed.panes,
         reconcile=ed.pane_host.reconcile,
         close_documents=ed.documents_closed,
-        refresh_explorer=ed.explorer_tree.refresh_tree,
+        refresh_explorer=ed.refresh_explorer_chrome,
+        read_explorer_visible=lambda: ed.explorer_visible,
+        set_explorer_visible=ed.set_explorer_visible,
         message=ed.message,
     )
     # The subscribe thunk rides the flow so the unmount teardown chain can

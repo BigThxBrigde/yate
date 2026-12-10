@@ -58,6 +58,8 @@ class _PreparedRestore(NamedTuple):
     tree: NodeSpec
     active_leaf: int
     active: int
+    #: Snapshot's explorer sidebar state; ``None`` keeps the live flag.
+    explorer_visible: bool | None
 
 
 #: Name of the default (auto-save) session slot: ``sessions/default.json``.
@@ -158,6 +160,8 @@ class SessionFlows:
         reconcile: Callable[[Leaf], Awaitable[None]],
         close_documents: Callable[[list[Document]], None],
         refresh_explorer: Callable[[], None],
+        read_explorer_visible: Callable[[], bool],
+        set_explorer_visible: Callable[[bool], None],
         message: MessageFn,
     ) -> None:
         self.config = config
@@ -169,6 +173,8 @@ class SessionFlows:
         self._reconcile = reconcile
         self._close_documents = close_documents
         self._refresh_explorer = refresh_explorer
+        self._read_explorer_visible = read_explorer_visible
+        self._set_explorer_visible = set_explorer_visible
         self._message = message
         #: Unsubscribe thunk of the DOCUMENT_ACTIVATED MRU hook (bound by
         #: the factory right after subscribing); ``None`` before that.
@@ -414,6 +420,7 @@ class SessionFlows:
             active=remap.get(self.session.index, 0),
             active_leaf=active_leaf,
             tree=spec,
+            explorer_visible=self._read_explorer_visible(),
         )
 
     def _restore_snapshot(self, snapshot: SessionSnapshot) -> bool:
@@ -489,6 +496,7 @@ class SessionFlows:
             tree=pruned,
             active_leaf=snapshot.active_leaf,
             active=remap.get(snapshot.active, 0),
+            explorer_visible=snapshot.explorer_visible,
         )
 
     def _apply_restore(self, prepared: _PreparedRestore) -> bool:
@@ -507,6 +515,12 @@ class SessionFlows:
             max(prepared.active, 0), len(prepared.opened) - 1
         )
         self.session.welcome_visible = False
+        # Restore the explorer chrome (snapshot field; ``None`` = older
+        # snapshot, keep the live flag).  The sync must ride every root
+        # change and flag change: display trails the flag otherwise and a
+        # single :explorer toggle cannot recover the desync (needs two).
+        if prepared.explorer_visible is not None:
+            self._set_explorer_visible(prepared.explorer_visible)
         self.load_recent()
         return True
 
