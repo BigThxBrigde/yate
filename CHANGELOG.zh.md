@@ -7,6 +7,7 @@
 
 ### 新功能
 
+- 新增会话持久化、最近文件记录、会话命令与 session_persist/mru_size 选项（IL0UVG）
 - feed diagnostics search and references into results [缺中文] ([`ed7c32c`](https://gitee.com/jermaine/yate/commit/ed7c32c74478ce79fb3ac98bbfd390b8445fac79))
 - wire docked flow and key actions [缺中文] ([`58b47bd`](https://gitee.com/jermaine/yate/commit/58b47bdb45baf0c3bea56b204cc448d4a5d485b6))
 - add shared result model panel and keys [缺中文] ([`7d6a9b1`](https://gitee.com/jermaine/yate/commit/7d6a9b1cd3929f2ec83e1d41b388475085b004e9))

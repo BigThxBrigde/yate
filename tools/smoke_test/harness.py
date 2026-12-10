@@ -41,6 +41,8 @@ from yate.config import YateConfig  # noqa: E402
 from yate.editor import Editor  # noqa: E402
 from yate.editor_components import theme  # noqa: E402
 
+from tools.smoke_test.isolation import isolated_home  # noqa: E402
+
 
 def _speed_up_pilot() -> None:
     """Cut Textual's per-key wall clock from ~70ms to a few ms.
@@ -493,7 +495,8 @@ def _run_one(
     theme_before = theme.active().name
     started = time.monotonic()
     try:
-        result = asyncio.run(_timed(scenario, sub, options.timeout))
+        with isolated_home(tmp_root / f"{scenario.name}-home"):
+            result = asyncio.run(_timed(scenario, sub, options.timeout))
     except (KeyboardInterrupt, SystemExit):
         # Ctrl+C must still abort the whole suite: a crashing scenario is a
         # FAIL, an interrupted operator is not.

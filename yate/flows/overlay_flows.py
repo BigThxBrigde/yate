@@ -140,6 +140,11 @@ class OverlayFlows:
         if self._mounted():
             self.push(self._palette("commands"))
 
+    def open_recent(self) -> None:
+        """``:recent``: files-style palette over the MRU list only."""
+        if self._mounted():
+            self.push(self._palette("recent"))
+
     def open_diff(self, paths: list[Path]) -> None:
         """Open the two- or three-way diff overlay for *paths*.
 
@@ -327,7 +332,8 @@ class OverlayFlows:
         ))
 
     def _palette(self, mode: str) -> PaletteScreen:
-        """Build the palette screen for *mode* (``files`` / ``commands``)."""
+        """Build the palette screen for *mode* (``files`` / ``commands`` /
+        ``recent``)."""
         return PaletteScreen(
             mode,
             workspace=self.workspace,
@@ -339,6 +345,7 @@ class OverlayFlows:
             run_command=self._run_command,
             refresh=self._refresh,
             preview=self.config.file_preview,
+            recent=self.session.recent,
         )
 
     def toggle_screensaver(self) -> None:

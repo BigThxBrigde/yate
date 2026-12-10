@@ -6,6 +6,8 @@
 
 ### Features
 
+- make startup session restore opt-in (`session_restore`, default off) ([`b05f9c4a`](https://gitee.com/jermaine/yate/commit/b05f9c4a))
+- list named sessions and recent files on the welcome page ([`e2e343f5`](https://gitee.com/jermaine/yate/commit/e2e343f5))
 - feed diagnostics search and references into results ([`ed7c32c`](https://gitee.com/jermaine/yate/commit/ed7c32c74478ce79fb3ac98bbfd390b8445fac79))
 - wire docked flow and key actions ([`58b47bd`](https://gitee.com/jermaine/yate/commit/58b47bdb45baf0c3bea56b204cc448d4a5d485b6))
 - add shared result model panel and keys ([`7d6a9b1`](https://gitee.com/jermaine/yate/commit/7d6a9b1cd3929f2ec83e1d41b388475085b004e9))
@@ -40,6 +42,9 @@
 - add shared --dist zip archive helper and runtime tests ([`78354c9`](https://gitee.com/jermaine/yate/commit/78354c9057286eef99d9e205abb6ea5557972ce2))
 
 ### Bug Fixes
+
+- restore the explorer chrome with the session and land :welcome on the page ([`b13bcd33`](https://gitee.com/jermaine/yate/commit/b13bcd33))
+- never hide the explorer on :loadsession; a slot may only reveal it ([`569ae09c`](https://gitee.com/jermaine/yate/commit/569ae09c))
 
 - clear stale search results on empty batches ([`69016a8`](https://gitee.com/jermaine/yate/commit/69016a84ea65d30d6a7fe56e7c33f5476860b644))
 - skip drive-escaped diagnostic echo on POSIX tmp roots ([`b97a695`](https://gitee.com/jermaine/yate/commit/b97a695c100b266ad8117c5b22cf30f407a54d37))

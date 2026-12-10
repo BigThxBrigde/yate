@@ -6,6 +6,8 @@
 
 ### 新功能
 
+- 启动自动恢复会话改为可选（`session_restore`，默认关闭） ([`b05f9c4a`](https://gitee.com/jermaine/yate/commit/b05f9c4a))
+- 欢迎页列出命名会话与最近打开的文件 ([`e2e343f5`](https://gitee.com/jermaine/yate/commit/e2e343f5))
 - feed diagnostics search and references into results [缺中文] ([`ed7c32c`](https://gitee.com/jermaine/yate/commit/ed7c32c74478ce79fb3ac98bbfd390b8445fac79))
 - wire docked flow and key actions [缺中文] ([`58b47bd`](https://gitee.com/jermaine/yate/commit/58b47bdb45baf0c3bea56b204cc448d4a5d485b6))
 - add shared result model panel and keys [缺中文] ([`7d6a9b1`](https://gitee.com/jermaine/yate/commit/7d6a9b1cd3929f2ec83e1d41b388475085b004e9))
@@ -40,6 +42,9 @@
 - add shared --dist zip archive helper and runtime tests [缺中文] ([`78354c9`](https://gitee.com/jermaine/yate/commit/78354c9057286eef99d9e205abb6ea5557972ce2))
 
 ### 问题修复
+
+- 会话恢复时同步 explorer 状态，`:welcome` 总能落到欢迎页 ([`b13bcd33`](https://gitee.com/jermaine/yate/commit/b13bcd33))
+- `:loadsession` 不再隐藏 explorer，只会按需展开 ([`569ae09c`](https://gitee.com/jermaine/yate/commit/569ae09c))
 
 - clear stale search results on empty batches [缺中文] ([`69016a8`](https://gitee.com/jermaine/yate/commit/69016a84ea65d30d6a7fe56e7c33f5476860b644))
 - skip drive-escaped diagnostic echo on POSIX tmp roots [缺中文] ([`b97a695`](https://gitee.com/jermaine/yate/commit/b97a695c100b266ad8117c5b22cf30f407a54d37))

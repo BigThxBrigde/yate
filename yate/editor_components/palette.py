@@ -1,10 +1,13 @@
 """VS Code-style command palette and quick file open (fuzzy filtered modal).
 
-Two modes share one widget:
+Three modes share one widget:
 
 * ``"files"`` (ctrl+p): fuzzy search over the workspace files, enter opens.
 * ``"commands"`` (alt+shift+p): fuzzy search over
   ``:`` commands, enter runs.
+* ``"recent"`` (:recent): files-style list over the session MRU entries
+  only; the ``files`` mode additionally leads with a recent group when an
+  MRU snapshot is injected.
 
 The fuzzy matcher is a plain subsequence scorer (fzf-style): every query
 character must appear in order; matches at word starts / path boundaries
@@ -32,6 +35,7 @@ from yate.logs import tracing
 from yate.paths import load_tcss
 from yate.registries import ActionRegistry, Command, CommandRegistry
 from yate.services.workspace import Workspace
+from yate.session import RecentFiles
 
 from yate.editor_components import theme
 from yate.editor_components.icons import GEAR, KEYBOARD, icon_for_path
@@ -45,6 +49,10 @@ from yate.editor_components.preview import (
 
 #: maximum number of result rows rendered under the input
 MAX_VISIBLE: int = 12
+
+#: row cap of the recent-files group: the Ctrl+P group shows
+#: ``min(mru_size, RECENT_GROUP_CAP)`` entries (overview AC6)
+RECENT_GROUP_CAP: int = 10
 
 #: placeholder of the commands-mode query input; shared by ``compose`` and
 #: :meth:`PaletteScreen._exit_argument_mode` so the wording cannot drift.
@@ -132,6 +140,7 @@ class PaletteScreen(ModalScreen[None]):
         run_command: Callable[[str], None],
         refresh: Callable[[], None],
         preview: FilePreviewConfig,
+        recent: RecentFiles | None = None,
         **kwargs: Any,
     ) -> None:
         """Store collaborators; *preview* configures the ctrl+p preview pane.
@@ -139,7 +148,9 @@ class PaletteScreen(ModalScreen[None]):
         ``enable`` / ``position`` / ``size`` gate the pane's existence, side
         and width (files mode only); ``max_lines`` / ``max_size`` cap the
         worker's read.  Commands mode and ``enable = False`` keep the legacy
-        DOM exactly.
+        DOM exactly.  *recent* injects the session MRU: a non-empty snapshot
+        leads the files-mode list with a recent group and enables the
+        ``recent`` mode; ``None`` keeps the legacy behavior untouched.
         """
         super().__init__(**kwargs)
         self.workspace = workspace
@@ -152,7 +163,11 @@ class PaletteScreen(ModalScreen[None]):
         #: Editor repaint hook (named apart from ``Widget.refresh``).
         self.refresh_ui = refresh
         self.preview = preview
-        self.mode = mode  # "files" | "commands"
+        self.recent = recent
+        self.mode = mode  # "files" | "commands" | "recent"
+        #: files-like modes share the file-entry pipeline (worker index,
+        #: path payloads, file icons, preview pane); commands mode does not
+        self._files_like: bool = self.mode in ("files", "recent")
         self._entries: list[tuple[str, str, Any]] = []  # (display, hint, payload)
         #: lower-cased mirrors of ``_entries`` columns, rebuilt together with
         #: them: refilter runs per keystroke and must not re-``lower()`` every
@@ -169,6 +184,18 @@ class PaletteScreen(ModalScreen[None]):
         #: ``None`` = command list mode; the command name = argument mode for
         #: that command (entered from a command whose ``arg_completer`` runs).
         self._arg_mode: str | None = None
+        #: recency rank per listed recent path (0 = newest); a snapshot
+        #: parallel to ``_entries`` so the sort key can order by recency
+        #: without changing the entry payload shape (plan B6)
+        self._recent_ranks: dict[Path, int] = {}
+        #: length of the recent group inside ``_entries``; drives the group
+        #: headers in ``_render_results``
+        self._recent_rows: int = 0
+        #: True while ``refilter`` shows the empty-query grouped view
+        #: (recent rows first, then workspace files); group headers render
+        #: only in this view -- with a query the rows are score-ordered and
+        #: no longer grouped
+        self._grouped_view: bool = False
 
     @property
     def filtered_count(self) -> int:
@@ -202,6 +229,40 @@ class PaletteScreen(ModalScreen[None]):
                 label = path.name
             entries.append((label.replace("\\", "/"), "", path))
         return entries
+
+    def _recent_entries(self) -> list[tuple[str, str, Any]]:
+        """Build ``(label, hint, path)`` rows from the MRU snapshot (newest first).
+
+        Missing paths are skipped (a vanished file must not surface as an
+        unopenable row) and the group is capped at :data:`RECENT_GROUP_CAP`
+        rows, so the Ctrl+P group shows ``min(mru_size, RECENT_GROUP_CAP)``
+        entries.  Each listed path also records its recency rank in
+        ``_recent_ranks`` (0 = newest) for the sort key; the snapshot is
+        rebuilt on every call so a stale rank can never survive.  Pure data
+        prep on the UI thread: ``RecentFiles.items()`` returns an immutable
+        tuple snapshot, and the ``exists()`` probes are bounded by the group
+        cap plus skipped entries.
+        """
+        rows: list[tuple[str, str, Any]] = []
+        self._recent_ranks = {}
+        self._recent_rows = 0
+        if self.recent is None:
+            return rows
+        root = self.workspace.root if self.workspace.root is not None else Path.cwd()
+        for rank, path in enumerate(self.recent.items()):
+            if not path.exists():
+                continue
+            try:
+                label = str(path.resolve().relative_to(root.resolve()))
+            except ValueError:
+                # outside the workspace root: keep the absolute posix path
+                label = str(path.resolve())
+            rows.append((label.replace("\\", "/"), "recent", path))
+            self._recent_ranks[path] = rank
+            if len(rows) >= RECENT_GROUP_CAP:
+                break
+        self._recent_rows = len(rows)
+        return rows
 
     def _build_command_entries(self) -> None:
         """Merge the ``:`` command table and the action registry.
@@ -254,18 +315,42 @@ class PaletteScreen(ModalScreen[None]):
         freeze the UI when the palette opens.  The ``is_attached`` guard
         below is defensive redundancy: unmount cancels the worker, so it
         is not reachable in normal flow.
+
+        The workspace walk stays in the worker thread; the recent rows are
+        merged on the UI thread afterwards (``RecentFiles.items()`` is a
+        cheap tuple snapshot).  Files mode leads with the recent group and
+        drops workspace duplicates of already-listed recent paths; recent
+        mode lists the MRU only and skips the walk entirely -- its rows
+        would be computed and discarded, so ``:recent`` opens instantly
+        regardless of workspace size (review round 1, m3).
         """
-        try:
-            entries = await asyncio.to_thread(self._collect_file_entries)
-        except OSError as exc:
-            log.warning("palette file index failed: %s", exc)
-            entries = []
+        if self.mode == "recent":
+            workspace_entries: list[tuple[str, str, Any]] = []
+        else:
+            try:
+                workspace_entries = await asyncio.to_thread(
+                    self._collect_file_entries
+                )
+            except OSError as exc:
+                log.warning("palette file index failed: %s", exc)
+                workspace_entries = []
         # is_mounted never resets on unmount; is_attached mirrors Textual's
         # own mount check.
         if not self.is_attached:
             return
+        recent_rows = self._recent_entries()
+        if self.mode == "recent":
+            entries = recent_rows
+        else:
+            listed: set[Path] = {payload for _d, _h, payload in recent_rows}
+            entries = recent_rows + [
+                e for e in workspace_entries if e[2] not in listed
+            ]
+        if self.mode == "recent" and not entries:
+            self._status_message = " no recent files"
+        else:
+            self._status_message = None
         self._set_entries(entries)
-        self._status_message = None
         query = self.query_one("#palette-input", Input).value
         self.refilter(query)
 
@@ -276,9 +361,33 @@ class PaletteScreen(ModalScreen[None]):
         ``_hints_lower``) with the query lowered once per keystroke; the
         per-candidate ``str.lower()`` allocations used to dominate large
         workspaces (issue IKKSHY profiling).
+
+        With an empty query on files-like modes, a non-empty recent group
+        short-circuits scoring: ``_entries`` is built recent-first, so the
+        visible window already shows the Recent files group followed by the
+        workspace files.  Non-empty queries score every entry and sort by
+        ``(score, recency rank, display)`` -- equally-scoring candidates
+        order most-recent-first (issue 4.5).
         """
         commands_mode = self.mode == "commands"
         q = _fold_name(query) if commands_mode else query.lower()
+        self._grouped_view = bool(
+            self._files_like and not q and self.recent is not None and self._recent_rows
+        )
+        if self._grouped_view:
+            # Recent rows keep their MRU order; the workspace tail follows
+            # the legacy empty-query display order (lexicographic), so both
+            # empty states of files mode look the same (review round 1, m4).
+            recent = list(range(min(self._recent_rows, len(self._entries))))
+            tail = list(range(self._recent_rows, len(self._entries)))
+            tail.sort(key=lambda i: self._entries_lower[i])
+            self._filtered = [
+                (0, [], i) for i in (recent + tail)[:MAX_VISIBLE]
+            ]
+            self._cursor = 0
+            self._render_results()
+            self._update_preview()
+            return
         scored: list[tuple[int, list[int], int]] = []
         for i, (display, hint, _payload) in enumerate(self._entries):
             match = _match_lowered(q, self._entries_lower[i], query, display)
@@ -295,11 +404,30 @@ class PaletteScreen(ModalScreen[None]):
             else:
                 continue
             scored.append((score, hits, i))
-        scored.sort(key=lambda item: (item[0], self._entries_lower[item[2]]))
+        scored.sort(
+            key=lambda item: (
+                item[0], self._recency_of(item[2]), self._entries_lower[item[2]]
+            )
+        )
         self._filtered = scored[:MAX_VISIBLE]
         self._cursor = 0
         self._render_results()
         self._update_preview()
+
+    def _recency_of(self, idx: int) -> int:
+        """Recency rank of entry *idx* (lower = more recent).
+
+        Entries whose payload is a path listed in ``_recent_ranks`` return
+        their MRU rank; every other entry -- workspace-only files, command
+        / action tuples -- returns ``10**9`` so it sorts after all recent
+        files at equal score.
+        """
+        payload = self._entries[idx][2]
+        if isinstance(payload, Path):
+            rank = self._recent_ranks.get(payload)
+            if rank is not None:
+                return rank
+        return 10**9
 
     # -------------------------------------------------------------- render
 
@@ -316,11 +444,20 @@ class PaletteScreen(ModalScreen[None]):
             results.update(text)
             return
         for row, (_score, hits, idx) in enumerate(self._filtered):
+            # group headers are render-only: they never occupy a _filtered
+            # slot, so _cursor semantics are unchanged.  They render only in
+            # the empty-query grouped view (with a query the rows are
+            # score-ordered and no longer grouped).  row == _recent_rows is
+            # only reached when a workspace row is visible.
+            if self._grouped_view and row == 0:
+                text.append("  Recent files\n", style=t.fg_dim)
+            if self._grouped_view and row == self._recent_rows:
+                text.append("  Files\n", style=t.fg_dim)
             display, hint, payload = self._entries[idx]
             selected = row == self._cursor
             bg = t.accent if selected else None
             base = f"bold {t.on_accent}" if selected else t.fg
-            if self.mode == "files":
+            if self._files_like:
                 icon = icon_for_path(display.rsplit("/", 1)[-1], False)
             elif self.mode == "commands" and payload[0] == "action":
                 icon = KEYBOARD
@@ -358,7 +495,7 @@ class PaletteScreen(ModalScreen[None]):
     def _selected_path(self) -> Path | None:
         """Path payload of the highlighted entry, or ``None`` without one."""
         if (
-            self.mode != "files"
+            not self._files_like
             or self._status_message is not None
             or not self._filtered
         ):
@@ -368,13 +505,13 @@ class PaletteScreen(ModalScreen[None]):
         return path
 
     def _update_preview(self) -> None:
-        """Refresh the preview pane for the highlighted file (files mode).
+        """Refresh the preview pane for the highlighted file (files-like modes).
 
         Cache hits (validated by mtime/size) re-render at once; misses show
         a loading note and spawn the exclusive read+tokenize worker, whose
         completion re-checks the cursor and only repaints when still current.
         """
-        if self.mode != "files" or not self.preview.enable:
+        if not self._files_like or not self.preview.enable:
             return
         path = self._selected_path()
         if path is None:
@@ -444,11 +581,11 @@ class PaletteScreen(ModalScreen[None]):
         """Compose the query input, results list and optional preview pane."""
         with Vertical(id="palette"):
             placeholder = (
-                "search files by name…" if self.mode == "files"
+                "search files by name…" if self._files_like
                 else _COMMANDS_PLACEHOLDER
             )
             yield Input(placeholder=placeholder, id="palette-input")
-            if self.mode == "files" and self.preview.enable:
+            if self._files_like and self.preview.enable:
                 # scopes the wider #palette layout in palette-screen.tcss
                 self.add_class("with-preview")
                 with Horizontal(id="palette-body"):
@@ -466,10 +603,13 @@ class PaletteScreen(ModalScreen[None]):
         # Colors come from the DEFAULT_CSS design tokens ($surface/$primary),
         # which track Textual's dark/light mode; result rows use the active
         # Catppuccin palette via Rich styles.
-        if self.mode == "files":
+        if self._files_like:
             # walking a big workspace would freeze the modal on open; build
-            # the file index in a worker thread with a status line
-            self._status_message = " indexing workspace…"
+            # the file index in a worker thread with a status line.  Recent
+            # mode skips the walk (its rows would be discarded), so it shows
+            # its snapshot at once instead of the indexing status line.
+            if self.mode == "files":
+                self._status_message = " indexing workspace…"
             self._render_results()
             if self.preview.enable:
                 self._update_preview()
@@ -539,7 +679,7 @@ class PaletteScreen(ModalScreen[None]):
             _kind, full = payload
             self.run_command(str(full))
             return
-        if self.mode == "files":
+        if self._files_like:
             self.dismiss()
             self.open_path(payload)
             self.focus_editor()

@@ -229,6 +229,29 @@ class DocumentFlows:
         log.info("opened: %s", path)
         return doc
 
+    def open_for_restore(self, path: Path) -> Document | None:
+        """Open *path* for session restore without user-facing side effects.
+
+        Reuses the :meth:`_open_document` open lifecycle (readonly flag,
+        ``DOCUMENT_OPENED`` emission for LSP didOpen) but skips the message
+        line, the explorer refresh and -- crucially -- the activation event,
+        so the restored tab order never rewrites the persisted MRU order.
+        Returns ``None`` when the path is gone, unreadable or binary.
+        """
+        reused = self.session.is_open(path) is not None
+        try:
+            doc = self.session.open(path)
+        except OSError as exc:
+            log.warning("restore open failed: %s (%s)", path, exc)
+            return None
+        if doc is None:
+            log.info("restore skipped (binary): %s", path)
+            return None
+        if not reused:
+            self._apply_session_readonly(doc)
+            self._events.emit(EditorEvent.DOCUMENT_OPENED, DocumentOpened(doc))
+        return doc
+
     async def _open_document_async(
         self, path: Path, *, target_leaf: Leaf | None = None
     ) -> Document | None:
@@ -362,7 +385,25 @@ class DocumentFlows:
         self._refresh_ui()
 
     def show_welcome(self) -> None:
-        """Re-enable the welcome page (``:welcome``)."""
+        """``:welcome``: show the welcome page, switching buffers if needed.
+
+        The page renders on an empty unnamed buffer only; with a file (or
+        edited buffer) active the bare flag enable would print the message
+        and change nothing on screen, so land on a fresh empty buffer first
+        (``show=False``: the internal replacement must not dismiss the page
+        or print the ``:enew`` message -- the explicit enable below owns
+        both).
+        """
+        doc = self.session.doc
+        buf = doc.buffer
+        eligible = (
+            doc.path is None
+            and not doc.modified
+            and buf.line_count == 1
+            and buf.lines[0] == ""
+        )
+        if not eligible:
+            self.new_buffer(show=False)
         self.session.welcome_visible = True
         self._refresh_ui()
         self._message("welcome page enabled", "info")

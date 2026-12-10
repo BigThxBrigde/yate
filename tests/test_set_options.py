@@ -9,11 +9,13 @@ contracts so a new option cannot drift apart between the three sides.
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any, cast
 
 from yate.commands import SET_APPLY, SET_OPTION_INDEX, register_commands
 from yate.config import SET_OPTION_SPECS, OptionParser, YateConfig, set_option_names
 from yate.registries import CommandRegistry
+from yate.session import EditorSession
 
 
 def test_set_option_specs_cover_all_dispatched_options() -> None:
@@ -134,6 +136,7 @@ class _ConfigEditor:
 
     def __init__(self) -> None:
         self.config = YateConfig()
+        self.session = EditorSession(self.config)
         self.notes: list[tuple[str, str]] = []
         self.mouse_state_canceled = 0
         self.whichkey = _WhichKeyStub()
@@ -301,3 +304,104 @@ def test_set_wrap_invalid_value_reports() -> None:
     assert any("wrap must be on|off" in text for text, _ in editor.notes)
     assert editor.config.wrap is False
     assert editor.soft_wrap_calls == []
+
+
+# --- session_persist / mru_size dispatch -------------------------------------
+
+
+def test_set_mru_size_trims_recent_immediately(tmp_path: Path) -> None:
+    """``:set mru_size=`` lowers the cap and trims the MRU list at once."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+    for index in range(5):
+        editor.session.recent.record(
+            tmp_path / f"f{index}.py", cap=editor.config.mru_size
+        )
+    assert len(editor.session.recent.items()) == 5
+
+    entry.func("mru_size=2")
+    assert editor.config.mru_size == 2
+    # Newest first: f4 was recorded last, so it survives the trim with f3.
+    assert editor.session.recent.items() == (
+        (tmp_path / "f4.py").resolve(),
+        (tmp_path / "f3.py").resolve(),
+    )
+    assert any("mru size: 2" in text for text, _ in editor.notes)
+
+
+def test_set_mru_size_zero_clears_recent(tmp_path: Path) -> None:
+    """``:set mru_size=0`` clears the in-memory MRU immediately."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+    editor.session.recent.record(tmp_path / "f0.py", cap=editor.config.mru_size)
+    assert editor.session.recent.items() != ()
+
+    entry.func("mru_size=0")
+    assert editor.config.mru_size == 0
+    assert editor.session.recent.items() == ()
+
+
+def test_set_mru_size_rejects_out_of_domain() -> None:
+    """``mru_size`` outside 0..500 warns with the domain, value unchanged."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("mru_size=999")
+    assert any("between 0 and 500" in text for text, _ in editor.notes)
+    assert editor.config.mru_size == 100
+
+
+def test_set_session_persist_off_and_on() -> None:
+    """``:set session_persist=`` flips the persistence master switch."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("session_persist=off")
+    assert editor.config.session_persist is False
+    assert any("session persistence off" in text for text, _ in editor.notes)
+
+    entry.func("session_persist=on")
+    assert editor.config.session_persist is True
+    assert any("session persistence on" in text for text, _ in editor.notes)
+
+
+def test_set_session_persist_invalid_value_warns() -> None:
+    """An unrecognised value warns on the message line, value unchanged."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("session_persist=maybe")
+    assert any("must be on|off" in text for text, _ in editor.notes)
+    assert editor.config.session_persist is True
+
+
+def test_set_session_restore_off_and_on() -> None:
+    """``:set session_restore=`` flips the startup-restore opt-in."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("session_restore=on")
+    assert editor.config.session_restore is True
+    assert any("startup session restore on" in text for text, _ in editor.notes)
+
+    entry.func("session_restore=off")
+    assert editor.config.session_restore is False
+    assert any("startup session restore off" in text for text, _ in editor.notes)
+
+
+def test_set_usage_lists_new_options() -> None:
+    """The bare ``:set`` usage line includes the two session options."""
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("")
+    usage = " ".join(text for text, _ in editor.notes)
+    assert "session_persist=on|off" in usage
+    assert "mru_size=100" in usage

@@ -24,6 +24,7 @@ from yate.editor_syntax import (
     format_filetype_candidates,
     language_name,
 )
+from yate.flows.session_flows import DEFAULT_SLOT
 from yate.keymaps.keys import MACRO_REGISTER_CHARS
 from yate.logs import tracing
 from yate.registries import ArgCompleter, CommandRegistry
@@ -166,6 +167,31 @@ def _apply_git_poll_interval(editor: Editor, value: object) -> None:
     editor.message(f"git poll interval: {interval}s (next mount)", kind="ok")
 
 
+def _apply_session_persist(editor: Editor, value: object) -> None:
+    """Apply ``:set session_persist`` (the save/restore gates read it per call)."""
+    enabled = cast(bool, value)
+    editor.config.session_persist = enabled
+    editor.message(f"session persistence {'on' if enabled else 'off'}", kind="ok")
+
+
+def _apply_session_restore(editor: Editor, value: object) -> None:
+    """Apply ``:set session_restore`` (the startup gate reads it per launch)."""
+    enabled = cast(bool, value)
+    editor.config.session_restore = enabled
+    editor.message(
+        f"startup session restore {'on' if enabled else 'off'} (next launch)",
+        kind="ok",
+    )
+
+
+def _apply_mru_size(editor: Editor, value: object) -> None:
+    """Apply ``:set mru_size`` (trim the in-memory list immediately)."""
+    size = cast(int, value)
+    editor.config.mru_size = size
+    editor.session.recent.trim(size)
+    editor.message(f"mru size: {size}", kind="ok")
+
+
 SET_APPLY.update(
     filetype=_apply_filetype,
     keymap=_apply_keymap,
@@ -180,6 +206,9 @@ SET_APPLY.update(
     wrap=_apply_wrap,
     git_enable=_apply_git_enable,
     git_poll_interval=_apply_git_poll_interval,
+    session_persist=_apply_session_persist,
+    session_restore=_apply_session_restore,
+    mru_size=_apply_mru_size,
 )
 
 #: ``:set`` keys whose values are filetype spellings (auto + registry).
@@ -455,6 +484,51 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
         "find & replace in project (ctrl+h)")
     reg("trust", _trust,
         "trust the current workspace and load its ./extensions now")
+
+    # ---- sessions ----------------------------------------------------------
+
+    def _mksession(args: str) -> None:
+        name = args.strip()
+        if not name:
+            # No name: refresh the default auto-save slot (issue 4.4); the
+            # explicit command works even with session_persist off (AC5).
+            editor.session_flows.save_default_session_explicit()
+            return
+        editor.session_flows.save_named_session(name)
+
+    def _loadsession(args: str) -> None:
+        # No name restores the default slot; load_named_session is async (the
+        # widget rebuild awaits reconcile), so schedule it like open_path_later.
+        name = args.strip() or DEFAULT_SLOT
+        editor.app.run_worker(
+            editor.session_flows.load_named_session(name),
+            group="session-restore", exclusive=True, exit_on_error=False,
+        )
+
+    def _listsession(args: str) -> None:
+        names = editor.session_flows.list_sessions()
+        if not names:
+            editor.message("no saved sessions", kind="info")
+            return
+        editor.overlays.show_output("sessions", "\n".join(names))
+
+    def _delsession(args: str) -> None:
+        name = args.strip()
+        if not name or not editor.session_flows.delete_session(name):
+            editor.message(f"no such session: {name or '(none)'}", kind="warn")
+            return
+        editor.message(f"session deleted: {name}", kind="ok")
+
+    def _recent(args: str) -> None:
+        editor.overlays.open_recent()
+
+    reg("mksession", _mksession,
+        "save the session (default slot, or sessions/<name>.json by name)")
+    reg("loadsession", _loadsession,
+        "restore the default slot, or sessions/<name>.json by name")
+    reg("listsession", _listsession, "list saved sessions")
+    reg("delsession", _delsession, "delete a saved session")
+    reg("recent", _recent, "quick open over recently used files")
 
     # ---- options / appearance ---------------------------------------------
 

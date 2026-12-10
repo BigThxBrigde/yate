@@ -169,10 +169,15 @@ yate's layout mimics VS Code, top to bottom:
 - Selections and search matches (the active match in a stronger color) render
   as theme-colored overlays.
 - An empty unnamed buffer shows the welcome page: the YATE figlet banner,
-  version and common key hints. The welcome page appears once at startup:
+  version and common key hints. Below the hints it lists up to five named
+  sessions (`:loadsession NAME` loads one) and up to five recently opened
+  files (Ctrl+P or `:e PATH` reopens one); each section is hidden while
+  empty. The welcome page appears once at startup:
   typing into it or creating a buffer with `:enew` (and the "new empty
   buffer" action) dismisses it, and it never comes back when switching tabs;
-  run `:welcome` to show it again (on an empty unnamed buffer).
+  run `:welcome` to show it again -- it switches to a fresh empty unnamed
+  buffer first when the active document is a file, so the command always
+  lands on the welcome screen.
 
 ### 3.5 Input assist
 
@@ -820,6 +825,16 @@ The result set is filled by providers (`:diagnostics`, project search and
 the LSP flows); each quickfix jump records one jump-list entry, so
 `<alt-left>` / `<alt-right>` undo / redo it.
 
+**Sessions and recent files** -- the persistence layout is described in 8.2:
+
+| Command | Description |
+|---|---|
+| `:mksession [NAME]` | With NAME, save the current session (open tabs, pane layout, per-pane view state) as `sessions/<NAME>.json`; without NAME, refresh the default auto-save slot `sessions/default.json`. Names accept letters, digits, `_` and `-` |
+| `:loadsession [NAME]` | Load a saved session into the current window; without NAME the default slot is loaded. A missing or corrupt session reports a message and the current session stays unchanged |
+| `:listsession` | List the saved sessions |
+| `:delsession NAME` | Delete the saved session NAME; an unknown name answers `no such session: NAME` |
+| `:recent` | Open the recent-files panel (the same MRU list that leads the Ctrl+P recent group) |
+
 ### 8.1 Split panes (`:split` / `:vsplit`)
 
 Like vim, the editor area can be split into multiple panes. Each pane shows
@@ -925,6 +940,34 @@ inserted immediately); repeated `Tab`s cycle through every match.
 |---|---|
 | `:!cmd` | Run a shell command (e.g. `:!git status`), see section 14 |
 
+### 8.2 Session persistence
+
+yate saves the session on exit and restores it at the next start:
+
+- On exit the open tabs, the pane tree and each pane's view state (cursor,
+  anchor, scroll) are written to `~/.yate/data/sessions/default.json` (the
+  default slot). Named
+  sessions from `:mksession NAME` / `:loadsession NAME` live next to it as
+  `sessions/<NAME>.json`; the same commands without NAME save and restore the
+  default slot directly (even with `session_persist` off).
+- The exit-time save is controlled by the `session_persist` option (on by
+  default); with `session_persist = False` nothing is saved. The startup
+  restore is opt-in: set `session_restore = True` to have a plain startup
+  (no path arguments) reopen the last session; the default is a pristine
+  welcome page.
+- An explicit command-line target wins over the automatic restore: a file
+  path argument, `--hex FILE`, `--diff FILES` and `--file-manager` all skip
+  it. A corrupt snapshot is reported as a warning and ignored; snapshot
+  paths that no longer exist are skipped with a warning.
+- Snapshots also record the explorer sidebar state. The startup restore
+  applies it as saved; a named `:loadsession` never hides the sidebar,
+  though — it may only reveal it, so loading a slot cannot collapse a
+  file tree you have open.
+- Snapshots store file paths and view state only — never unsaved buffer
+  content, so `:q` keeps blocking on unsaved changes exactly as before.
+- The most-recently-used file list is kept next to the slots in
+  `~/.yate/data/recent.json` (capacity `mru_size`; `0` disables tracking).
+
 ## 9. Command Palette and Quick Open
 
 Two overlays share one component; both fuzzy-match (fzf-style subsequence
@@ -933,7 +976,10 @@ hits score higher, matched characters are highlighted).
 
 - **Quick open** (`Ctrl+P` or `:files`): lists every file under the workspace
   (or the current working directory when none is open; capped at 5000 entries,
-  pruned directories excluded). `Enter` opens the file and focuses the editor.
+  pruned directories excluded). With an empty query the panel leads with a
+  Recent files group (at most `min(mru_size, 10)` entries); a non-empty query
+  ranks by fuzzy score first, ties broken by most-recent use. `Enter` opens
+  the file and focuses the editor.
 - **Command palette** (`Alt+Shift+P` or `:palette`): lists every `:` command
   (gear icon) and every named action (keyboard icon, built-in and extension
   registered), each shown by its full name, fuzzy-searchable by full name.

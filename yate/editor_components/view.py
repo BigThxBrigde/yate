@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from time import monotonic
 from typing import Any, override, Protocol
 
 from rich.segment import Segment
@@ -32,7 +33,12 @@ from yate.session import EditorSession, Leaf
 from yate.editor_components import theme
 from yate.editor_components.highlighting import HighlightMixin
 from yate.editor_components.scrollbars import apply_scrollbar_theme, apply_slim_scrollbars
-from yate.editor_components.welcome import _WelcomeRow, render_welcome_row, welcome_rows
+from yate.editor_components.welcome import (
+    WelcomeData,
+    _WelcomeRow,
+    render_welcome_row,
+    welcome_rows,
+)
 from yate.editor_components.wrap_layout import WrapLayout
 
 #: Textual mouse button index for the primary (left) button, shared by the
@@ -102,6 +108,7 @@ class EditorView(ScrollView, HighlightMixin):
         ensure_row: Callable[[int], None] | None = None,
         wrap_enabled: Callable[[], bool] | None = None,
         git_marks: Callable[[Document], LineMarks | None] | None = None,
+        welcome_data: Callable[[], WelcomeData] | None = None,
         **kwargs: Any,
     ) -> None:
         super().__init__(**kwargs)
@@ -131,18 +138,27 @@ class EditorView(ScrollView, HighlightMixin):
         #: Git line marks for the gutter (pull model); ``None`` (unwired /
         #: outside a repo / untracked) keeps the zero-overhead plain render.
         self._git_marks = git_marks
+        #: Welcome-page data provider (named session slots + MRU paths);
+        #: ``None`` (headless / legacy tests) keeps the hint-only page.  The
+        #: snapshot is probed at most 1 Hz -- ``list_sessions()`` walks a
+        #: directory and the welcome page re-renders every frame.
+        self._welcome_data = welcome_data
+        self._welcome_snap: WelcomeData | None = None
+        self._welcome_at: float = 0.0
         #: Display-line geometry for soft wrap (:class:`WrapLayout`, plan A):
         #: identity mapping while off, refreshed per frame against its
         #: ``(content_version, text_w, enabled, document)`` cache key.
         self._wrap = WrapLayout()
         self.scroll_col = 0
         self._init_highlight_state()
-        # Welcome rows cached by (theme name, vim_keys): the rows embed
-        # theme colors and keymap-dependent hints, so a theme or keymap
-        # switch changes the key and forces a rebuild. The welcome page
-        # re-renders every frame while visible, which used to rebuild the
-        # rows each time.
-        self._welcome_cache: dict[tuple[str, bool], list[_WelcomeRow]] = {}
+        # Welcome rows cached by (theme name, vim_keys, data snapshot): the
+        # rows embed theme colors, keymap-dependent hints and the recent
+        # sessions/files sections, so any of those changing the key forces a
+        # rebuild. The welcome page re-renders every frame while visible,
+        # which used to rebuild the rows each time.
+        self._welcome_cache: dict[
+            tuple[str, bool, WelcomeData | None], list[_WelcomeRow]
+        ] = {}
         # Expanded logical-line cells/offsets cached for the current frame's
         # line.  With soft wrap one logical line paints many display rows in
         # the same frame; cell_offsets/expand_char are pure functions of the
@@ -563,6 +579,7 @@ class EditorView(ScrollView, HighlightMixin):
                 y, view_w, gutter_w, t,
                 vim_keys=self.keymaps.name == "vim",
                 cache=self._welcome_cache,
+                data=self._welcome_snapshot(),
             )
 
         # Textual hands us the row relative to the visible widget region;
@@ -768,6 +785,22 @@ class EditorView(ScrollView, HighlightMixin):
             and buf.lines[0] == ""
         )
 
+    def _welcome_snapshot(self) -> WelcomeData | None:
+        """Current welcome data snapshot, probed at most once per second.
+
+        The provider (sessions directory + MRU) is cheap enough for 1 Hz
+        but not for the per-frame render; between probes the last snapshot
+        is reused verbatim.  ``None`` when the view was built without a
+        provider (hint-only page, legacy tests).
+        """
+        if self._welcome_data is None:
+            return None
+        now = monotonic()
+        if self._welcome_snap is None or now - self._welcome_at >= 1.0:
+            self._welcome_snap = self._welcome_data()
+            self._welcome_at = now
+        return self._welcome_snap
+
     def _welcome_lines(
         self, t: theme.Theme, *, vim_keys: bool = False
     ) -> list[_WelcomeRow]:
@@ -778,7 +811,10 @@ class EditorView(ScrollView, HighlightMixin):
         calling the widget; the cache dict object is this view's
         ``_welcome_cache``, so the identity semantics are unchanged.
         """
-        return welcome_rows(t, vim_keys=vim_keys, cache=self._welcome_cache)
+        return welcome_rows(
+            t, vim_keys=vim_keys, cache=self._welcome_cache,
+            data=self._welcome_snapshot(),
+        )
 
     def _diagnostic_underlines(
         self,
