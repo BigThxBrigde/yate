@@ -44,6 +44,7 @@
 ### 问题修复
 
 - 会话恢复时同步 explorer 状态，`:welcome` 总能落到欢迎页 ([`b13bcd33`](https://gitee.com/jermaine/yate/commit/b13bcd33))
+- `:loadsession` 不再隐藏 explorer，只会按需展开 ([`569ae09c`](https://gitee.com/jermaine/yate/commit/569ae09c))
 
 - clear stale search results on empty batches [缺中文] ([`69016a8`](https://gitee.com/jermaine/yate/commit/69016a84ea65d30d6a7fe56e7c33f5476860b644))
 - skip drive-escaped diagnostic echo on POSIX tmp roots [缺中文] ([`b97a695`](https://gitee.com/jermaine/yate/commit/b97a695c100b266ad8117c5b22cf30f407a54d37))
