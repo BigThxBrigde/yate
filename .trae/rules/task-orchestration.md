@@ -50,39 +50,6 @@ scene: task_orchestration
 唯一执行路径，其它规则的流程要求（如方案先行、子代理并行）并入本闭环的对应环节
 （【方案】/【执行】）执行，不各自独立成流程。
 
-### 1.3 子代理模型选择（按主代理来源）
-
-> **适用范围**：本节规则依据**主 agent 或 chat 的来源**决定子代理的模型分配；
-> 不再按本地时段调度。模型选择由任务编排总入口统一管辖，是 spawn 子代理前的
-> 强制判定项；其它文件（含 `subagent-workflow.md`）不再重复定义，以本节为唯一规范来源。
-
-1. **若主 agent 或 chat 来自 CodeBuddy 插件**（spawn 时按下表指定模型）：
-
-   | 子代理 | 模型 |
-   |---|---|
-   | `plan-architect-designer` | Hy4 preview |
-   | `plan-executor` | GLM-5.3-Flash |
-   | `code-review-expert` | DeepSeek-V4.1-Flash |
-
-2. **若主代理来自 Trae IDE**（spawn 时按下表指定模型）：
-
-   | 子代理 | 模型 |
-   |---|---|
-   | `plan-architect-designer` | qwen-3.7-plus |
-   | `plan-executor` | glm-5.3-flash |
-   | `code-review-expert` | DeepSeek-V4.1-Flash |
-
-3. **判定时点**：以**当前会话的主代理来源**为准；整批任务按同一来源的模型下发，中途不切换。
-4. 本节未列出的子代理类型不受模型调度约束。
-5. **模型失败回退**：spawn 时若 agent 定义文件（`.trae/agents/*.md`）frontmatter 的
-   `model:` 值在运行时报错（模型未注册 / 不可用等，如 `Model "X" not found`），
-   **不得修改定义文件**，直接改在 spawn 任务书中指定**本节表格中当前主代理来源
-   对应的模型**重试一次（最多一次；重试时模型参数已变更，符合
-   `subagent-workflow.md` §五.4）；重试仍失败则按 §三 兜底，主代理亲自按剧本
-   执行并如实标注"子代理零产出"。本表格是模型分配的唯一规范来源，定义文件的
-   静态 `model:` 字段与表格冲突时以本节为准（定义文件保持只读，运行时以 spawn
-   指定的模型为准）。
-
 ## 二、闭环流程（逐步登记，文档是唯一事实来源）
 
 > **分支模型（单主干 `master`）——本节是分支基线的唯一规范来源**
