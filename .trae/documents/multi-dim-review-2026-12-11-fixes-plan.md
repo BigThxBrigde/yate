@@ -158,8 +158,48 @@ variables worth surfacing"）为准，只改首个 `#` → `#:`，不改写措�
   worker `exit_on_error=False` 有 devtools 记录；与 finding 2 叠加时静默，留作后续加固）；
 - [SUGGESTION] `yate/editor_components/theme/__init__.py:13` 门面 re-export 的 docstring 可补规则编号。
 
-## 九、回填区（执行阶段填写）
+## 九、回填区（执行结果 + 偏离登记）
 
-- 波次执行结果：待回填；
-- 六门禁真实数字与退出码：待回填；
-- 偏离计划记录：待回填（已知：finding 7/8 撤回、plan-a 文件清单收缩、历史计划文件更名备份）。
+### 9.1 波次执行结果
+
+- wave-1（finding 1/4/5/6）→ 提交 `de8fea42` 前半：`commands.py` 改为 `partial` 载荷并新增
+  `tests/test_session_commands.py` 两条回归（可调用载荷 / 空参默认槽）；`noqa` 理由与
+  `#:` 标记补齐。scoped 回归（新测试 + marks/set/session）最终 80 passed exit 0。
+- wave-2（finding 2）→ 同提交后半：两处 `is_attached` 守卫 + 注释；3 条 stub 用例更新 +
+  `tests/test_app_file_manager.py` 新增真实 app pop 回归。scoped 28 passed exit 0。
+- wave-3（finding 3）→ 提交 `bcc58fb5` 前半：`view.py` 具名常量 `_WELCOME_SNAPSHOT_INTERVAL=1.0`
+  取代 1 Hz 字面量；用例 monkeypatch 为 0 并改 `wait_until`。scoped 48+14 passed exit 0。
+- wave-4（finding 9/10）→ 同提交后半：评审记录本机路径脱敏；README 三处 #81 状态对齐。
+- 体量协调由主代理独占：`commands.py` 869→870、`view.py` 968→971，规则表与守卫数字同步。
+
+### 9.2 六门禁真实数字与退出码（主代理在最终树亲跑）
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| pyright `yate/ tests/ tools/ pack/` | 0 errors / 0 warnings / 0 informations | 0 |
+| pytest `tests/ -q -n auto` | 全绿（10 skipped） | 0 |
+| pytest `tests/test_architecture.py -q` | 49 passed | 0 |
+| pytest `tests/ --cov=yate --cov-branch -n auto` | 4385 passed·10 skipped·**92.70%**（≥75） | 0 |
+| smoke `run --jobs 4` | 129/129 scenarios·1579/1579 checks | 0 |
+| changelog `check` | released 段 up-to-date | 0 |
+
+对比基线评审时：4382→4385 passed（+3 回归），92.69%→92.70%，余项不变。
+
+### 9.3 偏离计划记录
+
+1. finding 7（`fonts.py:194`）/ 8（`wiki/sources.py:98`）主代理 `splitlines()` 实测均 100 字符
+   （评审者误报 104/103），合规不修，plan-a 文件清单相应收缩。
+2. 历史 `multi-dim-review-fixes-plan.md`（2026-10-31 #50）被规划者同名覆盖，已备份为
+   `multi-dim-review-2026-10-31-fixes-plan.md` 并从 HEAD 还原原件；本轮计划改用带日期文件名。
+3. plan-a §5 的 `work.func` / `work.args` 直接断言在 pyright strict 下报 10 条 `Unknown` 诊断，
+   执行者按 `python-coding-style.md` §4.4 用 `cast(partial[Coroutine[object, object, None]], work)`
+   显式窄化（未用 `# type: ignore`），复跑 pyright 0。
+4. plan-b §5.4 的真实 app pop 用例：单次 `pilot.pause()` 后 `is_attached` 仍为 True，改
+   `await app.pop_screen()` 后断言成立；DOM 探针延后到 detach 硬断言之后（pop 自身 DOM 查询合法）。
+5. plan-d §5.2 第 4 条验收值少算 README:344 既有的 closure 措辞：基线 1 命中（非 0），
+   改后 4 命中（非 3）；三处目标行均已对齐，未动 :344。
+6. 预评审 `code-review-expert` 报 2 MINOR：`pack/_common.py:168` 补 noqa 理由后行宽 106>100
+   （已折行修正，理由保留在 `list[Any]` 行）；本回填区补齐。
+7. `test_mksession_loadsession_listsession_delsession_roundtrip` 偶发 `pane leaf 2 not found`：
+   在**未改动的 master 基线** 3 跑中 1 红，本分支 3 跑全绿，证实为既有负载敏感抖动，非本轮回归；
+   登记为 SUSPECT，留另案处置。
