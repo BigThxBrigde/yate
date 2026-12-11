@@ -6,8 +6,12 @@
 - 技能：`multi-dim-review` v1.1.0（13 维度）
 - 结构：5 名只读分区审查员两波 fan-out（批大小 3+2，硬上限 6）+
   主代理逐条回读与机械取证 + 主代理亲跑六道门禁
-- 结论：**REQUEST_CHANGES**（0 BLOCKER / **2 MAJOR** / 6 MINOR，另 2 条 MINOR 实测撤回、
-  1 条 MAJOR 经反证撤回；5 Suspects / 1 Suggestion）
+- 结论：**REQUEST_CHANGES → 已闭环 APPROVE**（0 BLOCKER / **2 MAJOR** / 6 MINOR 全部修复，
+  另 2 条 MINOR 实测撤回、1 条 MAJOR 经反证撤回；5 Suspects / 1 Suggestion 登记）。
+  修复提交：`de8fea42`（wave 1+2）、`bcc58fb5`（wave 3+4）、`de7ff9ae`（预评审 2 MINOR）。
+  最终六门禁：pyright 0 / pytest `-n auto` 0（4385 passed·10 skipped）/ 架构 49 /
+  覆盖率 **92.70%** / 冒烟 129/129·1579/1579 / changelog 0。`code-review-expert` 两轮
+  分别报告 2 MINOR（已修）与 APPROVE。
 
 ## 一、门禁基线（主代理亲跑，真实退出码）
 
