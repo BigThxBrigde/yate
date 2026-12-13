@@ -419,9 +419,15 @@ flowchart LR
 | 2 | R6/R8 | 22（计划 19，见偏差注 ②） | 9 | 122 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | 784bac65 |
 | 3 | R1/R4/R5 | 73（计划 65，见偏差注 ③） | 8 | 49 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | 89a0fc3e |
 | 4 | R9/R10 | 20 | 12 | 29 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | f79e1d67 |
-| 5 | R13/R12 | 13 | 3 | **15** | | | | | | |
+| 5 | R13/R12 | 14（计划 13，偏差注 ⑤） | 5 | **15（下限达成）** | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | f71f0ddb |
 | 6 | 守卫 + 规则 | 0 | 3 | 15 | | | | | | |
 | **合计** | | **170** | | **15** | | | | | | |
+
+> **偏差注 ⑤（Wave 5，实测）**：净消除 14 行 > 计划 13——计划未分类的 `pty_proc.py:449
+> _load_functions -> dict[str, Any]` 按 R12 精神一并落地为 `dict[str, Callable[..., object]]`
+> （ctypes 函数指针表），两处 HRESULT 消费点补边界 `cast(int, …)`；`reportPrivateUsage`
+> 使 `ctypes._FuncPtr` 不可用（strict 含该检查），故取 `Callable[..., object]`。
+> R13 落点与计划一致（try/except ImportError + 注解位精确名 + 构造调用走 `ts` 句柄）。
 
 > **偏差注 ④（Wave 4，实测）**：① R9 具名签名**不含 `*children: Widget`**——计划探针
 > 已证实全部构造点只传 `id=`，`*children` 形同虚设；实测 strict 对省略父类 `*children`
