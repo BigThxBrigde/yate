@@ -20,7 +20,7 @@ import asyncio
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
-from typing import Any, override
+from typing import NamedTuple, cast, override
 
 from rich.text import Text
 from textual.app import ComposeResult
@@ -59,6 +59,31 @@ RECENT_GROUP_CAP: int = 10
 _COMMANDS_PLACEHOLDER: str = "search commands and actions by name…"
 
 log = tracing.get_logger(__name__)
+
+
+class CommandPayload(NamedTuple):
+    """``:`` command row: run *name* through the command runner."""
+
+    name: str
+
+
+class ActionPayload(NamedTuple):
+    """Keymap action row: dispatch *name* through the action registry."""
+
+    name: str
+
+
+class ArgPayload(NamedTuple):
+    """Argument-mode row: submit the full ``cmd value`` line *full*."""
+
+    full: str
+
+
+#: Palette row payload (plan R10): files/recent rows carry a :class:`Path`,
+#: commands rows a tagged command / action, argument rows the full line.
+#: A discriminated union beats ``Any``: every consumer narrows by ``isinstance``
+#: instead of trusting arbitrary wire values.
+type PalettePayload = Path | CommandPayload | ActionPayload | ArgPayload
 
 
 def fuzzy_match(query: str, target: str) -> tuple[int, list[int]] | None:
@@ -141,7 +166,11 @@ class PaletteScreen(ModalScreen[None]):
         refresh: Callable[[], None],
         preview: FilePreviewConfig,
         recent: RecentFiles | None = None,
-        **kwargs: Any,
+        # Named screen params (mirrors textual.screen.Screen.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
     ) -> None:
         """Store collaborators; *preview* configures the ctrl+p preview pane.
 
@@ -152,7 +181,7 @@ class PaletteScreen(ModalScreen[None]):
         leads the files-mode list with a recent group and enables the
         ``recent`` mode; ``None`` keeps the legacy behavior untouched.
         """
-        super().__init__(**kwargs)
+        super().__init__(name=name, id=id, classes=classes)
         self.workspace = workspace
         self.commands = commands
         self.actions = actions
@@ -168,7 +197,7 @@ class PaletteScreen(ModalScreen[None]):
         #: files-like modes share the file-entry pipeline (worker index,
         #: path payloads, file icons, preview pane); commands mode does not
         self._files_like: bool = self.mode in ("files", "recent")
-        self._entries: list[tuple[str, str, Any]] = []  # (display, hint, payload)
+        self._entries: list[tuple[str, str, PalettePayload]] = []
         #: lower-cased mirrors of ``_entries`` columns, rebuilt together with
         #: them: refilter runs per keystroke and must not re-``lower()`` every
         #: candidate string each time (issue IKKSHY profiling)
@@ -209,13 +238,13 @@ class PaletteScreen(ModalScreen[None]):
 
     # --------------------------------------------------------------- data
 
-    def _collect_file_entries(self) -> list[tuple[str, str, Any]]:
+    def _collect_file_entries(self) -> list[tuple[str, str, PalettePayload]]:
         """Walk the workspace and build ``(label, hint, path)`` rows.
 
         Pure data prep (filesystem traversal + ``resolve`` per file), safe
         to run in a worker thread; it must not touch Textual widgets.
         """
-        entries: list[tuple[str, str, Any]] = []
+        entries: list[tuple[str, str, PalettePayload]] = []
         if self.workspace.root is not None:
             root = self.workspace.root
             paths = self.workspace.walk_files()
@@ -230,7 +259,7 @@ class PaletteScreen(ModalScreen[None]):
             entries.append((label.replace("\\", "/"), "", path))
         return entries
 
-    def _recent_entries(self) -> list[tuple[str, str, Any]]:
+    def _recent_entries(self) -> list[tuple[str, str, PalettePayload]]:
         """Build ``(label, hint, path)`` rows from the MRU snapshot (newest first).
 
         Missing paths are skipped (a vanished file must not surface as an
@@ -243,7 +272,7 @@ class PaletteScreen(ModalScreen[None]):
         tuple snapshot, and the ``exists()`` probes are bounded by the group
         cap plus skipped entries.
         """
-        rows: list[tuple[str, str, Any]] = []
+        rows: list[tuple[str, str, PalettePayload]] = []
         self._recent_ranks = {}
         self._recent_rows = 0
         if self.recent is None:
@@ -277,22 +306,22 @@ class PaletteScreen(ModalScreen[None]):
         ``-`` / ``_``; otherwise ``file-manager`` and ``file_manager``
         both show up for the same verb (issue: command palette duplicate).
         """
-        entries: list[tuple[str, str, Any]] = []
+        entries: list[tuple[str, str, PalettePayload]] = []
         for name in self.commands.names():
             # hide "palette" itself — opening the palette from inside the
             # palette would be a no-op and feels like recursion
             if name == "palette":
                 continue
-            entries.append((name, self.commands.describe(name), ("command", name)))
+            entries.append((name, self.commands.describe(name), CommandPayload(name)))
         command_names = {_fold_name(name) for name, _h, _p in entries}
         for name, description in self.actions.describe():
             if _fold_name(name) in command_names:
                 continue
-            entries.append((name, description, ("action", name)))
+            entries.append((name, description, ActionPayload(name)))
         entries.sort(key=lambda entry: entry[0])
         self._set_entries(entries)
 
-    def _set_entries(self, entries: list[tuple[str, str, Any]]) -> None:
+    def _set_entries(self, entries: list[tuple[str, str, PalettePayload]]) -> None:
         """Store *entries* and the lower-cased mirrors :meth:`refilter` scores against.
 
         Commands mode folds ``-`` / ``_`` in the mirrors so the surviving
@@ -325,7 +354,7 @@ class PaletteScreen(ModalScreen[None]):
         regardless of workspace size (review round 1, m3).
         """
         if self.mode == "recent":
-            workspace_entries: list[tuple[str, str, Any]] = []
+            workspace_entries: list[tuple[str, str, PalettePayload]] = []
         else:
             try:
                 workspace_entries = await asyncio.to_thread(
@@ -342,7 +371,7 @@ class PaletteScreen(ModalScreen[None]):
         if self.mode == "recent":
             entries = recent_rows
         else:
-            listed: set[Path] = {payload for _d, _h, payload in recent_rows}
+            listed = {payload for _d, _h, payload in recent_rows}
             entries = recent_rows + [
                 e for e in workspace_entries if e[2] not in listed
             ]
@@ -459,7 +488,7 @@ class PaletteScreen(ModalScreen[None]):
             base = f"bold {t.on_accent}" if selected else t.fg
             if self._files_like:
                 icon = icon_for_path(display.rsplit("/", 1)[-1], False)
-            elif self.mode == "commands" and payload[0] == "action":
+            elif self.mode == "commands" and isinstance(payload, ActionPayload):
                 icon = KEYBOARD
             else:
                 icon = GEAR
@@ -501,7 +530,8 @@ class PaletteScreen(ModalScreen[None]):
         ):
             return None
         _score, _hits, idx = self._filtered[self._cursor]
-        path: Path = self._entries[idx][2]
+        # files-like modes only build Path payloads (plan R10 union)
+        path: Path = cast(Path, self._entries[idx][2])
         return path
 
     def _update_preview(self) -> None:
@@ -673,33 +703,34 @@ class PaletteScreen(ModalScreen[None]):
         _score, _hits, idx = self._filtered[self._cursor]
         _display, _hint, payload = self._entries[idx]
         if self._arg_mode is not None:
-            # Argument mode: payload is ("arg", "<cmd> <value>"); submit the
-            # full command string at once.
+            # Argument mode: payload is an ArgPayload; submit the full
+            # command string at once.
             self.dismiss()
-            _kind, full = payload
-            self.run_command(str(full))
+            full = cast(ArgPayload, payload).full
+            self.run_command(full)
             return
         if self._files_like:
             self.dismiss()
-            self.open_path(payload)
+            # files-like modes only build Path payloads (plan R10 union)
+            self.open_path(cast(Path, payload))
             self.focus_editor()
+        elif isinstance(payload, ActionPayload):
+            self.dismiss()
+            self.execute_action(payload.name)
+            # key dispatch refreshes the editor after an action; the
+            # palette bypasses the key path, so do it here too
+            self.refresh_ui()
         else:
-            kind, name = payload
-            if kind == "action":
-                self.dismiss()
-                self.execute_action(str(name))
-                # key dispatch refreshes the editor after an action; the
-                # palette bypasses the key path, so do it here too
-                self.refresh_ui()
-            else:
-                cmd_entry = self.commands.get(str(name))
-                if cmd_entry is not None and cmd_entry.arg_completer is not None:
-                    # A parameterized command: pick its argument inside the
-                    # palette instead of running it bare.
-                    self._enter_argument_mode(cmd_entry)
-                    return
-                self.dismiss()
-                self.run_command(str(name))
+            # commands mode: the only remaining payload shape (plan R10)
+            cmd_name = cast(CommandPayload, payload).name
+            cmd_entry = self.commands.get(cmd_name)
+            if cmd_entry is not None and cmd_entry.arg_completer is not None:
+                # A parameterized command: pick its argument inside the
+                # palette instead of running it bare.
+                self._enter_argument_mode(cmd_entry)
+                return
+            self.dismiss()
+            self.run_command(cmd_name)
 
     def _enter_argument_mode(self, cmd_entry: Command) -> None:
         """Switch the palette to argument selection for *cmd_entry*.
@@ -715,7 +746,10 @@ class PaletteScreen(ModalScreen[None]):
             return
         values = completer("")
         self._set_entries(
-            [(value, "", ("arg", f"{cmd_entry.name} {value}")) for value in values]
+            [
+                (value, "", ArgPayload(f"{cmd_entry.name} {value}"))
+                for value in values
+            ]
         )
         input_widget = self.query_one("#palette-input", Input)
         input_widget.placeholder = f"argument for :{cmd_entry.name}"

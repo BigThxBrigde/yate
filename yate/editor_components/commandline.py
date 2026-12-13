@@ -11,7 +11,7 @@ focus and repaint) are injected callables.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Any, override
+from typing import override
 
 from rich.markup import escape
 from textual.app import ComposeResult
@@ -247,9 +247,15 @@ class PromptBar(Horizontal):
         cancel_hook: Callable[[], None],
         focus_editor: Callable[[], None],
         refresh: Callable[[], None],
-        **kwargs: Any,
+        # Named widget params (mirrors textual.containers.Horizontal.__init__
+        # as of 8.2.8); construction sites pass only ``id=`` through here
+        # (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.completer = completer
         self.cancel_hook = cancel_hook
         self.focus_editor = focus_editor

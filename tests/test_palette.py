@@ -18,7 +18,12 @@ from textual.app import App
 from textual.widgets import Input
 
 from yate.config import FilePreviewConfig
-from yate.editor_components.palette import PaletteScreen
+from yate.editor_components.palette import (
+    ActionPayload,
+    ArgPayload,
+    CommandPayload,
+    PaletteScreen,
+)
 from yate.registries import ActionRegistry, CommandRegistry
 from yate.services.workspace import Workspace
 
@@ -138,8 +143,8 @@ def test_palette_arg_mode_escape_returns_to_command_list(tmp_path: Path) -> None
             assert isinstance(app.screen, PaletteScreen)
             assert screen._arg_mode is None
             payloads = [p for _d, _h, p in screen._entries]
-            assert ("command", "zzarg") in payloads
-            assert ("command", "zzplain") in payloads
+            assert CommandPayload("zzarg") in payloads
+            assert CommandPayload("zzplain") in payloads
             input_widget = screen.query_one("#palette-input", Input)
             assert input_widget.value == ""
             assert screen.filtered_count == 2
@@ -190,6 +195,6 @@ def test_palette_arg_mode_filters_on_input_change(tmp_path: Path) -> None:
             assert screen._arg_mode == "zzarg"
             assert screen.filtered_count == 1
             _d, _h, payload = screen._entries[screen._filtered[0][2]]
-            assert payload == ("arg", "zzarg beta")
+            assert payload == ArgPayload("zzarg beta")
 
     asyncio.run(scenario())

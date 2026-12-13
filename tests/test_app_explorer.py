@@ -581,7 +581,10 @@ def test_palette_entries_exclude_palette_command() -> None:
                 preview=FilePreviewConfig(),
             )
             screen._build_command_entries()
-            kinds = {name for name, _d, (_k, _n) in screen._entries}
+            kinds = {
+                name for name, _d, payload in screen._entries
+                if isinstance(payload, tuple)
+            }
             assert "quit" in kinds  # sanity: commands are listed
             assert "palette" not in kinds
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from time import monotonic
-from typing import Any, override, Protocol
+from typing import Protocol, override
 
 from rich.segment import Segment
 from rich.style import Style
@@ -109,9 +109,15 @@ class EditorView(ScrollView, HighlightMixin):
         wrap_enabled: Callable[[], bool] | None = None,
         git_marks: Callable[[Document], LineMarks | None] | None = None,
         welcome_data: Callable[[], WelcomeData] | None = None,
-        **kwargs: Any,
+        # Named widget params (mirrors textual.scroll_view.ScrollView.__init__
+        # as of 8.2.8); construction sites pass only ``id=`` through here
+        # (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.leaf_id = leaf_id
         self.panes = panes
         self.session = session

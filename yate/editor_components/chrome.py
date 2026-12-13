@@ -10,7 +10,7 @@ wires in; nothing here knows about the application class.
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
 from rich.text import Text
 from textual.events import MouseDown
@@ -39,9 +39,15 @@ class TabBar(Static):
         self,
         session: EditorSession,
         on_activate: Callable[[Document], None],
-        **kwargs: Any,
+        *,
+        # Named widget params (mirrors textual.widgets.Static.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.session = session
         self.on_activate = on_activate
         # [(start_cell, end_cell_exclusive, doc_index), ...] for the last
@@ -179,8 +185,19 @@ class TabBar(Static):
 class Breadcrumbs(Static):
     """VS Code-style breadcrumb line above the editor (the active file path)."""
 
-    def __init__(self, session: EditorSession, workspace: Workspace, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
+    def __init__(
+        self,
+        session: EditorSession,
+        workspace: Workspace,
+        *,
+        # Named widget params (mirrors textual.widgets.Static.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+    ) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.session = session
         self.workspace = workspace
         # resolve() is a filesystem round trip; the workspace root only

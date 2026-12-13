@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, cast, override
+from typing import cast, override
 
 from rich.segment import Segment
 from rich.style import Style
@@ -112,8 +112,18 @@ class TerminalView(Widget):
 
     DEFAULT_CSS = load_tcss("terminal-view.tcss")
 
-    def __init__(self, panel: TerminalPanel, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
+    def __init__(
+        self,
+        panel: TerminalPanel,
+        *,
+        # Named widget params (mirrors textual.widget.Widget.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+    ) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.panel = panel
         self.emulator = TerminalEmulator(80, 24, on_response=self._respond)
         self.proc: PtyProcess | None = None
@@ -524,9 +534,15 @@ class TerminalPanel(Vertical):
         prompt: PromptBar,
         *,
         focus_editor: Callable[[], None],
-        **kwargs: Any,
+        # Named widget params (mirrors textual.containers.Vertical.__init__
+        # as of 8.2.8); construction sites pass only ``id=`` through here
+        # (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.config = config
         self.workspace = workspace
         self.prompt = prompt

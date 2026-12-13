@@ -460,7 +460,7 @@ memo 化，渲染行只做集合成员查询））、
    |---|---|
    | `keymaps/vim.py` | 1771 |
    | `editor_components/file_manager/screen.py` | 1051 |
-   | `editor_components/view.py` | 968 |
+   | `editor_components/view.py` | 974 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1258 |

@@ -18,7 +18,7 @@ import re
 import weakref
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, override
+from typing import override
 
 from rich.segment import Segment
 from rich.style import Style
@@ -86,8 +86,17 @@ class CompletionPopup(Widget):
 
     DEFAULT_CSS = load_tcss("completion-popup.tcss")
 
-    def __init__(self, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
+    def __init__(
+        self,
+        *,
+        # Named widget params (mirrors textual.widget.Widget.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+    ) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.items: list[Completion] = []
         self.index = 0
         self.prefix = ""

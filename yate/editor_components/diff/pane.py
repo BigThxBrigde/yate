@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, override
+from typing import override
 
 from rich.segment import Segment
 from rich.style import Style
@@ -225,9 +225,16 @@ class DiffPane(ScrollView):
         self,
         doc: Document,
         title: str,
-        **kwargs: Any,
+        *,
+        # Named widget params (mirrors textual.scroll_view.ScrollView.__init__
+        # as of 8.2.8); construction sites pass only ``id=`` through here
+        # (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.doc = doc
         self.title = title
         # Read-only enforcement reads ``self.buffer.read_only`` directly (it

@@ -15,7 +15,7 @@ arrive as injected callables, which keeps this widget free of any L3 import.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import Literal, Any
+from typing import Literal
 
 from rich.text import Text
 from textual.widgets import Static
@@ -93,9 +93,14 @@ class StatusBar(Static):
         loaded_extensions: Callable[[], int] | None = None,
         recording_label: Callable[[], str | None] | None = None,
         git_segment: Callable[[], GitSegment | None] | None = None,
-        **kwargs: Any,
+        # Named widget params (mirrors textual.widgets.Static.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
-        super().__init__("", **kwargs)
+        super().__init__("", name=name, id=id, classes=classes, disabled=disabled)
         self.session = session
         self.lsp = lsp
         self.keymaps = keymaps
