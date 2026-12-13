@@ -2272,3 +2272,102 @@ def test_option_definitions_have_single_source() -> None:
     body = commands_src[start:end]
     assert "set_option_value_candidates" in body
     assert "(\"vsc\", \"vim\")" not in body
+
+
+#: Frozen registry of the ``Any`` type positions that survive the
+#: any-elimination-plan (N1 / N2 / N3).  Keys are ``<relative path>#<symbol
+#: or field name>``; values are non-empty English reasons.  ``Any`` is
+#: banned elsewhere in ``yate/``; every annotation-position hit must land in
+#: this table, and every table entry must still match a live annotation
+#: (a stale entry is the comment-drift failure the plan documents).
+ANY_REGISTRY: dict[str, str] = {
+    # N1 -- lupa has no type surface (no py.typed, class names are not
+    # importable symbols under strict mode): these ``Any``s converge
+    # pyright's ``Unknown`` so the strict gate stays green.
+    "services/extensions/lua/runtime.py#_compile_chunk":
+        "lupa runtime handle: lupa ships no py.typed, so class names cannot be imported",
+    "services/extensions/lua/runtime.py#create_runtime":
+        "lupa runtime handle: lupa ships no py.typed, so class names cannot be imported",
+    "services/extensions/lua/runtime.py#run_extension":
+        "lupa chunk/module/hook handles: lupa ships no py.typed, so class names cannot be imported",
+    # N2 -- dynamic module handles and cross-layer opaque collaborators:
+    # ``ModuleType.__getattr__`` returns ``Any`` anyway, and L0 must not
+    # import the L2 Theme type (R4), so an explicit ``Any`` is the honest
+    # spelling.
+    "editor_syntax/ts_backend/languages.py#tree_sitter":
+        "dynamic tree_sitter module handle; ModuleType.__getattr__ already yields Any",
+    "editor_syntax/ts_backend/backend.py#_query_captures":
+        "dynamic tree_sitter handles; ModuleType.__getattr__ already yields Any",
+    "editor_syntax/ts_backend/backend.py#_tokens_from_tree":
+        "dynamic tree_sitter tree handle; ModuleType.__getattr__ already yields Any",
+    "editor_syntax/ts_backend/backend.py#_full":
+        "dynamic tree_sitter module handle; ModuleType.__getattr__ already yields Any",
+    "yaterc.py#ThemeRegistrar":
+        "theme object travels opaquely; L0 config must not import the L2 Theme type (R4)",
+    # N3 -- pass-through shells over evolving plugin APIs: enumerating
+    # fields would pin the plugin surface inside the bridge, and ``object``
+    # would make wrapped callback results unusable for plugins.
+    "services/extensions/bridges/syntax_lsp.py#spec":
+        "kwarg pass-through shell over LangSpec; enumerating fields would freeze the plugin API shape",
+    "services/extensions/api.py#guarded":
+        "extension callback pass-through shell; object would make wrapped results unusable",
+}
+
+
+def _any_import_binding_lines(source: str) -> set[int]:
+    """Line numbers of ``from typing import ... Any ...`` statements."""
+    out: set[int] = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                if alias.name == "Any":
+                    out.update(
+                        range(node.lineno, (node.end_lineno or node.lineno) + 1)
+                    )
+    return out
+
+
+def _any_type_position_lines(path: Path) -> list[int]:
+    """Line numbers of ``Any`` type positions in *path*.
+
+    Counting discipline follows any-elimination-plan 2.1: mask STRING /
+    FSTRING_MIDDLE / COMMENT token *ranges* via ``tokenize`` (a line can
+    hold both an annotation and a string literal, so line-shape heuristics
+    miscount), then match ``\\bAny\\b`` in the remaining text.  ``\\bAny\\b``
+    cannot match the identifier ``AnyCallback`` (no word boundary after
+    ``Any``).  Import lines binding the ``Any`` name are counted separately
+    and excluded here.
+    """
+    source = path.read_text(encoding="utf-8")
+    rows: list[list[str]] = [list(line) for line in source.splitlines()]
+    for token in tokenize.generate_tokens(iter(source.splitlines(True)).__next__):
+        if tokenize.tok_name[token.type] not in ("STRING", "FSTRING_MIDDLE", "COMMENT"):
+            continue
+        start_line = token.start[0] - 1
+        for lineno in range(start_line, token.end[0]):
+            if lineno >= len(rows):
+                continue
+            row = rows[lineno]
+            start = token.start[1] if lineno == start_line else 0
+            end = token.end[1] if lineno == token.end[0] - 1 else len(row)
+            for col in range(start, min(end, len(row))):
+                row[col] = " "
+    import_lines = _any_import_binding_lines(source)
+    pattern = re.compile(r"\bAny\b")
+    return [
+        lineno
+        for lineno, row in enumerate(("".join(r) for r in rows), start=1)
+        if lineno not in import_lines and pattern.search(row)
+    ]
+
+
+def test_any_type_positions_report() -> None:
+    """Report-only census of ``Any`` type positions across ``yate/``.
+
+    Wave 0 of any-elimination-plan: prints the measured count so each
+    wave's drift stays visible (185 baseline -> 15 floor).  No assertion
+    yet; the enforcing guards (``test_any_annotations_are_registered`` /
+    ``test_any_registry_has_no_dead_entries``) land in Wave 6.
+    """
+    positions = sum(len(_any_type_position_lines(p)) for p in _yate_files())
+    print(f"yate/ Any type positions = {positions}")
