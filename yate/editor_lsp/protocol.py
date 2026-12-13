@@ -31,6 +31,17 @@ MAX_MESSAGE_BYTES: int = 32 * 1024 * 1024
 #: CRLF terminator must not grow the header buffer without bound.
 MAX_HEADER_BYTES: int = 64 * 1024
 
+#: Recursive JSON value (PEP 695 ``type`` statement, lazily evaluated, so the
+#: self-reference is legal on 3.12): the shape every wire payload obeys.
+#: Unlike ``Any`` it statically rejects non-JSON values, so a payload builder
+#: or consumer that puts a buffer or widget into the wire format turns red.
+type JsonValue = None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]
+
+#: A JSON object: the mapping shape of every JSON-RPC request, response and
+#: params payload.  This is the alias owner module (the wire concept lives
+#: here); disk-borne JSON consumers import it along the legal downward edge.
+type JsonObject = dict[str, JsonValue]
+
 
 class LspProtocolError(RuntimeError):
     """Raised when a peer violates the LSP framing protocol."""

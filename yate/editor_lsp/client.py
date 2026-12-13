@@ -110,8 +110,8 @@ class ServerConfig:
     args: list[str] = field(default_factory=list[str])
     filetypes: list[str] = field(default_factory=list[str])
     language_ids: dict[str, str] = field(default_factory=dict[str, str])
-    initialization_options: Any = None
-    settings: Any = None
+    initialization_options: protocol.JsonObject | None = None
+    settings: protocol.JsonObject | None = None
     env: dict[str, str] | None = None
     root_markers: list[str] = field(default_factory=lambda: list(DEFAULT_ROOT_MARKERS))
 

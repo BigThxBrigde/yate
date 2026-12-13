@@ -37,6 +37,7 @@ from yate.config import (
     ScreenSaverConfig,
     YateConfig,
 )
+from yate.editor_lsp.protocol import JsonObject
 
 __all__ = [
     "_extract_disabled_extensions",
@@ -587,8 +588,10 @@ def _parse_language_server(
         filetypes=filetypes,
         args=args,
         language_ids=language_ids,
-        initialization_options=entry.get("initialization_options"),
-        settings=entry.get("settings"),
+        initialization_options=cast(
+            JsonObject | None, entry.get("initialization_options")
+        ),
+        settings=cast(JsonObject | None, entry.get("settings")),
         env=env,
         root_markers=root_markers,
     )

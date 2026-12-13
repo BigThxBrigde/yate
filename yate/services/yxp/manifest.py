@@ -37,8 +37,9 @@ import zipfile
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
-from typing import Any, Final, cast
+from typing import Final, cast
 
+from yate.editor_lsp.protocol import JsonObject
 from yate.logs import tracing
 from yate.services.user_setup import default_base_dir
 
@@ -202,7 +203,7 @@ def read_package(package_path: Path) -> YxpPackage:
         raise YxpError(f"{package_path.name}: cannot read package ({exc})") from exc
 
 
-def _load_json_member(zf: zipfile.ZipFile, member: str, source: str) -> dict[str, Any]:
+def _load_json_member(zf: zipfile.ZipFile, member: str, source: str) -> JsonObject:
     """Read and JSON-decode *member*, narrowing to a JSON object.
 
     The read goes through :func:`_read_member`, so a lying
@@ -214,12 +215,12 @@ def _load_json_member(zf: zipfile.ZipFile, member: str, source: str) -> dict[str
     except (UnicodeDecodeError, zipfile.BadZipFile) as exc:
         raise YxpError(f"{source}: cannot read {member!r} member ({exc})") from exc
     try:
-        data: Any = json.loads(raw)
+        data: object = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise YxpError(f"{source}: {member!r} is not valid JSON ({exc})") from exc
     if not isinstance(data, dict):
         raise YxpError(f"{source}: {member!r} must contain a JSON object")
-    return cast(dict[str, Any], data)
+    return cast(JsonObject, data)
 
 
 def _check_member_name(name: str) -> None:
@@ -240,7 +241,7 @@ def _check_member_name(name: str) -> None:
 
 
 def _manifest_str(
-    data: dict[str, Any], key: str, source: str, *, required: bool
+    data: JsonObject, key: str, source: str, *, required: bool
 ) -> str | None:
     """Read an optional string field from a manifest object."""
     value = data.get(key)
@@ -253,7 +254,7 @@ def _manifest_str(
     return value
 
 
-def _parse_manifest(data: dict[str, Any], source: str) -> YxpManifest:
+def _parse_manifest(data: JsonObject, source: str) -> YxpManifest:
     """Validate the manifest object into a :class:`YxpManifest`."""
     name = _manifest_str(data, "name", source, required=True)
     if name is None or not NAME_RE.match(name):
@@ -314,7 +315,7 @@ def _check_file_list(
 
 
 def _parse_checksums(
-    data: dict[str, Any], payload: list[str], source: str
+    data: JsonObject, payload: list[str], source: str
 ) -> dict[str, str]:
     """Validate the ``checksum`` member against the payload file list."""
     checksums: dict[str, str] = {}
