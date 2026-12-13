@@ -4,9 +4,9 @@
 > `../reviews/2026-12-11-multi-dim-review.md`）。
 > 工作树：`feature/fix-multi-dim-review`（基于 `master` `0754764c`，独立 worktree）。
 > 子计划总纲：[`multi-dim-review-2026-12-11-fixes-plans/overview.md`](multi-dim-review-2026-12-11-fixes-plans/overview.md)。
-> 命名说明：本计划采用日期前缀，避免覆盖 2026-10-31 的
-> `multi-dim-review-fixes-plan.md`（原文已备份为
-> `multi-dim-review-2026-10-31-fixes-plan.md` 并保留原位）。
+> 命名说明：本计划采用日期前缀，避免与 2026-10-31 的
+> `multi-dim-review-fixes-plan.md` 同名；该文件自始保持 HEAD 原样，未保留副本
+> （被覆盖前内容已由 git 历史承载）。
 
 ## 一、目标 / 非目标
 
@@ -189,8 +189,10 @@ variables worth surfacing"）为准，只改首个 `#` → `#:`，不改写措�
 
 1. finding 7（`fonts.py:194`）/ 8（`wiki/sources.py:98`）主代理 `splitlines()` 实测均 100 字符
    （评审者误报 104/103），合规不修，plan-a 文件清单相应收缩。
-2. 历史 `multi-dim-review-fixes-plan.md`（2026-10-31 #50）被规划者同名覆盖，已备份为
-   `multi-dim-review-2026-10-31-fixes-plan.md` 并从 HEAD 还原原件；本轮计划改用带日期文件名。
+2. 历史 `multi-dim-review-fixes-plan.md`（2026-10-31 #50）被规划者同名覆盖，已从 HEAD
+   还原原件；本轮计划改用带日期文件名。曾暂存的日期前缀副本经合并前 pr-review 评定为
+   冗余（内容与原件逐字一致、无外部引用，git 历史已承载被覆盖前内容），已删除，
+   不在仓库保留第二份。
 3. plan-a §5 的 `work.func` / `work.args` 直接断言在 pyright strict 下报 10 条 `Unknown` 诊断，
    执行者按 `python-coding-style.md` §4.4 用 `cast(partial[Coroutine[object, object, None]], work)`
    显式窄化（未用 `# type: ignore`），复跑 pyright 0。
