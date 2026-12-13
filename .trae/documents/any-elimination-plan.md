@@ -417,11 +417,23 @@ flowchart LR
 | 0 | 登记表 | 0 | 1 | 185 | 0 error | 全绿 | 50（+1 报告用例，实测打印 185） | — | — | 126d4047 |
 | 1 | R2/R3/R7/R11/R15 | 41（计划 53，见偏差注 ①） | 11 | 144 | 0 error | 全绿（-n auto） | 50 全绿 | — | — | 25a4edb5 |
 | 2 | R6/R8 | 22（计划 19，见偏差注 ②） | 9 | 122 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | 784bac65 |
-| 3 | R1/R4/R5 | 65 | 7 | 48 | | | | | | |
+| 3 | R1/R4/R5 | 73（计划 65，见偏差注 ③） | 8 | 49 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | 89a0fc3e |
 | 4 | R9/R10 | 20 | 10 | 28 | | | | | | |
 | 5 | R13/R12 | 13 | 3 | **15** | | | | | | |
 | 6 | 守卫 + 规则 | 0 | 3 | 15 | | | | | | |
 | **合计** | | **170** | | **15** | | | | | | |
+
+> **偏差注 ③（Wave 3，实测）**：净消除 73 行 > 计划 65——Wave 1 顺延的 parsing.py 共行
+> `list/Sequence` 行与计划未拆分的 `LspError.data`、`NotificationFn` 参数一并清零；
+> manager.py 超 size-exempt 记录 1 行（`_unwrap_completion` 签名换行），按 2 行悬挂式
+> 格式收回，未改豁免记录。R4 实测比计划更优：测试桩经 loopback TCP 注入的是
+> **真实 asyncio 流**，仅 `proc` 是 fake——故 ConnectFn 可直接精确化为
+> `(StreamReader | None, StreamWriter | None, Process)`（测试函数标注 `tuple[Any, ...]`
+> 经 Any 兼容，无需退化为 object + N2 登记）；`read_message` 的 reader 参数为测试注入缝，
+> 取 `object` + 内部一次 cast（同 §5-R4 注入缝处置，语义同 N2 但未新增登记项）。
+> strict 下 `reportUnnecessaryIsInstance` 生效，`_start_stderr_drain` 中
+> `isinstance(raw, bytes)` 死分支被删除（`StreamReader.readline()` 恒返回 bytes，
+> 行为等价）。
 
 > **偏差注 ②（Wave 2，实测）**：R8 的行级清零数高于计划——`fonts.py` 7 行（计划 6）、
 > `manifest.py` 6 行（计划 5）、`records.py` 3 行（计划 2）。计划按"边界一次 cast"抽象计数，
