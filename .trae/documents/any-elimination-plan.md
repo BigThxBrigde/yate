@@ -418,10 +418,21 @@ flowchart LR
 | 1 | R2/R3/R7/R11/R15 | 41（计划 53，见偏差注 ①） | 11 | 144 | 0 error | 全绿（-n auto） | 50 全绿 | — | — | 25a4edb5 |
 | 2 | R6/R8 | 22（计划 19，见偏差注 ②） | 9 | 122 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | 784bac65 |
 | 3 | R1/R4/R5 | 73（计划 65，见偏差注 ③） | 8 | 49 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | 89a0fc3e |
-| 4 | R9/R10 | 20 | 10 | 28 | | | | | | |
+| 4 | R9/R10 | 20 | 12 | 29 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | f79e1d67 |
 | 5 | R13/R12 | 13 | 3 | **15** | | | | | | |
 | 6 | 守卫 + 规则 | 0 | 3 | 15 | | | | | | |
 | **合计** | | **170** | | **15** | | | | | | |
+
+> **偏差注 ④（Wave 4，实测）**：① R9 具名签名**不含 `*children: Widget`**——计划探针
+> 已证实全部构造点只传 `id=`，`*children` 形同虚设；实测 strict 对省略父类 `*children`
+> 形参的 override 不报错（探针 .qwen/tmp/probe_nokids.py），省略更贴合"只透 id"现状，
+> 也杜绝未来调用方误传 children。各基类按实际父签名取形：Static 子类 4 参、
+> Screen 子类仅 name/id/classes（无 disabled）、Widget/Vertical/Horizontal/ScrollView
+> 子类 4 参；Tree 子类沿用 label 固定 `Text("")`。② R10 判别联合为 **4 成员**——
+> 计划"两态"漏计了参数模式 `("arg", full)` 第三种元组形态，联合补 `ArgPayload`
+> 成员。③ `view.py` 超 size-exempt +6 行（具名签名展开），按两向同步守卫流程重记录
+> 968 → 974（规则表 + `SIZE_EXEMPT_LINE_COUNTS` 同步更新）。剩余 29 = 15 登记 +
+> Wave 5 的 14（pty_proc 7 + ts_backend 7；计划 13 未含 `pty_proc.py:449`）。
 
 > **偏差注 ③（Wave 3，实测）**：净消除 73 行 > 计划 65——Wave 1 顺延的 parsing.py 共行
 > `list/Sequence` 行与计划未拆分的 `LspError.data`、`NotificationFn` 参数一并清零；
