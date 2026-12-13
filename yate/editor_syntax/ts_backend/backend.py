@@ -40,6 +40,15 @@ from yate.editor_syntax.ts_backend.languages import (
 )
 from yate.logs import tracing
 
+# Precise annotation-only import of the optional tree_sitter types (plan
+# R13): with ``from __future__ import annotations`` the names are never
+# evaluated at runtime, and construction calls keep going through the
+# dynamic ``ts`` module handle, so a missing tree_sitter install stays safe.
+try:
+    from tree_sitter import Language, Parser, Tree
+except ImportError:  # pragma: no cover - optional dependency
+    pass
+
 log = tracing.get_logger(__name__)
 
 __all__ = ["IncrementalSession", "available_for", "tokenize_document"]
@@ -50,7 +59,7 @@ __all__ = ["IncrementalSession", "available_for", "tokenize_document"]
 #: independent trees), so one parser per language is built once instead of
 #: per tokenize_document call.  ``Language`` is hashable and compares equal
 #: for the same underlying grammar, so it is the natural cache key.
-_PARSERS: dict[Any, Any] = {}
+_PARSERS: dict[Language, Parser] = {}
 
 
 def available_for(filetype: str) -> bool:
@@ -320,7 +329,7 @@ def _tokens_from_tree(
     line_bytes: list[bytes],
     loaded: LoadedLanguage,
     ts: Any,
-    tree: Any,
+    tree: Tree,
 ) -> list[list[Token]]:
     """Run the capture pipeline against *tree* and return per-row tokens.
 
@@ -422,8 +431,9 @@ class IncrementalSession:
         self._filetype_key = filetype.lower().lstrip(".")
         self._lines: tuple[str, ...] = ()
         self._old_line_bytes: list[bytes] = []
-        # Any: py-tree-sitter ships no type stubs (same precedent as _PARSERS).
-        self._tree: Any | None = None
+        # Tree from the annotation-only tree_sitter import (plan R13); the
+        # runtime value still comes from the dynamic module handle.
+        self._tree: Tree | None = None
 
     @property
     def filetype_key(self) -> str:

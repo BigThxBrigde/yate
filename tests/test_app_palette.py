@@ -10,7 +10,7 @@ import threading
 from pathlib import Path
 from typing import Any, cast
 from yate.app import YateApp
-from yate.editor_components.palette import ActionPayload, ArgPayload, CommandPayload
+from yate.editor_components.palette import ActionPayload, CommandPayload
 from conftest import wait_until
 
 # --------------------------------------------------------------------- palette

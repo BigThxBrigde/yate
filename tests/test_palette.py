@@ -19,7 +19,6 @@ from textual.widgets import Input
 
 from yate.config import FilePreviewConfig
 from yate.editor_components.palette import (
-    ActionPayload,
     ArgPayload,
     CommandPayload,
     PaletteScreen,
