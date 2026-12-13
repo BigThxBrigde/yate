@@ -17,7 +17,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from yate.editor_components.theme.themes import Theme, register_theme
 from yate.paths import yate_home
@@ -40,12 +39,12 @@ __all__ = [
 _loaded_theme_files: set[Path] = set()
 
 
-def _theme_namespace() -> dict[str, Any]:
+def _theme_namespace() -> dict[str, object]:
     """Globals injected into an external theme file.
 
-    ``Any`` is deliberate: the dict is the ``globals()`` mapping of a
+    ``object`` is deliberate: the dict is the ``globals()`` mapping of a
     ``compile()``/``exec()`` run over untyped user code, so its values
-    cannot be narrowed statically.
+    are narrowed at each read site instead of trusting ``Any``.
     """
     return {
         "__name__": "__yatetheme__",

@@ -220,7 +220,7 @@ class LspClient:
         self._bg_tasks: set[asyncio.Task[None]] = set()
         self._write_lock = asyncio.Lock()
         self._next_id = 1
-        self._pending: dict[int, asyncio.Future[Any]] = {}
+        self._pending: dict[int, asyncio.Future[object]] = {}
         # Settled once _connect() returns (or raises) so stop() can wait for
         # an in-flight spawn to finish tearing its subprocess down.
         self._connecting: asyncio.Future[None] | None = None
@@ -452,7 +452,7 @@ class LspClient:
 
     async def start_request(  # noqa: Any - LSP payloads are dynamically typed
         self, method: str, params: dict[str, Any] | None
-    ) -> tuple[int, asyncio.Future[Any]]:
+    ) -> tuple[int, asyncio.Future[object]]:
         """Send a request without awaiting it.
 
         Returns the JSON-RPC id and the future that resolves with the raw
@@ -470,7 +470,7 @@ class LspClient:
         request_id = self._next_id
         self._next_id += 1
         loop = asyncio.get_running_loop()
-        future: asyncio.Future[Any] = loop.create_future()
+        future: asyncio.Future[object] = loop.create_future()
         self._pending[request_id] = future
         await self._write_raw(protocol.build_request(request_id, method, params))
         log.debug("lsp request -> %s (id=%d, server=%s)", method, request_id, self.config.name)

@@ -185,7 +185,7 @@ class PtyProcess:
         self._post(loop, _done)
 
     @staticmethod
-    def _safe_call(callback: Callable[..., Any], *args: Any) -> None:
+    def _safe_call(callback: Callable[..., object], *args: object) -> None:
         """Run a UI callback scheduled by a PTY thread without ever letting
         a torn-down widget take the teardown down with it."""
         try:
@@ -194,14 +194,18 @@ class PtyProcess:
             log.exception("PTY callback failed")
 
     @staticmethod
-    def _post(loop: asyncio.AbstractEventLoop, *args: Any) -> None:
+    def _post(
+        loop: asyncio.AbstractEventLoop,
+        callback: Callable[..., object],
+        *args: object,
+    ) -> None:
         """Schedule a callback from a PTY thread; never raise when the app
         event loop is already closed/stopped (the reader thread can briefly
         outlive ``shutdown``, e.g. when ``wait_closed`` is cancelled)."""
         if loop.is_closed():
             return
         try:
-            loop.call_soon_threadsafe(*args)
+            loop.call_soon_threadsafe(callback, *args)
         except RuntimeError as exc:
             log.debug("PTY event loop closed before callback was posted: %s", exc)
 

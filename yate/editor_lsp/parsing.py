@@ -138,7 +138,7 @@ def _unwrap_completion(  # noqa: Any - LSP wire payload, untyped server data
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     if isinstance(raw, list):
         return (
-            [cast(dict[str, Any], x) for x in cast(list[Any], raw)
+            [cast(dict[str, Any], x) for x in cast(list[object], raw)
              if isinstance(x, dict)],
             {},
         )
@@ -147,7 +147,7 @@ def _unwrap_completion(  # noqa: Any - LSP wire payload, untyped server data
         raw_items = payload.get("items")
         raw_defaults = payload.get("itemDefaults")
         items = (
-            [cast(dict[str, Any], x) for x in cast(list[Any], raw_items)
+            [cast(dict[str, Any], x) for x in cast(list[object], raw_items)
              if isinstance(x, dict)]
             if isinstance(raw_items, list) else []
         )
@@ -299,7 +299,7 @@ def _parse_diagnostics(  # noqa: Any - LSP wire payload, untyped server data
         return []
 
     result: list[Diagnostic] = []
-    for entry_raw in cast(list[Any], raw):
+    for entry_raw in cast(list[object], raw):
         if not isinstance(entry_raw, dict):
             continue
         entry = cast(dict[str, Any], entry_raw)

@@ -20,7 +20,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from importlib import metadata as importlib_metadata
 from pathlib import Path
-from typing import Any, Callable
+from typing import Callable
 
 from yate import __version__
 from yate.config import YateConfig
@@ -207,9 +207,7 @@ def _colorize_line(line: str) -> str:
 
 # -------------------------------------------------------------- formatting
 
-def _kv(
-    key: str, value: Any, *, width: int = 18,  # noqa: Any - probe values span arbitrary types
-) -> str:
+def _kv(key: str, value: object, *, width: int = 18) -> str:
     """``  key : value`` with the key padded to *width* characters."""
     return f"  {key.ljust(width)}: {value}"
 

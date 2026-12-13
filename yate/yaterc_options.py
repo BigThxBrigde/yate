@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 from yate.config import (
     OPTION_SPECS,
@@ -55,8 +55,8 @@ __all__ = [
 ]
 
 
-def _extract_path_list(  # noqa: Any - raw yaterc exec-namespace values, narrowed below
-    namespace: dict[str, Any],
+def _extract_path_list(
+    namespace: dict[str, object],
     config: YateConfig,
     rc_dir: Path,
     key: str,
@@ -74,11 +74,11 @@ def _extract_path_list(  # noqa: Any - raw yaterc exec-namespace values, narrowe
     raw = namespace.get(key)
     if raw is None:
         return
-    entries: list[Any]
+    entries: list[object]
     if isinstance(raw, str):
         entries = [raw]
     elif isinstance(raw, (list, tuple)):
-        entries = list(cast(Sequence[Any], raw))
+        entries = list(cast(Sequence[object], raw))
     else:
         config.errors.append(
             f"{key} must be a path string or a list of strings, got {raw!r}"
@@ -103,8 +103,8 @@ def _extract_path_list(  # noqa: Any - raw yaterc exec-namespace values, narrowe
             target.append(resolved)
 
 
-def _extract_extensions(  # noqa: Any - raw yaterc exec-namespace values, narrowed below
-    namespace: dict[str, Any], config: YateConfig, rc_dir: Path
+def _extract_extensions(
+    namespace: dict[str, object], config: YateConfig, rc_dir: Path
 ) -> None:
     """Pull the ``extensions`` option out of one rc file's namespace.
 
@@ -117,8 +117,8 @@ def _extract_extensions(  # noqa: Any - raw yaterc exec-namespace values, narrow
     )
 
 
-def _extract_disabled_extensions(  # noqa: Any - raw yaterc exec-namespace values, narrowed below
-    namespace: dict[str, Any], config: YateConfig
+def _extract_disabled_extensions(
+    namespace: dict[str, object], config: YateConfig
 ) -> None:
     """Pull the ``disabled_extensions`` option out of one rc file.
 
@@ -130,11 +130,11 @@ def _extract_disabled_extensions(  # noqa: Any - raw yaterc exec-namespace value
     raw = namespace.get("disabled_extensions")
     if raw is None:
         return
-    entries: list[Any]
+    entries: list[object]
     if isinstance(raw, str):
         entries = [raw]
     elif isinstance(raw, (list, tuple)):
-        entries = list(cast(Sequence[Any], raw))
+        entries = list(cast(Sequence[object], raw))
     else:
         config.errors.append(
             f"disabled_extensions must be a string or a list of strings, got {raw!r}"
@@ -153,8 +153,8 @@ def _extract_disabled_extensions(  # noqa: Any - raw yaterc exec-namespace value
             config.disabled_extensions.append(name)
 
 
-def _extract_theme_dirs(  # noqa: Any - raw yaterc exec-namespace values, narrowed below
-    namespace: dict[str, Any], config: YateConfig, rc_dir: Path
+def _extract_theme_dirs(
+    namespace: dict[str, object], config: YateConfig, rc_dir: Path
 ) -> None:
     """Pull the ``theme_dirs`` option out of one rc file's namespace.
 
@@ -168,8 +168,8 @@ def _extract_theme_dirs(  # noqa: Any - raw yaterc exec-namespace values, narrow
     )
 
 
-def _parse_journey_fraction(  # noqa: Any - raw yaterc value, parsed and validated below
-    value: Any, key: str, config: YateConfig
+def _parse_journey_fraction(
+    value: object, key: str, config: YateConfig
 ) -> float | None:
     """Parse one ``screen_saver`` journey bound and report bad values.
 
@@ -209,8 +209,8 @@ def _parse_journey_fraction(  # noqa: Any - raw yaterc value, parsed and validat
     return parsed
 
 
-def _extract_screen_saver(  # noqa: Any - raw yaterc exec-namespace values, narrowed below
-    namespace: dict[str, Any], config: YateConfig
+def _extract_screen_saver(
+    namespace: dict[str, object], config: YateConfig
 ) -> None:
     """Pull the ``screen_saver`` dict option out of one rc file.
 
@@ -234,7 +234,7 @@ def _extract_screen_saver(  # noqa: Any - raw yaterc exec-namespace values, narr
     if not isinstance(raw, dict):
         config.errors.append(f"screen_saver must be a dict, got {raw!r}")
         return
-    values = cast(dict[str, Any], raw)
+    values = cast(dict[str, object], raw)
     known = (
         "enable",
         "interval",
@@ -284,7 +284,7 @@ def _extract_screen_saver(  # noqa: Any - raw yaterc exec-namespace values, narr
     if "characters" in values:
         value = values["characters"]
         valid = isinstance(value, (list, tuple)) and all(
-            isinstance(entry, str) for entry in cast(Sequence[Any], value)
+            isinstance(entry, str) for entry in cast(Sequence[object], value)
         )
         if valid:
             names = tuple(dict.fromkeys(cast(Sequence[str], value)))
@@ -327,8 +327,8 @@ def _extract_screen_saver(  # noqa: Any - raw yaterc exec-namespace values, narr
     )
 
 
-def _extract_file_preview(  # noqa: Any - raw yaterc exec-namespace values, narrowed below
-    namespace: dict[str, Any], config: YateConfig
+def _extract_file_preview(
+    namespace: dict[str, object], config: YateConfig
 ) -> None:
     """Pull the ``file_preview`` dict option out of one rc file.
 
@@ -348,7 +348,7 @@ def _extract_file_preview(  # noqa: Any - raw yaterc exec-namespace values, narr
     if not isinstance(raw, dict):
         config.errors.append(f"file_preview must be a dict, got {raw!r}")
         return
-    values = cast(dict[str, Any], raw)
+    values = cast(dict[str, object], raw)
     known = ("enable", "position", "size", "max_lines", "max_size")
     unknown = sorted(key for key in values if key not in known)
     if unknown:
@@ -425,8 +425,8 @@ def _extract_file_preview(  # noqa: Any - raw yaterc exec-namespace values, narr
     )
 
 
-def _extract_large_file(  # noqa: Any - raw yaterc exec-namespace values, narrowed below
-    namespace: dict[str, Any], config: YateConfig
+def _extract_large_file(
+    namespace: dict[str, object], config: YateConfig
 ) -> None:
     """Pull the ``large_file`` dict option out of one rc file.
 
@@ -444,7 +444,7 @@ def _extract_large_file(  # noqa: Any - raw yaterc exec-namespace values, narrow
     if not isinstance(raw, dict):
         config.errors.append(f"large_file must be a dict, got {raw!r}")
         return
-    values = cast(dict[str, Any], raw)
+    values = cast(dict[str, object], raw)
     unknown = sorted(key for key in values if key != "threshold")
     if unknown:
         config.errors.append(f"large_file has unknown keys: {unknown}")
@@ -468,7 +468,7 @@ def _extract_large_file(  # noqa: Any - raw yaterc exec-namespace values, narrow
     config.large_file = LargeFileConfig(threshold=threshold)
 
 
-def _extract_options(namespace: dict[str, Any], config: YateConfig) -> None:
+def _extract_options(namespace: dict[str, object], config: YateConfig) -> None:
     """Pull recognized scalar options out of the exec'd namespace.
 
     Legal values and error messages come from the shared
@@ -494,7 +494,7 @@ def _extract_options(namespace: dict[str, Any], config: YateConfig) -> None:
     _extract_large_file(namespace, config)
 
 
-def _extract_language_servers(namespace: dict[str, Any], config: YateConfig) -> None:
+def _extract_language_servers(namespace: dict[str, object], config: YateConfig) -> None:
     """Pull the ``language_servers`` option out of the exec'd namespace.
 
     The value is a list of mappings (one per server). As with scalar options,
@@ -511,7 +511,7 @@ def _extract_language_servers(namespace: dict[str, Any], config: YateConfig) -> 
         )
         return
     specs: list[LanguageServerSpec] = []
-    for index, entry_raw in enumerate(cast(Sequence[Any], raw)):
+    for index, entry_raw in enumerate(cast(Sequence[object], raw)):
         where = f"language_servers[{index}]"
         if not isinstance(entry_raw, dict):
             config.errors.append(
@@ -519,15 +519,15 @@ def _extract_language_servers(namespace: dict[str, Any], config: YateConfig) -> 
             )
             continue
         spec = _parse_language_server(
-            cast(dict[str, Any], entry_raw), config.errors, where
+            cast(dict[str, object], entry_raw), config.errors, where
         )
         if spec is not None:
             specs.append(spec)
     config.language_servers = specs
 
 
-def _parse_language_server(  # noqa: Any - raw yaterc mapping, validated field by field
-    entry: dict[str, Any], errors: list[str], where: str
+def _parse_language_server(
+    entry: dict[str, object], errors: list[str], where: str
 ) -> LanguageServerSpec | None:
     """Validate one ``language_servers`` mapping; append an error and return
     ``None`` when a required field is missing or mistyped."""
@@ -594,8 +594,8 @@ def _parse_language_server(  # noqa: Any - raw yaterc mapping, validated field b
     )
 
 
-def _require_str_list(  # noqa: Any - raw yaterc value, validated below
-    value: Any,
+def _require_str_list(
+    value: object,
     label: str,
     errors: list[str],
     *,
@@ -607,7 +607,7 @@ def _require_str_list(  # noqa: Any - raw yaterc value, validated below
         errors.append(f"{label} must be a list of strings, got {value!r}")
         return None
     result: list[str] = []
-    for item in cast(Sequence[Any], value):
+    for item in cast(Sequence[object], value):
         if not isinstance(item, str) or not item.strip():
             errors.append(f"{label} entries must be non-empty strings, got {item!r}")
             return None
@@ -618,15 +618,15 @@ def _require_str_list(  # noqa: Any - raw yaterc value, validated below
     return result
 
 
-def _require_str_map(  # noqa: Any - raw yaterc value, validated below
-    value: Any, label: str, errors: list[str]
+def _require_str_map(
+    value: object, label: str, errors: list[str]
 ) -> dict[str, str] | None:
     """Validate a ``dict[str, str]`` mapping."""
     if not isinstance(value, dict):
         errors.append(f"{label} must be a mapping of strings, got {value!r}")
         return None
     result: dict[str, str] = {}
-    for key, item in cast(dict[Any, Any], value).items():
+    for key, item in cast(dict[object, object], value).items():
         if not isinstance(key, str) or not isinstance(item, str):
             errors.append(
                 f"{label} keys and values must be strings, got {key!r}: {item!r}"

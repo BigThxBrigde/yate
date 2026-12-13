@@ -19,7 +19,7 @@ from typing import Any, cast
 from yate.editor_core.buffer import TextBuffer
 from yate.editor_core.document import Document
 from yate.editor_lsp.manager import LspManager
-from yate.keymaps.base import KeyBinding, Keymap
+from yate.keymaps.base import ActionFunc, KeyBinding, Keymap
 from yate.keymaps.registry import KeymapSet
 from yate.logs import tracing
 from yate.registries import (
@@ -63,9 +63,9 @@ type CommandDecorator = Callable[[CommandFunc], CommandFunc]
 
 #: An extension-supplied callback of unknown shape.  Extension code is a
 #: user-code boundary: the loader registers and forwards it without
-#: inspecting it, so the shape stays deliberately open (the ``Any`` here is
-#: the same one ``bind_key`` already carries in its ``noqa`` note).
-type AnyCallback = Callable[..., Any]
+#: inspecting it, so the shape stays deliberately open (``object`` keeps
+#: the boundary honest while letting wrapped results flow back to plugins).
+type AnyCallback = Callable[..., object]
 
 
 def _no_ui_canvas(
@@ -496,7 +496,11 @@ class ExtensionAPI:
 
                     self._scope.append(undo)
                 km.add_binding(
-                    key_spec, self._guarded_callback(f"binding {key_spec}", func),
+                    key_spec,
+                    # The guarded wrapper is ActionFunc-shaped for keymap
+                    # dispatch (called with one context, result ignored);
+                    # the cast only restates that call-site contract.
+                    cast(ActionFunc, self._guarded_callback(f"binding {key_spec}", func)),
                     description, category,
                 )
             return func
