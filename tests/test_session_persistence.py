@@ -968,7 +968,9 @@ def test_decode_snapshot_deep_nesting_rejected() -> None:
     assert messages[0].startswith("session snapshot rejected")
 
 
-def test_welcome_page_lists_slots_and_recent_files(ws_root: Path) -> None:
+def test_welcome_page_lists_slots_and_recent_files(
+    ws_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """welcome-recents plan-a: the provider feeds slots + MRU into the page.
 
     A welcome view renders both data sections from the ``welcome_data``
@@ -977,6 +979,9 @@ def test_welcome_page_lists_slots_and_recent_files(ws_root: Path) -> None:
     """
 
     async def scenario() -> None:
+        monkeypatch.setattr(
+            "yate.editor_components.view._WELCOME_SNAPSHOT_INTERVAL", 0.0
+        )
         app = YateApp(target=ws_root)
         async with app.run_test(size=(100, 40)) as pilot:
             await pilot.pause()
@@ -999,9 +1004,16 @@ def test_welcome_page_lists_slots_and_recent_files(ws_root: Path) -> None:
             await pilot.pause()
             view = app.editor.panes.active_view
             assert view is not None
-            # The 1 Hz probe throttle needs the wall clock to move past the
-            # pre-save snapshot before the render below re-probes.
-            await asyncio.sleep(1.05)  # outlast the 1 Hz snapshot probe
+            # With the probe interval zeroed the next render re-reads the provider;
+            # poll the rendered page instead of sleeping past the 1 Hz throttle.
+            def welcome_ready() -> bool:
+                rendered_text = " ".join(view.render_line(y).text for y in range(40))
+                return (
+                    "recent sessions" in rendered_text
+                    and ":loadsession demo" in rendered_text
+                )
+
+            assert await wait_until(pilot, welcome_ready)
             rendered = " ".join(view.render_line(y).text for y in range(40))
             assert "recent sessions" in rendered
             assert ":loadsession demo" in rendered

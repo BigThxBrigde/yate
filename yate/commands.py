@@ -9,6 +9,7 @@ own command surface.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import cast
 
@@ -497,11 +498,11 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
         editor.session_flows.save_named_session(name)
 
     def _loadsession(args: str) -> None:
-        # No name restores the default slot; load_named_session is async (the
-        # widget rebuild awaits reconcile), so schedule it like open_path_later.
+        # No name restores the default slot; pass a coroutine *function*
+        # (partial), never an eager one -- window_flows / git_flows precedent.
         name = args.strip() or DEFAULT_SLOT
         editor.app.run_worker(
-            editor.session_flows.load_named_session(name),
+            partial(editor.session_flows.load_named_session, name),
             group="session-restore", exclusive=True, exit_on_error=False,
         )
 

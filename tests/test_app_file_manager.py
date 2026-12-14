@@ -25,6 +25,7 @@ from yate.editor_components.file_manager.screen import FileManagerScreen
 from yate.keymaps.base import parse_key
 from yate.keymaps.vim import VimKeymap
 from yate.keymaps.vsc import VscKeymap
+from yate.services.workspace import Entry
 from conftest import wait_until
 
 
@@ -167,6 +168,57 @@ def test_restore_index_skips_removed_list_pane(tmp_path: Path) -> None:
             await list_view.remove()
             assert screen.is_attached
             screen._restore_index(0)
+
+    asyncio.run(scenario())
+
+
+def test_screen_refresh_git_colors_noop_after_pop(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Git repaints are no-ops after pop, at both the screen and flow layer."""
+
+    async def scenario() -> None:
+        a_file = tmp_path / "a.txt"
+        a_file.write_text("hi\n", encoding="utf-8")
+        app = YateApp(target=tmp_path, file_manager_dir=tmp_path)
+        async with app.run_test(size=(120, 36)) as pilot:
+            assert await wait_until(
+                pilot, lambda: isinstance(app.screen, FileManagerScreen)
+            )
+            screen = app.screen
+            assert isinstance(screen, FileManagerScreen)
+            assert screen.is_attached is True
+            # Non-empty entries make the skip attributable to the detached
+            # guard rather than an empty listing.
+            screen._entries = [Entry(a_file, "a.txt", False)]
+            screen._stats = {}
+            rows_before = list(screen._rows)
+
+            await app.pop_screen()
+            await pilot.pause()
+            # Textual keeps is_mounted true after pop; only is_attached flips.
+            assert screen.is_mounted is True and screen.is_attached is False
+
+            # Install probes after detach: the pop's own pending Highlighted
+            # events are legitimate DOM queries, not stale-screen repaints.
+            def forbid_query(*args: object, **kwargs: object) -> None:
+                raise AssertionError("detached screen must not query the DOM")
+
+            monkeypatch.setattr(screen, "query_one", forbid_query)
+            calls: list[str] = []
+
+            def record_render(**kwargs: object) -> None:
+                calls.append("render")
+
+            monkeypatch.setattr(screen, "_render_list", record_render)
+            monkeypatch.setattr(screen, "_refresh_status", lambda: calls.append("status"))
+
+            screen.refresh_git_colors()
+            app.editor.file_manager_flows._screen = screen
+            app.editor.file_manager_flows.refresh_git_colors()
+
+            assert calls == []
+            assert screen._rows == rows_before
 
     asyncio.run(scenario())
 

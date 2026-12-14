@@ -55,7 +55,7 @@ class DiagnosticsInput:
     lsp_configs: tuple[ServerConfig, ...]
     lsp_states: Mapping[str, ServerState]
 
-# Terminal environment variables worth surfacing.  Values are shown for the
+#: Terminal environment variables worth surfacing.  Values are shown for the
 # descriptive ones; opaque session ids are reported as ``<set>`` / ``<unset>``.
 _TERMINAL_ENV: tuple[str, ...] = (
     "TERM",

@@ -126,7 +126,7 @@ def test_file_manager_drive_rows_never_colored(tmp_path: Path) -> None:
     assert file_row.spans[-1].style == theme.active().yellow
 
 
-def test_screen_refresh_git_colors_repaints_in_place(
+def test_screen_refresh_git_colors_repaints_in_place_when_attached(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A changed git kind recolors rows, keeping filter, cursor and cache."""
@@ -138,7 +138,7 @@ def test_screen_refresh_git_colors_repaints_in_place(
     screen._all = list(screen._entries)
     screen._stats = {}
     screen._filter = "keep-me"
-    screen._is_mounted = True
+    monkeypatch.setattr(FileManagerScreen, "is_attached", property(lambda self: True))
     monkeypatch.setattr(screen, "_cursor_path", lambda: f)
     rendered: list[dict[str, object]] = []
     status: list[object] = []
@@ -166,30 +166,49 @@ def test_screen_refresh_git_colors_repaints_in_place(
     assert screen._all == [Entry(f, "a.py", False)]
 
 
-def test_screen_refresh_git_colors_skips_unmounted(tmp_path: Path) -> None:
-    """An unmounted or empty screen is a no-op for git repaints."""
+def test_screen_refresh_git_colors_skips_detached_screen_stub(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A detached screen is a no-op for git repaints even with entries."""
+    f = tmp_path / "a.py"
+    f.write_text("x\n", encoding="utf-8")
     screen = _screen(tmp_path, lambda p: GitFileKind.MODIFIED)
-    screen._is_mounted = False
+    monkeypatch.setattr(FileManagerScreen, "is_attached", property(lambda self: False))
+    # Non-empty entries make the skip attributable to the detached guard
+    # rather than an empty-list short circuit.
+    screen._entries = [Entry(f, "a.py", False)]
+
+    def forbid_query(*args: object, **kwargs: object) -> None:
+        raise AssertionError("detached screen must not query the DOM")
+
+    monkeypatch.setattr(screen, "query_one", forbid_query)
+    rendered: list[dict[str, object]] = []
+
+    def record_render(**kwargs: object) -> None:
+        rendered.append(kwargs)
+
+    monkeypatch.setattr(screen, "_render_list", record_render)
     screen.refresh_git_colors()
     assert screen._rows == []
+    assert rendered == []
 
 
 class _FakeScreen:
     """Minimal mounted-screen stand-in for the flows delegation case."""
 
-    def __init__(self, *, mounted: bool) -> None:
-        self.is_mounted = mounted
+    def __init__(self, *, attached: bool) -> None:
+        self.is_attached = attached
         self.calls = 0
 
     def refresh_git_colors(self) -> None:
         self.calls += 1
 
 
-def test_flows_delegate_git_repaint_only_when_mounted() -> None:
+def test_flows_delegate_git_repaint_only_when_attached() -> None:
     """FileManagerFlows forwards repaints to a live screen, not a stale one."""
     flows = FileManagerFlows.__new__(FileManagerFlows)
-    live = _FakeScreen(mounted=True)
-    stale = _FakeScreen(mounted=False)
+    live = _FakeScreen(attached=True)
+    stale = _FakeScreen(attached=False)
     setattr(flows, "_screen", live)
     flows.refresh_git_colors()
     assert live.calls == 1
