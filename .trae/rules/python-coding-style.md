@@ -231,18 +231,21 @@ if isinstance(tab_width, int) and not isinstance(tab_width, bool):
 - **联合类型使用 `X | Y`**，不再使用 `Union[X, Y]`（含运行时类型别名，如 `Node = Leaf | Split`；
   3.12 运行时下 `|` 与 `Union[...]` 等价）
 - 方法返回自身实例类型时用 `typing.Self`（3.11+），替代字符串前向引用或自建 TypeVar
-- 使用 `cast()` 进行显式类型窄化（`cast(Sequence[Any], raw)`）
+- 使用 `cast()` 进行显式类型窄化（`cast(Sequence[object], raw)`）
 - 类型注解仅用的导入使用叶子类型，或把类型下移到叶子模块（禁止 `TYPE_CHECKING`；不新建窄 Protocol，见 §4.3 与 `architecture-boundaries.md` R2 / R8）
 - 前向引用（引用尚未定义的类）使用字符串字面量：`"YateConfig" | None`
 - `from __future__ import annotations` 使所有注解延迟求值，**每个模块必须包含**
 
 ### 3.3 `Any` 的使用
 
-- 禁止滥用 `Any`。仅在以下场景使用：
-  - 外部库返回值无 stub（可注释说明原因）
-  - 动态分发无法静态确定类型
-  - 用户输入的原始值（待后续校验窄化）
-- `Any` 注释必须附带简短理由（行内 `# noqa: Any - <reason>`）
+- **默认禁写 `Any`**（any-elimination-plan，2026-12-14）：新代码不得在注解位写 `Any`。
+  例外必须是 `ANY_REGISTRY`（`tests/test_architecture.py`）登记的三类之一——
+  **库无类型面**（如 lupa）/ **跨层不可 import 的句柄**（如动态模块句柄、L2 主题对象）/
+  **插件 API 透传壳**——由守卫 `test_any_annotations_are_registered`（每个注解位 `Any`
+  必须落在登记键）与 `test_any_registry_has_no_dead_entries`（登记键必须仍有活注解，
+  防注释失真）逐项比对执法；登记键 = `相对路径#符号/字段名`，值为非空英文理由。
+- 行内 `# noqa: Any - <reason>` 注释的角色从"唯一凭据"降级为"人类可读说明"：
+  守卫只认登记表，注释失真不再构成合规，也不再被登记表收编。
 
 ### 3.4 TypedDict / NamedTuple
 

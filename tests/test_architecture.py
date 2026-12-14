@@ -2314,60 +2314,101 @@ ANY_REGISTRY: dict[str, str] = {
 }
 
 
-def _any_import_binding_lines(source: str) -> set[int]:
-    """Line numbers of ``from typing import ... Any ...`` statements."""
-    out: set[int] = set()
-    for node in ast.walk(ast.parse(source)):
-        if isinstance(node, ast.ImportFrom):
-            for alias in node.names:
-                if alias.name == "Any":
-                    out.update(
-                        range(node.lineno, (node.end_lineno or node.lineno) + 1)
-                    )
+def _contains_any_name(annotation: ast.expr | None) -> bool:
+    """Whether *annotation* holds a bare or embedded ``Any``.
+
+    Matches ``Name("Any")`` anywhere in the annotation subtree (so
+    ``dict[str, Any]`` and ``Callable[[Any], None]`` both count) plus
+    stringified forward references such as ``"list[Any]"`` -- under
+    ``from __future__ import annotations`` those parse as plain ``Constant``
+    strings and would otherwise hide from the AST walk (plan 10: the
+    judgment must go through AST, never "the line contains Any", which
+    would sweep strings and comments).
+    """
+    if annotation is None:
+        return False
+    for node in ast.walk(annotation):
+        if isinstance(node, ast.Name) and node.id == "Any":
+            return True
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and re.search(r"\bAny\b", node.value)
+        ):
+            return True
+    return False
+
+
+def _any_annotation_symbols(path: Path) -> set[str]:
+    """``<relative path>#<symbol>`` keys of ``Any`` annotation positions.
+
+    Annotation positions: parameter annotations (including ``*args`` /
+    ``**kwargs``), return annotations, variable annotations and PEP 695
+    ``type`` alias values.  The key's symbol is the nearest enclosing
+    function / class / alias name; a module-level annotation falls back to
+    the assigned target's name.  Symbol granularity matches ``ANY_REGISTRY``:
+    one registered symbol may hold several annotation positions (e.g. the
+    ``ts`` handle and the return dict of ``_query_captures``).
+    """
+    rel = path.relative_to(YATE).as_posix()
+    out: set[str] = set()
+
+    def visit(node: ast.AST, scope: str | None) -> None:
+        new_scope = scope
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            new_scope = node.name
+        elif isinstance(node, ast.TypeAlias):
+            new_scope = node.name.id
+        key = f"{rel}#{new_scope or '<module>'}"
+        if isinstance(node, ast.arg):
+            if _contains_any_name(node.annotation):
+                out.add(key)
+        elif isinstance(node, ast.AnnAssign):
+            if _contains_any_name(node.annotation):
+                if new_scope is None and isinstance(node.target, ast.Name):
+                    out.add(f"{rel}#{node.target.id}")
+                else:
+                    out.add(key)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if _contains_any_name(node.returns):
+                out.add(key)
+        elif isinstance(node, ast.TypeAlias):
+            if _contains_any_name(node.value):
+                out.add(key)
+        for child in ast.iter_child_nodes(node):
+            visit(child, new_scope)
+
+    visit(_parsed_tree(path), None)
     return out
 
 
-def _any_type_position_lines(path: Path) -> list[int]:
-    """Line numbers of ``Any`` type positions in *path*.
+def _all_any_annotation_keys() -> set[str]:
+    """Every ``ANY_REGISTRY``-shaped key over all ``yate/`` source files."""
+    hits: set[str] = set()
+    for path in _yate_files():
+        hits |= _any_annotation_symbols(path)
+    return hits
 
-    Counting discipline follows any-elimination-plan 2.1: mask STRING /
-    FSTRING_MIDDLE / COMMENT token *ranges* via ``tokenize`` (a line can
-    hold both an annotation and a string literal, so line-shape heuristics
-    miscount), then match ``\\bAny\\b`` in the remaining text.  ``\\bAny\\b``
-    cannot match the identifier ``AnyCallback`` (no word boundary after
-    ``Any``).  Import lines binding the ``Any`` name are counted separately
-    and excluded here.
+
+def test_any_annotations_are_registered() -> None:
+    """Every annotation-position ``Any`` in ``yate/`` lands in ``ANY_REGISTRY``.
+
+    Wave 6 of any-elimination-plan: ``Any`` is banned by default; the only
+    legal positions are the registered N1/N2/N3 symbols -- library handles
+    without a type surface (lupa), dynamic module / cross-layer handles the
+    layer must not import (tree_sitter, Theme), and plugin pass-through
+    shells.  Each registry value must be a non-empty English reason.
     """
-    source = path.read_text(encoding="utf-8")
-    rows: list[list[str]] = [list(line) for line in source.splitlines()]
-    for token in tokenize.generate_tokens(iter(source.splitlines(True)).__next__):
-        if tokenize.tok_name[token.type] not in ("STRING", "FSTRING_MIDDLE", "COMMENT"):
-            continue
-        start_line = token.start[0] - 1
-        for lineno in range(start_line, token.end[0]):
-            if lineno >= len(rows):
-                continue
-            row = rows[lineno]
-            start = token.start[1] if lineno == start_line else 0
-            end = token.end[1] if lineno == token.end[0] - 1 else len(row)
-            for col in range(start, min(end, len(row))):
-                row[col] = " "
-    import_lines = _any_import_binding_lines(source)
-    pattern = re.compile(r"\bAny\b")
-    return [
-        lineno
-        for lineno, row in enumerate(("".join(r) for r in rows), start=1)
-        if lineno not in import_lines and pattern.search(row)
-    ]
+    hits = _all_any_annotation_keys()
+    assert hits <= set(ANY_REGISTRY), sorted(hits - set(ANY_REGISTRY))
 
 
-def test_any_type_positions_report() -> None:
-    """Report-only census of ``Any`` type positions across ``yate/``.
+def test_any_registry_has_no_dead_entries() -> None:
+    """Every ``ANY_REGISTRY`` entry still matches a live annotation position.
 
-    Wave 0 of any-elimination-plan: prints the measured count so each
-    wave's drift stays visible (185 baseline -> 15 floor).  No assertion
-    yet; the enforcing guards (``test_any_annotations_are_registered`` /
-    ``test_any_registry_has_no_dead_entries``) land in Wave 6.
+    A stale entry means the code moved on but the registration did not --
+    the exact comment-drift failure mode the plan documents -- so the
+    registry must stay in lockstep with the surviving ``Any`` positions.
     """
-    positions = sum(len(_any_type_position_lines(p)) for p in _yate_files())
-    print(f"yate/ Any type positions = {positions}")
+    dead = set(ANY_REGISTRY) - _all_any_annotation_keys()
+    assert dead == set(), sorted(dead)
