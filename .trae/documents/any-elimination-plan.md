@@ -1,12 +1,14 @@
 # 全仓 `Any` 消除方案（any-elimination-plan）
 
-> **状态**：⏸ 待批准（本文件只做方案，未改动任何代码；工作树仍为 `master` @ `0754764c` 干净态）
+> **状态**：✅ 已执行完毕（2026-12-14，无人值守闭环；worktree `../yate-any-elimination`
+> @ `feature/ref-any-elimination`，§9 执行结果表与偏差注①–⑤为实测记录；master 工作树
+> 零改动、未推送）
 > **取证环境**：Python 3.12 基线，`.venv` 内 textual 8.2.8 / tree-sitter 0.25.x / lupa 2.x
 > **取证基线**：`.venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/`
 > 实测 **486 files analyzed / 0 error / 0 warning**
 > **规则来源**：`.trae/rules/python-coding-style.md` §3.3、
 > `.trae/rules/architecture-boundaries.md` §三.3 / §五 / R2 / R4 / R6 / R14
-> **实施状态**：未开始。批准后按 §7 波次执行。
+> **实施状态**：已完成。Wave 0–6 全部落地，终态 census 15（= 登记下限），全量门禁全绿。
 
 ---
 
@@ -420,8 +422,17 @@ flowchart LR
 | 3 | R1/R4/R5 | 73（计划 65，见偏差注 ③） | 8 | 49 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | 89a0fc3e |
 | 4 | R9/R10 | 20 | 12 | 29 | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | f79e1d67 |
 | 5 | R13/R12 | 14（计划 13，偏差注 ⑤） | 5 | **15（下限达成）** | 0 error | 全绿（-n auto） | 50 全绿 | — | 129/129 | f71f0ddb |
-| 6 | 守卫 + 规则 | 0 | 3 | 15 | | | | | | |
-| **合计** | | **170** | | **15** | | | | | | |
+| 6 | 守卫 + 规则 | 0（守卫 2 + 演练 2 + 规则订正） | 3 | 15 | 0 error | 全绿（-n auto） | 51 全绿 | — | exit 0 | 834e6f5e |
+| **合计** | | **170** | | **15（= 登记下限）** | 0 error | 4384 passed / 10 skipped | 51 全绿 | 92.76%（≥75） | 129/129，exit 0 | — |
+
+> **收尾实测（2026-12-14，worktree `../yate-any-elimination` @ `feature/ref-any-elimination`）**：
+> 全量门禁并行口径全绿——pyright（Windows 平台钉定）`0 errors`；
+> `pytest tests/ --cov=yate --cov-branch -n auto` → `4384 passed, 10 skipped`，
+> 覆盖率 `92.76% ≥ 75%`；架构测试 `51 passed`；`tools.smoke_test run --jobs 4` → exit 0（129/129）；
+> `tools.changelog check` → exit 0（未发布段按设计在 release 刷新，无需手编）。
+> census 终态：`yate/` 类型位置 **185 → 15**（6 个 import 行、15 个注解位全部落在
+> `ANY_REGISTRY` 的 10 个符号键内）；全仓 744 → 660 行。执行全程在独立 worktree
+> 内完成（§二.1 分支纪律），主仓 master 工作树零改动、未推送。
 
 > **偏差注 ⑤（Wave 5，实测）**：净消除 14 行 > 计划 13——计划未分类的 `pty_proc.py:449
 > _load_functions -> dict[str, Any]` 按 R12 精神一并落地为 `dict[str, Callable[..., object]]`
