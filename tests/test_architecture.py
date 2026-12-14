@@ -2281,15 +2281,6 @@ def test_option_definitions_have_single_source() -> None:
 #: this table, and every table entry must still match a live annotation
 #: (a stale entry is the comment-drift failure the plan documents).
 ANY_REGISTRY: dict[str, str] = {
-    # N1 -- lupa has no type surface (no py.typed, class names are not
-    # importable symbols under strict mode): these ``Any``s converge
-    # pyright's ``Unknown`` so the strict gate stays green.
-    "services/extensions/lua/runtime.py#_compile_chunk":
-        "lupa runtime handle: lupa ships no py.typed, so class names cannot be imported",
-    "services/extensions/lua/runtime.py#create_runtime":
-        "lupa runtime handle: lupa ships no py.typed, so class names cannot be imported",
-    "services/extensions/lua/runtime.py#run_extension":
-        "lupa chunk/module/hook handles: lupa ships no py.typed, so class names cannot be imported",
     # N2 -- dynamic module handles and cross-layer opaque collaborators:
     # ``ModuleType.__getattr__`` returns ``Any`` anyway, and L0 must not
     # import the L2 Theme type (R4), so an explicit ``Any`` is the honest

@@ -9,6 +9,11 @@
 > **规则来源**：`.trae/rules/python-coding-style.md` §3.3、
 > `.trae/rules/architecture-boundaries.md` §三.3 / §五 / R2 / R4 / R6 / R14
 > **实施状态**：已完成。Wave 0–6 全部落地，终态 census 15（= 登记下限），全量门禁全绿。
+>
+> **后记（2026-12-15，用户追加指令）**：N1 不再走"登记保留"路线，改为安装 PEP 561
+> stub-only 分发 `types-lupa>=2.8`（dev 依赖，装出 `lupa-stubs/` 平铺布局），
+> `runtime.py` 的 8 处 `Any` 全部精确化、3 个 lupa 登记键删除。终态 census 修正为
+> **7（= 剩余 7 个登记符号键）**，pyright 仍 0 error。详见 §9 后记实测。
 
 ---
 
@@ -245,7 +250,7 @@ flowchart TD
 | **R12** | ConPTY 句柄（`pty_proc.py:430-435`：`_hpc` / `_in_write` / `_out_read` / `_proc_info` / `_attr_buffer` / `_si_ex`） | **6** | `wintypes.HANDLE` + 同文件已定义的嵌套 `ctypes.Structure` 子类 | 注解位类型化对 POSIX 安全（PEP 563 不求值）；CI 已 `pyright --pythonplatform Windows` 钉死分析平台（`.github/workflows/test.yml` lint 作业注释）。**限制**：POSIX 运行时分支不得引用这些名字 |
 | **R13** | tree-sitter 句柄用在**注解位**（`languages.py:171/172/242/345`、`backend.py:53 _PARSERS` / `:323 tree` / `:426 _tree`） | **7** | `精确`：`try: from tree_sitter import Language, Query, Tree, Node, Parser` / `except ImportError: pass` | 探针 v4 实证注解位 0 error；**构造调用继续走 `ts` 模块句柄**（运行时用类名即报 `possibly unbound`）。`tree_sitter` 自带 `py.typed` + `__init__.pyi`（实测） |
 | **R15** | `Callable[..., Any]` 别名体（`logs.py:63 ExcepthookFn`、`api.py:68 AnyCallback`） | **2** | `Callable[..., object]` | 探针 #9。`AnyCallback` **名字不改**（R14 门面 14 名冻结，`test_architecture.py:324`），只改别名体 |
-| **N1** | **保留**：`services/extensions/lua/runtime.py` 的 lupa 句柄（:78/81/106/156/182/187/188/201） | **8** | **保留 `Any` + 登记** | 库无 `py.typed`（实测），类名不可导入（探针 v3）。此处 `Any` 是维持 strict 全绿的机制 —— §3.3 第 1 条 |
+| **N1** | ~~保留~~ **已消除（2026-12-15 后记）**：`services/extensions/lua/runtime.py` 的 lupa 句柄（原 :78/81/106/156/182/187/188/201） | **8** | **精确化**：dev 依赖引入 `types-lupa>=2.8`（PEP 561 stub-only，装出 `lupa-stubs/`）；注解位 `try: from lupa import LuaRuntime / except ImportError: pass`（同 R13 模式，保持零成本导入），签名 `LuaRuntime` / `object` / `Callable[..., object]`，动态取回的 chunk/teardown 在边界处 `cast` 重申契约 | 原保留理由为"库无 `py.typed`、类名不可导入（探针 v3）"；用户指令改用 stubs 包后前提不再成立。pyright 实测 0 error，3 个 lupa 登记键已从 `ANY_REGISTRY` 删除 |
 | **N2** | **保留**：`ts` 动态模块句柄（`languages.py:195 tree_sitter() -> Any`、`backend.py:100/322/475 ts`）+ `yaterc.py:143 ThemeRegistrar` | **5** | **保留 `Any` + 登记** | `ModuleType.__getattr__` 返回类型即 `Any`（探针 #8），换 `ModuleType` 只藏不减。`ThemeRegistrar` 参数是 L2 主题对象，L0 不得反向 import（**R4**），显式 `Any` 最诚实 —— §3.3 第 2 条 |
 | **N3** | **保留**：透传壳 —— `bridges/syntax_lsp.py:155 spec(**kwargs: Any) -> LangSpec`、`api.py:418 guarded(*args, **kwargs) -> Any` | **2** | **保留 `Any` + 登记** | 探针 #3 证明 `object` 不可行；`具名` 会把 `LangSpec` 字段表钉死在桥里、随插件 API 演进漂移；`guarded` 是插件回调透传壳，`object` 会让装饰后的返回值对插件不可用 |
 | | **合计** | **185 = 170 消除 + 15 保留** | | |
@@ -433,6 +438,19 @@ flowchart LR
 > census 终态：`yate/` 类型位置 **185 → 15**（6 个 import 行、15 个注解位全部落在
 > `ANY_REGISTRY` 的 10 个符号键内）；全仓 744 → 660 行。执行全程在独立 worktree
 > 内完成（§二.1 分支纪律），主仓 master 工作树零改动、未推送。
+
+> **后记实测（2026-12-15，types-lupa 消除 N1）**：dev extra 引入 `types-lupa>=2.8`
+> （实测安装版本 `2.8.0.20260827`，装出 `site-packages/lupa-stubs/` 平铺 PEP 561
+> stub-only 布局）。`runtime.py` 8 处注解位 `Any` 全部精确化：`LuaRuntime` /
+> `object` / `Callable[..., object]`，动态取回值在边界 `cast`；注解位导入走
+> `try: from lupa import LuaRuntime / except ImportError: pass`（R13 同款，无 lupa
+> 安装时模块仍零成本导入，运行时继续 `importlib.import_module("lupa")`）。
+> `ANY_REGISTRY` 10 → **7 个符号键**；census 探针实测 `yate/` 注解位 Any 行
+> **15 → 7**（另 5 行为 `from typing import Any` import 行，单列不占登记）。
+> 门禁复跑全绿：`pyright yate/ tests/ tools/ pack/` → `0 errors`；
+> `pytest tests/ -q -n auto` → exit 0；架构守卫 + lua 扩展测试
+> （test_architecture + test_lua_engine + test_lua_extensions）→ exit 0。
+> 合计修正：**185 = 178 消除 + 7 保留**。
 
 > **偏差注 ⑤（Wave 5，实测）**：净消除 14 行 > 计划 13——计划未分类的 `pty_proc.py:449
 > _load_functions -> dict[str, Any]` 按 R12 精神一并落地为 `dict[str, Callable[..., object]]`
