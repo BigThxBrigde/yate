@@ -126,10 +126,19 @@ class LintEngine:
         return [_to_violation(failure) for failure in result.scan_failures]
 
     def fix(self, text: str) -> tuple[str, list[LintViolation]]:
-        """Auto-fix what pymarkdown can; return (fixed_text, remaining)."""
+        """Auto-fix what pymarkdown can; return (fixed_text, remaining).
+
+        The input is normalized to LF before hitting pymarkdown: its fix
+        pass crashes on CRLF documents with pymarkdownlnt 0.9.42+ (the
+        MD012 plugin registers a token replacement from a line-pass context
+        that carries no replacement list), and 0.9.41 already emitted LF
+        for CRLF input, so feeding LF keeps the pre-existing contract --
+        CRLF documents (Windows checkouts, ``write_text`` fixtures) fix
+        cleanly and publish with LF endings.
+        """
         if not text.strip():
             return text, []
-        result = self._api.fix_string(text)
+        result = self._api.fix_string(text.replace("\r\n", "\n"))
         fixed = result.fixed_file
         return fixed, self.scan(fixed)
 
