@@ -208,6 +208,29 @@ sequenceDiagram
 
 ## 八、执行记录（回填）
 
-- [ ] 步骤 1-5 完成
-- [ ] 门禁实测数字回填
-- [ ] 评审（code-review-expert）结论回填
+- [x] 步骤 1-5 完成（2026-12-16）。提交序列：`62c5f425` 方案 → `7f306c3a`
+  修复 → `9f71e080` 回归测试 → `76c60a69` 方案修订 → `4c6b7f5d`
+  守卫行数同步 → `04b289e1` pymarkdownlnt 钉版。
+- [x] 计划外发现与处置：
+  - 全量 pytest 首轮 6 失败：`test_size_exemption_line_counts_match_rule`
+    / `test_size_exemption_rule_and_guard_are_in_sync`（manager.py +16、
+    editor.py +5 触发行数钉死）→ 已按 §三.7 同步回填规则表/映射/注释；
+    `tests/test_pack_wiki_lint.py` 4 例 → **pymarkdownlnt 0.9.43 上游回归**
+    （MD012 插件 next_token 抛 BadPluginError；全新安装即 0.9.43，CI 亦会
+    踩中；主仓 0.9.41 同代码全绿）→ pyproject 钉 `==0.9.41` 后全绿。
+  - `tools.changelog generate` 会产生 914 行 Unreleased 追账 diff（11-26 后
+    未再生成 + 渲染器哈希格式变更）——但 `check` 门禁对 Unreleased 明确容忍
+    （"lags N commit(s) (refreshed at release)"），基线即绿，已撤销，不改。
+- [x] 门禁实测（worktree venv，py3.13.2，textual 8.2.8）：
+  - pyright：0 errors / 0 warnings / 0 informations；
+  - pytest 全量 `-n auto`：exit 0（含架构守卫）；
+  - 覆盖率：92.77%（`--cov-fail-under=75` 通过）；
+  - 冒烟 `--jobs 4`：129/129 场景、1579/1579 检查、exit 0、95.50s，
+    **stderr 0 字节**（双 needle 零命中——CI 门禁等价条件）；
+  - 冒烟串行采样 `--jobs 1`：129/129、exit 0、86.84s，stderr 0 字节；
+  - changelog check：exit 0。
+- [ ] 评审（code-review-expert）结论回填。
+
+> 注：本地 py3.13 无法负向复现 CI py3.12 的原始症状；修复为确定性门控
+> （旗标早退 / start=False），红绿证据由 5 个新回归用例在门控回退/施加两侧
+> 提供。CI py3.12 腿的最终确认以推送后流水线为准。
