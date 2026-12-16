@@ -118,45 +118,10 @@ issue：IL1YIP §五 / §八。总纲见 `overview.md`。
   6. 手工冒烟兜底（无 pilot 环境时）：真实终端按上述三场景操作，核对消息行
      与状态栏无异常、无崩溃、`:w` 后不误报。
 
-#### 实测记录（2026-12-16 plan-e 执行回填）
+#### 实测记录
 
-| 门禁 | 命令 | 实测结果 | 退出码 |
-|---|---|---|---|
-| 类型检查 | `.venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/` | 0 errors, 0 warnings, 0 informations | 0 |
-| 全量回归 | `.venv\Scripts\python.exe -m pytest tests/ -q -n auto` | 4435 passed, 10 skipped（137.07s，无 failed/error） | 0 |
-| 架构测试 | `.venv\Scripts\python.exe -m pytest tests/test_architecture.py -q` | 51 passed（与合并基线一致，零新增守卫） | 0 |
-| 覆盖率 | `.venv\Scripts\python.exe -m pytest tests --cov=yate --cov-branch --cov-report=term-missing` | TOTAL 93%（23680 stmts / 1352 miss / 7550 branch / 757 partial）；`coverage report --fail-under=75` 复核退出码 0（见偏离记录 3） | 0 |
-| 冒烟 | textual-pilot 临时脚本三场景（脚本跑完即删） | 三场景全过（见下） | 0 |
-
-- 覆盖覆盖面确认：`yate/flows/file_watch_flows.py` 93%（123 stmts / 8 miss：
-  128, 168, 184->164, 218-227, 244->…，均为 reload 失败 / Runtime 保留分支）；
-  `yate/editor_core/document.py` 93%（205 stmts / 11 miss：23-25, 168-169,
-  232, 287, 323, 422, 429-430）——fingerprint 建基线段（open / open_chunked /
-  promote / save）与 `reload()` 主体（L302-341 含指纹推进 L339、光标钳位）
-  均已覆盖，未覆盖的 L323 仅是「无路径文档」守卫行。
-- 冒烟实测（间隔注入 `YateConfig(file_watch_interval=1)`，pilot.run_test
-  驱动，消息行以 PromptBar 实渲文本 + flow 回调记录双口径断言）：
-  - 自动重载：外部改写 a.txt v1→v2 后一个间隔内消息行出现
-    `reloaded (changed on disk): a.txt`（info），buffer 变为 v2，光标保留
-    (0,0)，第二次 tick 无新消息（一次性收敛）；
-  - 冲突：本地插入编辑后外部改写 → 一次性 warn
-    `file changed on disk: b.txt -- buffer has unsaved edits; :reload
-    discards them, keep editing to preserve`，buffer 保留本地内容、
-    modified 不动；`:reload`（f5 命令行输入）后 buffer 变为磁盘内容 v2、
-    modified 清零，消息行 `reloaded b.txt`（ok）；
-  - 删除：外部删除文件 → 一次性 warn `file deleted on disk: c.txt`，第二次
-    tick 回调记录数不变（无新消息、无崩溃）。
-- 手工冒烟兜底：pilot 冒烟已全过，未触发兜底路径。
-- 偏离计划处（逐条附依据）：
-  1. 冒烟间隔注入用 `YateConfig(file_watch_interval=1)` 而非临时 rc 文件——
-     计划原文「可临时 rc 设」本就是可选路径，两法等效（都让 tick 1s 一次）；
-  2. `python -m tools.changelog generate` 默认目标同时刷新 bundle
-     （`yate/resources/changelog.*.md`），计划步骤 4 文件清单只列根级双文件；
-     工具默认行为如此且仓库同类先例（18e96d2a、1c66f03f）均四文件同刷，
-     不视为扩大范围；
-  3. 覆盖率命令按计划原文执行（后台运行至 `.coverage` 落盘），运行自身的
-     pytest 退出码未被前台捕获；`fail_under` 门自执法以同一 `.coverage`
-     数据用 `coverage report --fail-under=75` 复核（退出码 0，TOTAL 93%）。
+wave-4 实测门禁数字、覆盖面确认、冒烟结果与偏离记录已按回填去向规则落评审记录：
+[2026-12-16-file-watcher.md](../../reviews/2026-12-16-file-watcher.md)。
 
 
 ### 步骤 6：结果回填

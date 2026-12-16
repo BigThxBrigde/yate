@@ -555,6 +555,8 @@ worker 期标签计算，`find_replace.py` 内有明标注释），证据表见
 
 | 2026-12-15（分支局部） | **pr-review · `feature/ref-any-elimination` 合并前评审**（merge-base `bd6d256c`，评审时点 HEAD `063ba041`；`pr-review` review 模式，主代理逐条回读复核并亲跑门禁） | ✅ APPROVE（0 BLOCKER / 0 MAJOR / 3 MINOR） | 3 MINOR = manager.py 悬挂式签名 / parsing.py 字符串式 cast / read_message 注入缝 | 📌 按用户指令登记不修（可延后）；types-lupa 后记 `8cdd6bbf` 落地后门禁复跑全绿，未改变结论 | pyright 0 / 全量 pytest 全绿 / 架构测试全绿；分支未推送 | [2026-12-15-pr-review-any-elimination.md](2026-12-15-pr-review-any-elimination.md)，方案见 [any-elimination-plan.md](../documents/any-elimination-plan.md) |
 
+| 2026-12-16（分支局部） | **IL1YIP file-watcher 闭环执行记录**（`feature/enh-file-watcher`，起点 `4d82e05a`；无人值守闭环 wave-1..4 执行事实：指纹基线 / OPTION_SPECS 选项 / `FileWatchFlows` + `DOCUMENT_RELOADED` / editor 接线 + `:reload` / 双语手册；回填去向纠偏随记录落地） | ✅ 门禁全绿（pyright 0 / pytest 4435 passed·10 skipped / 架构 51 / 覆盖率 93% / textual-pilot 冒烟三场景全过） | 偏差注 1–6：plan-b 清单外硬编码主代理兜底、plan-d 守卫同步、pymarkdownlnt 0.9.43 环境漂移（登记待办）、回填去向纠偏、覆盖率门自执法口径、plan-c 三处示意收敛，逐条附实测依据 | ✅ 已闭环（分支未推送；合并前评审另录） | [2026-12-16-file-watcher.md](2026-12-16-file-watcher.md)，方案见 [file-watcher-plans/overview.md](../documents/file-watcher-plans/overview.md) |
+
 **状态图例**：✅ 已全修 ｜ 🟡 部分待修 ｜ ⬜ 已失效 ｜ ➖ 不适用
 
 ---
