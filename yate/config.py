@@ -188,6 +188,17 @@ class YateConfig:
     #: Bounded 1..300: the lower bound is the spawn-rate ceiling (issue
     #: IKZ3YP acceptance: never one subprocess per keystroke).
     git_poll_interval: int = 3
+    #: Master switch for the external file-change watcher (``file_watch = False``
+    #: in yaterc).  On by default: opened files are polled for on-disk changes;
+    #: an unedited buffer auto-reloads, a buffer with unsaved edits gets a
+    #: one-shot conflict notice naming ``:reload``.  The switch is an explicit
+    #: opt-out (git_enable precedent).
+    file_watch: bool = True
+    #: File-watch poll interval in seconds (``file_watch_interval = 2``).
+    #: Bounded 1..300 like git_poll_interval: the lower bound is the
+    #: detection-latency ceiling, the upper bound keeps a pathological rc
+    #: value from silently disabling the watcher.
+    file_watch_interval: int = 2
     #: Master switch for session persistence (``session_persist = False`` in
     #: yaterc).  On by default: exit saves the default slot and startup
     #: restores it; explicit :mksession / :loadsession keep working when off.
@@ -558,6 +569,29 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         invalid_message_fmt="git_poll_interval must be an integer between 1 and "
         "300, got {value!r}",
         summary="git_poll_interval=3",
+    ),
+    OptionSpec(
+        name="file_watch",
+        aliases=(),
+        rc_visible=True,
+        settable=True,
+        kind="bool",
+        domain=None,
+        invalid_message="file_watch must be on|off (true/false/1/0/yes/no accepted)",
+        invalid_message_fmt="file_watch must be True or False, got {value!r}",
+        summary="file_watch=on|off",
+    ),
+    OptionSpec(
+        name="file_watch_interval",
+        aliases=(),
+        rc_visible=True,
+        settable=True,
+        kind="int",
+        domain=(1, 300),
+        invalid_message="file_watch_interval must be an integer between 1 and 300",
+        invalid_message_fmt="file_watch_interval must be an integer between 1 and "
+        "300, got {value!r}",
+        summary="file_watch_interval=2",
     ),
     OptionSpec(
         name="session_persist",
