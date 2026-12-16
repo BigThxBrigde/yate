@@ -68,4 +68,46 @@ in-flight 丢 tick 为状态比较不丢事件、R4/R5/R11/R12/R14 合规、
 ## 修复与复审
 
 修复方案：[file-watcher-review-fixes-plan.md](../documents/file-watcher-review-fixes-plan.md)。
-修复结果与复审结论见本文件下方追加章节。
+
+## 修复后结果（2026-12-16，两轮制复审）
+
+修复提交序列：`c4c30a66` F1 major 判决双守卫 + 2 确定性用例 → `589d2fd5`
+F2/F3 日志与搜索卫语句 + 2 用例 → `0be613fb` F4 六个钉住用例 →
+`cde02032` F5 wave 记号勘误。
+
+- **第一轮（修复核验）**：F1-F5 全部闭合。F1 负向演练由复审代理亲做
+  （还原守卫 → 两用例先红、失败模式与首轮场景 A/B 逐一对应 → git restore
+  还原零残留 → 复跑后绿），实证用例真实钉住守卫。
+- **第二轮（完整终评）**：**APPROVE**，0 blocker / 0 major / **1 minor**
+  （非阻塞遗留：`file_watch_flows.py` L229-240 flow 层 reload 失败路径
+  （except OSError / except RuntimeError）测试覆盖缺口——代码行为正确，
+  首轮 minor 1 的"失败路径用例"处置意图部分未落实；登记待办，随下次
+  触碰该文件时补齐）。
+- 复审剔除 5 项候选（next-mount 消息沿先例、False 不取消 in-flight 与
+  set_git_enabled 同型、手册措辞无实质分歧、teardown 顺序同步链无穿插窗口、
+  复审结论回填属流程预期态）。
+
+## 复审门禁实测（复审代理亲跑）
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| `python -m pyright yate/ tests/ tools/ pack/` | 0 errors / 0 warnings / 0 informations | 0 |
+| `python -m pytest tests/ -q -n auto` | 4455 tests / 0 failures / 10 skipped（149.4s） | 0 |
+| `python -m pytest tests/test_architecture.py -q` | 51 passed | 0 |
+| `pytest tests/ --cov=yate --cov-branch -n auto` | TOTAL 93%（file_watch_flows.py 95%、document.py 94%） | 0 |
+| `python -m tools.smoke_test run --jobs 4` | 129/129 scenarios，1579/1579 checks（记忆登记的 5 项 master 既有漂移均未复现） | 0 |
+
+## 收尾门禁实测（主代理亲跑，2026-12-16）
+
+| 命令 | 结果 | 退出码 |
+|---|---|---|
+| `python -m pyright yate/ tests/ tools/ pack/` | 0 errors, 0 warnings, 0 informations | 0 |
+| `python -m pytest tests/ -q -n auto` | 4445 passed, 10 skipped（149.73s） | 0 |
+| `python -m pytest tests/test_architecture.py -q` | 51 passed | 0 |
+| `python -m pytest tests/ --cov=yate --cov-branch -n auto` + `coverage report --fail-under=75` | TOTAL 93%（门 75 达成） | 0 |
+| `python -m tools.smoke_test run --jobs 4` | 129/129 scenarios，1579/1579 checks（92.81s） | 0 |
+| `python -m tools.changelog check` | released sections up to date（Unreleased 滞后 9 笔为发布期刷新惯例，门放行） | 0 |
+
+**收尾结论**：六道门禁全部退出码 0，合并硬门槛（pyright 零诊断 + pytest 全绿 +
+架构全绿 + 覆盖率 ≥75 + 冒烟全过 + changelog 门通过）全部满足；分支
+`feature/enh-file-watcher` 16 笔提交，未推送（闭环纪律：推送须用户显式要求）。
