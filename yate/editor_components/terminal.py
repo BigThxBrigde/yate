@@ -10,10 +10,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, override
+from typing import cast, override
 
 from rich.segment import Segment
 from rich.style import Style
+from textual.app import ComposeResult
 from textual.containers import Vertical
 from textual.events import (
     Key,
@@ -111,8 +112,18 @@ class TerminalView(Widget):
 
     DEFAULT_CSS = load_tcss("terminal-view.tcss")
 
-    def __init__(self, panel: TerminalPanel, **kwargs: Any) -> None:
-        super().__init__(**kwargs)
+    def __init__(
+        self,
+        panel: TerminalPanel,
+        *,
+        # Named widget params (mirrors textual.widget.Widget.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+    ) -> None:
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.panel = panel
         self.emulator = TerminalEmulator(80, 24, on_response=self._respond)
         self.proc: PtyProcess | None = None
@@ -149,11 +160,11 @@ class TerminalView(Widget):
         """Whether the shell process exists and has not exited."""
         return self.proc is not None and not self.dead
 
-    async def start(  # noqa: Any - fake PTY factory for tests; no stub.
+    async def start(
         self,
         argv: list[str],
         cwd: Path,
-        factory: Any | None = None,
+        factory: Callable[..., object] | None = None,
     ) -> None:
         """Spawn the shell; restarted automatically after a previous exit."""
         if self._starting or self.started:
@@ -174,8 +185,8 @@ class TerminalView(Widget):
             self._grid_seq += 1
             self.dead = False
             self._exit_code = None
-            make: Any = factory or PtyProcess  # noqa: Any - fake PTY factory from tests; no stub.
-            proc: PtyProcess = make(argv, cwd, cols, rows)
+            make: Callable[..., object] = factory or PtyProcess
+            proc: PtyProcess = cast(PtyProcess, make(argv, cwd, cols, rows))
             self.proc = proc
             self.shell_argv = list(argv)
             try:
@@ -523,9 +534,15 @@ class TerminalPanel(Vertical):
         prompt: PromptBar,
         *,
         focus_editor: Callable[[], None],
-        **kwargs: Any,
+        # Named widget params (mirrors textual.containers.Vertical.__init__
+        # as of 8.2.8); construction sites pass only ``id=`` through here
+        # (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
-        super().__init__(**kwargs)
+        super().__init__(name=name, id=id, classes=classes, disabled=disabled)
         self.config = config
         self.workspace = workspace
         self.prompt = prompt
@@ -539,7 +556,7 @@ class TerminalPanel(Vertical):
         self._starting = False
 
     @override
-    def compose(self) -> Any:
+    def compose(self) -> ComposeResult:
         """Stack the title header and the terminal view."""
         yield self.header
         yield self.view

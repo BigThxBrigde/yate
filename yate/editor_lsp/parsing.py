@@ -18,7 +18,7 @@ re-exports to pyright (wave-a private-registry precedent), not as
 from __future__ import annotations
 
 import re
-from typing import Any, cast
+from typing import cast
 
 from yate.editor_core.document import Document
 
@@ -133,53 +133,55 @@ def parse_hover_contents(raw: object) -> str:
     return text if text.strip() else ""
 
 
-def _unwrap_completion(  # noqa: Any - LSP wire payload, untyped server data
-    raw: Any,
-) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _unwrap_completion(
+    raw: object,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
     if isinstance(raw, list):
         return (
-            [cast(dict[str, Any], x) for x in cast(list[Any], raw)
+            [cast(dict[str, object], x) for x in cast(list[object], raw)
              if isinstance(x, dict)],
             {},
         )
     if isinstance(raw, dict):
-        payload = cast(dict[str, Any], raw)
+        payload = cast(dict[str, object], raw)
         raw_items = payload.get("items")
         raw_defaults = payload.get("itemDefaults")
         items = (
-            [cast(dict[str, Any], x) for x in cast(list[Any], raw_items)
+            [cast(dict[str, object], x) for x in cast(list[object], raw_items)
              if isinstance(x, dict)]
             if isinstance(raw_items, list) else []
         )
         defaults = (
-            cast(dict[str, Any], raw_defaults)
+            cast(dict[str, object], raw_defaults)
             if isinstance(raw_defaults, dict) else {}
         )
         return items, defaults
     return [], {}
 
 
-def _range_from(  # noqa: Any - LSP wire payload, untyped server data
-    value: Any,
+def _range_from(
+    value: object,
 ) -> tuple[int, int, int, int] | None:
     """Normalize Range | {insert,replace} into (r0,c0,r1,c1)."""
     if not isinstance(value, dict):
         return None
-    candidate = cast(dict[str, Any], value)
+    candidate = cast(dict[str, object], value)
     target_raw = candidate.get("insert") if "insert" in candidate else candidate
     if not isinstance(target_raw, dict):
         return None
-    target = cast(dict[str, Any], target_raw)
+    target = cast(dict[str, object], target_raw)
     start_raw, end_raw = target.get("start"), target.get("end")
     if not isinstance(start_raw, dict) or not isinstance(end_raw, dict):
         return None
-    start = cast(dict[str, Any], start_raw)
-    end = cast(dict[str, Any], end_raw)
+    start = cast(dict[str, object], start_raw)
+    end = cast(dict[str, object], end_raw)
+    # Wire positions arrive as JSON numbers (or numeric strings from
+    # sloppy servers); int() coerces both, so the cast restates that.
     return (
-        int(start.get("line", 0)),
-        int(start.get("character", 0)),
-        int(end.get("line", 0)),
-        int(end.get("character", 0)),
+        int(cast(int | str, start.get("line", 0))),
+        int(cast(int | str, start.get("character", 0))),
+        int(cast(int | str, end.get("line", 0))),
+        int(cast(int | str, end.get("character", 0))),
     )
 
 
@@ -204,9 +206,9 @@ def _range_to_buffer_cols(
     return (r0, col0, r1, col1)
 
 
-def _parse_completion_item(  # noqa: Any - completion items are untyped server wire data
-    item: dict[str, Any],
-    defaults: dict[str, Any],
+def _parse_completion_item(
+    item: dict[str, object],
+    defaults: dict[str, object],
     doc: Document,
     row: int,
     col: int,
@@ -225,7 +227,7 @@ def _parse_completion_item(  # noqa: Any - completion items are untyped server w
     if isinstance(text_edit, str):
         insert_text = text_edit
     elif isinstance(text_edit, dict) and "newText" in text_edit:
-        edit = cast(dict[str, Any], text_edit)
+        edit = cast(dict[str, object], text_edit)
         insert_text = str(edit["newText"])
         rng = _range_from(edit.get("range"))
     else:
@@ -266,8 +268,8 @@ def _parse_completion_item(  # noqa: Any - completion items are untyped server w
     )
 
 
-def _parse_diagnostics(  # noqa: Any - LSP wire payload, untyped server data
-    raw: Any, lines: list[str] | None = None
+def _parse_diagnostics(
+    raw: object, lines: list[str] | None = None
 ) -> list[Diagnostic]:
     """Parse a publishDiagnostics payload, skipping malformed entries.
 
@@ -282,7 +284,7 @@ def _parse_diagnostics(  # noqa: Any - LSP wire payload, untyped server data
 
     warned = False
 
-    def _coord(pos: dict[str, Any], key: str) -> int:
+    def _coord(pos: dict[str, object], key: str) -> int:
         nonlocal warned
         value = pos.get(key, 0)
         if isinstance(value, int) and not isinstance(value, bool):
@@ -299,21 +301,21 @@ def _parse_diagnostics(  # noqa: Any - LSP wire payload, untyped server data
         return []
 
     result: list[Diagnostic] = []
-    for entry_raw in cast(list[Any], raw):
+    for entry_raw in cast(list[object], raw):
         if not isinstance(entry_raw, dict):
             continue
-        entry = cast(dict[str, Any], entry_raw)
+        entry = cast(dict[str, object], entry_raw)
         rng_raw = entry.get("range")
         if not isinstance(rng_raw, dict):
             continue
-        rng = cast(dict[str, Any], rng_raw)
-        start: dict[str, Any] = {}
-        end: dict[str, Any] = {}
+        rng = cast(dict[str, object], rng_raw)
+        start: dict[str, object] = {}
+        end: dict[str, object] = {}
         start_raw, end_raw = rng.get("start"), rng.get("end")
         if isinstance(start_raw, dict):
-            start = cast(dict[str, Any], start_raw)
+            start = cast(dict[str, object], start_raw)
         if isinstance(end_raw, dict):
-            end = cast(dict[str, Any], end_raw)
+            end = cast(dict[str, object], end_raw)
         if not start or not end:
             continue
         message = entry.get("message", "")

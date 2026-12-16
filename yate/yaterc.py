@@ -178,7 +178,7 @@ def load_config(
     """
     config = YateConfig()
     # The rc API surface injected into every yaterc namespace.
-    namespace: dict[str, Any] = {
+    namespace: dict[str, object] = {
         "__name__": "__yaterc__",
     }
     if register_theme is not None:

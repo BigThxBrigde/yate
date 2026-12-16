@@ -14,10 +14,11 @@ possible so they can be unit tested without a subprocess.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 from urllib.parse import unquote, urlparse
 
 #: Protocol version advertised to the server.
@@ -31,41 +32,54 @@ MAX_MESSAGE_BYTES: int = 32 * 1024 * 1024
 #: CRLF terminator must not grow the header buffer without bound.
 MAX_HEADER_BYTES: int = 64 * 1024
 
+#: Recursive JSON value (PEP 695 ``type`` statement, lazily evaluated, so the
+#: self-reference is legal on 3.12): the shape every wire payload obeys.
+#: Unlike ``Any`` it statically rejects non-JSON values, so a payload builder
+#: or consumer that puts a buffer or widget into the wire format turns red.
+type JsonValue = None | bool | int | float | str | list[JsonValue] | dict[str, JsonValue]
+
+#: A JSON object: the mapping shape of every JSON-RPC request, response and
+#: params payload.  This is the alias owner module (the wire concept lives
+#: here); disk-borne JSON consumers import it along the legal downward edge.
+type JsonObject = dict[str, JsonValue]
+
 
 class LspProtocolError(RuntimeError):
     """Raised when a peer violates the LSP framing protocol."""
 
 
-def encode_message(payload: dict[str, Any]) -> bytes:
+def encode_message(payload: dict[str, object]) -> bytes:
     """Serialize *payload* with the standard LSP header."""
     body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
     return b"Content-Length: " + str(len(body)).encode("ascii") + b"\r\n\r\n" + body
 
 
-def build_request(  # noqa: Any - JSON-RPC payloads are dynamically typed
-    request_id: int, method: str, params: dict[str, Any] | None = None
-) -> dict[str, Any]:
+def build_request(
+    request_id: int, method: str, params: dict[str, object] | None = None
+) -> dict[str, object]:
     """Build a JSON-RPC request message with an id and optional params."""
-    msg: dict[str, Any] = {"jsonrpc": JSONRPC, "id": request_id, "method": method}
+    msg: dict[str, object] = {"jsonrpc": JSONRPC, "id": request_id, "method": method}
     if params is not None:
         msg["params"] = params
     return msg
 
 
-def build_notification(method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+def build_notification(
+    method: str, params: dict[str, object] | None = None
+) -> dict[str, object]:
     """Build a JSON-RPC notification (no id, no response expected)."""
-    msg: dict[str, Any] = {"jsonrpc": JSONRPC, "method": method}
+    msg: dict[str, object] = {"jsonrpc": JSONRPC, "method": method}
     if params is not None:
         msg["params"] = params
     return msg
 
 
-def build_response(request_id: int, result: Any) -> dict[str, Any]:
+def build_response(request_id: int, result: object) -> dict[str, object]:
     """Build a success response echoing *request_id* with a raw result."""
     return {"jsonrpc": JSONRPC, "id": request_id, "result": result}
 
 
-def build_error(request_id: int, code: int, message: str) -> dict[str, Any]:
+def build_error(request_id: int, code: int, message: str) -> dict[str, object]:
     """Build a JSON-RPC error response for *request_id*."""
     return {
         "jsonrpc": JSONRPC,
@@ -95,23 +109,23 @@ def parse_headers(header_block: bytes) -> int:
     return length
 
 
-def decode_body(body: bytes) -> dict[str, Any]:
+def decode_body(body: bytes) -> dict[str, object]:
     """Decode a JSON message body; LSP always uses UTF-8."""
     try:
-        data: Any = json.loads(body.decode("utf-8"))
+        data: object = json.loads(body.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise LspProtocolError(f"invalid JSON body: {exc}") from exc
     if not isinstance(data, dict):
         raise LspProtocolError("message body is not a JSON object")
-    return cast(dict[str, Any], data)
+    return cast(dict[str, object], data)
 
 
-async def read_message(reader: Any) -> dict[str, Any] | None:
-    """Read one framed message from an asyncio-style stream reader.
+async def read_message(reader: asyncio.StreamReader) -> dict[str, object] | None:
+    """Read one framed message from an asyncio stream reader.
 
-    Returns ``None`` on clean EOF before the next header starts.  Accepts
-    anything implementing ``readline()`` and ``readexactly(n)`` (the test
-    suite uses an in-memory implementation as well as real pipe streams).
+    Returns ``None`` on clean EOF before the next header starts.  The reader
+    is a concrete :class:`asyncio.StreamReader` (the test suite injects a
+    fixed-buffer subclass); no duck-typed cast is needed at this boundary.
     """
     header_lines = b""
     while True:

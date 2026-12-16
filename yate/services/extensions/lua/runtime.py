@@ -1,12 +1,14 @@
 """Lupa-backed Lua runtime bridge for ``*.lua`` extension scripts.
 
 This module is the single place in yate that touches the ``lupa`` package:
-lupa ships no ``py.typed``/stubs, so it is imported dynamically through
-:func:`importlib.import_module` (which sidesteps missing-stub diagnostics)
-and every value crossing the bridge is annotated ``Any`` with a reason
-comment.  There is no static ``import lupa`` -- an installation without
-lupa imports this module (and :mod:`yate.services.extensions`) at zero
-cost, and only the optional ``yate[lua]`` extra needs the real package.
+lupa itself ships no ``py.typed``, so it is imported dynamically through
+:func:`importlib.import_module`, and the typeshed ``types-lupa`` stubs (a
+``dev`` dependency, present without the optional ``lupa`` extra) provide
+the annotation names below.  There is no static ``import lupa`` -- the
+``from __future__ import annotations`` lazy annotations make the
+``try/except`` import annotation-only, so an installation without lupa
+imports this module (and :mod:`yate.services.extensions`) at zero cost,
+and only the optional ``yate[lua]`` extra needs the real package.
 
 Shape of the bridge (the library itself lives in
 ``yate/extensions/_yate.lua``):
@@ -39,7 +41,15 @@ from __future__ import annotations
 import importlib
 import re
 from collections.abc import Callable, Mapping
-from typing import Any, cast
+from typing import cast
+
+# Annotation-only import of the stubbed lupa types (same pattern as the
+# tree_sitter backend): the lazy annotations never evaluate these names at
+# runtime, so a missing lupa install stays safe.
+try:
+    from lupa import LuaRuntime
+except ImportError:  # pragma: no cover - optional dependency
+    pass
 
 #: Lua module name the bundled API library is registered under: every
 #: extension runtime can ``require("yate")`` and read the global ``yate``.
@@ -75,10 +85,10 @@ _EXTENSION_CHUNK_NAME: str = "=extension"
 
 
 def _compile_chunk(
-    runtime: Any,  # noqa: Any - lupa ships no stubs
+    runtime: LuaRuntime,
     source: str,
     chunkname: str,
-) -> Any:  # noqa: Any - lupa ships no stubs
+) -> Callable[..., object]:
     """Compile a Lua source string into a callable chunk (Lua-native load).
 
     The source and the chunkname are both parked in globals and read back
@@ -88,12 +98,16 @@ def _compile_chunk(
     a syntax error into a :class:`lupa.LuaError` naming the chunk.  Both
     parking globals are cleared again in the ``finally`` block, so user
     chunks never observe them.
+
+    The result is always a compiled-and-asserted chunk, i.e. callable; the
+    cast only restates that contract over ``LuaRuntime.eval``'s ``object``
+    return.
     """
     globals_ = runtime.globals()
     globals_[_CHUNK_SOURCE_GLOBAL] = source
     globals_[_CHUNK_NAME_GLOBAL] = chunkname
     try:
-        return runtime.eval(_COMPILE_EXPR)
+        return cast(Callable[..., object], runtime.eval(_COMPILE_EXPR))
     finally:
         globals_[_CHUNK_SOURCE_GLOBAL] = None  # assigning nil removes it
         globals_[_CHUNK_NAME_GLOBAL] = None
@@ -103,7 +117,7 @@ def create_runtime(
     api: object,
     library_source: str,
     modules: Mapping[str, str] | None = None,
-) -> Any:  # noqa: Any - lupa ships no stubs
+) -> LuaRuntime:
     """Create an isolated Lua runtime with the yate API library preloaded.
 
     Every extension gets its own runtime (scripts cannot see each other's
@@ -153,7 +167,7 @@ def create_runtime(
 
 
 def run_extension(
-    runtime: Any,  # noqa: Any - lupa ships no stubs
+    runtime: LuaRuntime,
     source: str,
 ) -> Callable[[object], None] | None:
     """Execute a user chunk, mirroring the Python setup/teardown hook model.
@@ -179,16 +193,23 @@ def run_extension(
     """
     runtime.execute("teardown = nil; setup = nil")  # a previous chunk must not leak its hooks
     chunk = _compile_chunk(runtime, source, _EXTENSION_CHUNK_NAME)
-    module: Any = chunk()  # noqa: Any - lupa ships no stubs
+    module: object = chunk()
     # Table detection via a Lua-side helper: nil, numbers, strings and
     # wrapped Python objects all read as non-tables, so only a real Lua
-    # table enters the module contract.
-    is_table = runtime.eval("function(v) return type(v) == 'table' end")
-    setup: Any  # noqa: Any - lupa ships no stubs
-    teardown: Any  # noqa: Any - lupa ships no stubs
+    # table enters the module contract.  The eval result is that one-shot
+    # predicate; the cast restates its callable shape.
+    is_table = cast(
+        Callable[[object], bool],
+        runtime.eval("function(v) return type(v) == 'table' end"),
+    )
+    setup: object
+    teardown: object
     if is_table(module):
-        setup = module.setup
-        teardown = module.teardown
+        # A Lua table read through the bridge exposes its fields as
+        # attributes; getattr keeps the access honest on the ``object``
+        # module slot instead of widening the variable to ``Any``.
+        setup = getattr(module, "setup")
+        teardown = getattr(module, "teardown")
         if not callable(setup):
             raise RuntimeError(
                 "extension module table has no setup(api) function; "
@@ -198,7 +219,7 @@ def run_extension(
         setup = runtime.eval("setup")
         teardown = runtime.eval("teardown")
     if callable(setup):
-        api: Any = runtime.eval("api")  # noqa: Any - lupa ships no stubs
+        api: object = runtime.eval("api")
         setup(api)
     if callable(teardown):
         return cast(Callable[[object], None], teardown)

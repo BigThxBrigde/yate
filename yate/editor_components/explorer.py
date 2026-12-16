@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, override
+from typing import override
 
 from rich.text import Text
 from textual.events import Key
@@ -91,10 +91,17 @@ class ExplorerTree(Tree[NodeData]):
         focus_editor: Callable[[], None],
         window_prefix: Callable[[Key], bool] | None = None,
         status_of: Callable[[Path], GitFileKind | None] | None = None,
-        **kwargs: Any,
+        # Named widget params (mirrors textual.widgets.Tree.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
     ) -> None:
         # The root node shows the open folder name; refresh_tree() fills it in.
-        super().__init__(Text(""), **kwargs)
+        super().__init__(
+            Text(""), name=name, id=id, classes=classes, disabled=disabled
+        )
         self.session = session
         self.workspace = workspace
         self.prompt = prompt

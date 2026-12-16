@@ -7,6 +7,8 @@
 > **规则来源**：`.trae/rules/python-coding-style.md` §3.3、
 > `.trae/rules/architecture-boundaries.md` §三.3 / §五 / R2 / R4 / R6 / R14
 > **实施状态**：未开始。批准后按 §7 波次执行。
+> **执行与评审事实记录**：[2026-12-15-any-elimination.md](../reviews/2026-12-15-any-elimination.md)、
+> [2026-12-15-pr-review-any-elimination.md](../reviews/2026-12-15-pr-review-any-elimination.md)
 
 ---
 

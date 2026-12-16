@@ -25,6 +25,7 @@ from typing import Any
 
 from yate.editor_lsp.client import DEFAULT_ROOT_MARKERS, ServerConfig
 from yate.editor_lsp.manager import LspManager
+from yate.editor_lsp.protocol import JsonObject
 from yate.editor_sprites.characters import (
     character_names,
     register_character,
@@ -60,7 +61,7 @@ class LspExtensionBridge:
             record_undo if record_undo is not None else lambda _undo: None
         )
 
-    def register_server(  # noqa: Any - LSP JSON payload forwarded verbatim
+    def register_server(
         self,
         name: str,
         *,
@@ -68,8 +69,8 @@ class LspExtensionBridge:
         args: Sequence[str] | None = None,
         filetypes: Sequence[str],
         language_ids: Mapping[str, str] | None = None,
-        initialization_options: Any = None,
-        settings: Any = None,
+        initialization_options: JsonObject | None = None,
+        settings: JsonObject | None = None,
         env: Mapping[str, str] | None = None,
         root_markers: Sequence[str] | None = None,
     ) -> None:

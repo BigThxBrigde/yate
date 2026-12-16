@@ -26,8 +26,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal, cast
+from typing import Literal, cast
 
+from yate.editor_lsp.protocol import JsonObject
 from yate.logs import DEFAULT_LEVEL, LEVEL_NAMES
 
 VALID_KEYMAPS: tuple[str, ...] = ("vsc", "vim")
@@ -55,8 +56,8 @@ class LanguageServerSpec:
     filetypes: list[str]
     args: list[str] = field(default_factory=list[str])
     language_ids: dict[str, str] = field(default_factory=dict[str, str])
-    initialization_options: Any = None  # noqa: Any - arbitrary LSP JSON
-    settings: Any = None  # noqa: Any - arbitrary LSP JSON
+    initialization_options: JsonObject | None = None
+    settings: JsonObject | None = None
     env: dict[str, str] | None = None
     root_markers: list[str] | None = None
 

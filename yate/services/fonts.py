@@ -23,8 +23,9 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
+from yate.editor_lsp.protocol import JsonObject
 from yate.logs import tracing
 from yate.paths import package_root
 
@@ -336,7 +337,7 @@ def windows_terminal_settings_path() -> Path | None:
     return None
 
 
-def _apply_face(container: dict[str, Any], family: str, *, force: bool) -> bool:
+def _apply_face(container: JsonObject, family: str, *, force: bool) -> bool:
     """Point ``container["font"]`` at *family*; True if anything changed.
 
     With ``force=True`` (profiles.defaults) the face is always set.  Without
@@ -344,12 +345,12 @@ def _apply_face(container: dict[str, Any], family: str, *, force: bool) -> bool:
     alone, while an explicit non-matching face is rewritten.  The legacy
     schema where "font" is a plain string is upgraded to an object.
     """
-    current: object = container.get("font")
+    current = container.get("font")
     if current is None and not force:
         return False  # profile inherits the defaults; nothing to rewrite
     current = container.setdefault("font", {})
     if isinstance(current, dict):
-        font_map = cast(dict[str, Any], current)
+        font_map = current
         if not force and "face" not in font_map:
             return False
         if font_map.get("face") == family:
@@ -378,28 +379,28 @@ def configure_windows_terminal(family: str = FAMILY) -> tuple[bool, str]:
 
     try:
         raw = settings.read_text(encoding="utf-8")
-        data: dict[str, Any] = json.loads(raw)
+        data: JsonObject = cast(JsonObject, json.loads(raw))
     except (OSError, json.JSONDecodeError) as exc:
         return False, f"cannot read settings.json: {exc}"
 
-    # json.loads returns Any: narrow it step by step to dict[str, Any] so
-    # Unknown does not spread.
+    # json.loads returns Any: one cast at this boundary pins the document to
+    # the recursive JsonObject alias; everything below narrows by isinstance.
     profiles_raw = data.setdefault("profiles", {})
     if not isinstance(profiles_raw, dict):
         return False, "unsupported settings.json: profiles is not an object"
-    profiles = cast(dict[str, Any], profiles_raw)
+    profiles = profiles_raw
     defaults_raw = profiles.setdefault("defaults", {})
     if not isinstance(defaults_raw, dict):
         return False, "unsupported settings.json: profiles.defaults is not an object"
-    defaults = cast(dict[str, Any], defaults_raw)
+    defaults = defaults_raw
     changed = _apply_face(defaults, family, force=True)
 
     overrides = 0
     profile_list = profiles.get("list")
     if isinstance(profile_list, list):
-        for entry in cast(list[Any], profile_list):
+        for entry in profile_list:
             if isinstance(entry, dict) and _apply_face(
-                cast(dict[str, Any], entry), family, force=False
+                entry, family, force=False
             ):
                 changed = True
                 overrides += 1

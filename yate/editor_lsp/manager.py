@@ -28,7 +28,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any
 
 from yate.editor_core.document import Document
 from yate.logs import tracing
@@ -646,13 +645,13 @@ class LspManager:
                     client, uri, state, new_lines,
                     doc.buffer.content_version,
                 )
-        context: dict[str, Any] = {"triggerKind": trigger_kind}
+        context: dict[str, object] = {"triggerKind": trigger_kind}
         if trigger_character is not None:
             context["triggerCharacter"] = trigger_character
         cursor_line = (
             doc.buffer.lines[row] if row < doc.buffer.line_count else ""
         )
-        params: dict[str, Any] = {
+        params: dict[str, object] = {
             "textDocument": {"uri": uri},
             "position": {"line": row, "character": _to_utf16(cursor_line, col)},
             "context": context,
@@ -714,7 +713,7 @@ class LspManager:
         cursor_line = (
             doc.buffer.lines[row] if row < doc.buffer.line_count else ""
         )
-        params: dict[str, Any] = {  # noqa: Any - LSP wire payload, untyped server data
+        params: dict[str, object] = {
             "textDocument": {"uri": uri},
             "position": {"line": row, "character": _to_utf16(cursor_line, col)},
         }
@@ -1031,7 +1030,9 @@ class LspManager:
         await navigation_request(client, "workspace/executeCommand", params)
 
     @staticmethod
-    def _unwrap_completion(raw: Any) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    def _unwrap_completion(
+        raw: object
+    ) -> tuple[list[dict[str, object]], dict[str, object]]:
         """Forward to :func:`parsing._unwrap_completion`.
 
         Thin delegate kept on the class (main plan section 4, "keep thin
@@ -1042,7 +1043,7 @@ class LspManager:
 
     # ---------------------------------------------------------- diagnostics
 
-    def handle_notification(self, method: str, params: dict[str, Any]) -> None:
+    def handle_notification(self, method: str, params: dict[str, object]) -> None:
         """Entry point for server-initiated notifications.
 
         ``publishDiagnostics`` is stored per URI and fires the
@@ -1080,7 +1081,7 @@ class LspManager:
 
     @staticmethod
     def _parse_diagnostics(
-        raw: Any, lines: list[str] | None = None
+        raw: object, lines: list[str] | None = None
     ) -> list[Diagnostic]:
         """Forward to :func:`parsing._parse_diagnostics`.
 

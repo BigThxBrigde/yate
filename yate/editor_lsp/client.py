@@ -24,7 +24,7 @@ import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
 from yate.logs import tracing
 
@@ -36,10 +36,19 @@ log = tracing.get_logger(__name__)
 #: Type of the async transport factory: ``connect()`` opens the transport and
 #: hands back ``(reader, writer, process)``; injectable so tests can drive a
 #: client without a real server.
-type ConnectFn = Callable[[], Awaitable[tuple[Any, Any, Any]]]
+type ConnectFn = Callable[
+    [],
+    Awaitable[
+        tuple[
+            asyncio.StreamReader | None,
+            asyncio.StreamWriter | None,
+            asyncio.subprocess.Process,
+        ]
+    ],
+]
 
 #: ``on_notification(method, params)`` -- one server-initiated notification.
-type NotificationFn = Callable[[str, dict[str, Any]], None]
+type NotificationFn = Callable[[str, dict[str, object]], None]
 
 #: LSP error codes we care about.
 ERR_METHOD_NOT_FOUND: int = -32601
@@ -85,7 +94,7 @@ class LspError(RuntimeError):
 class LspResponseError(LspError):
     """The server answered a request with a JSON-RPC ``error`` object."""
 
-    def __init__(self, code: int, message: str, data: Any = None) -> None:
+    def __init__(self, code: int, message: str, data: object = None) -> None:
         super().__init__(f"LSP error {code}: {message}")
         self.code = code
         self.message = message
@@ -110,8 +119,8 @@ class ServerConfig:
     args: list[str] = field(default_factory=list[str])
     filetypes: list[str] = field(default_factory=list[str])
     language_ids: dict[str, str] = field(default_factory=dict[str, str])
-    initialization_options: Any = None
-    settings: Any = None
+    initialization_options: protocol.JsonObject | None = None
+    settings: protocol.JsonObject | None = None
     env: dict[str, str] | None = None
     root_markers: list[str] = field(default_factory=lambda: list(DEFAULT_ROOT_MARKERS))
 
@@ -209,18 +218,18 @@ class LspClient:
         self.state: ServerState = ServerState.CONFIGURED
         self._stopping = False
         self.error: str = ""
-        self.server_capabilities: dict[str, Any] = {}
+        self.server_capabilities: dict[str, object] = {}
         self.trigger_characters: tuple[str, ...] = ()
 
-        self._reader: Any = None
-        self._writer: Any = None
-        self._proc: Any = None
+        self._reader: asyncio.StreamReader | None = None
+        self._writer: asyncio.StreamWriter | None = None
+        self._proc: asyncio.subprocess.Process | None = None
         self._read_task: asyncio.Task[None] | None = None
         self._stderr_task: asyncio.Task[None] | None = None
         self._bg_tasks: set[asyncio.Task[None]] = set()
         self._write_lock = asyncio.Lock()
         self._next_id = 1
-        self._pending: dict[int, asyncio.Future[Any]] = {}
+        self._pending: dict[int, asyncio.Future[object]] = {}
         # Settled once _connect() returns (or raises) so stop() can wait for
         # an in-flight spawn to finish tearing its subprocess down.
         self._connecting: asyncio.Future[None] | None = None
@@ -244,23 +253,23 @@ class LspClient:
                 if self._connecting is connecting:
                     self._connecting = None
             self._read_task = asyncio.create_task(self._read_loop())
-            result: Any = await asyncio.wait_for(
+            result: object = await asyncio.wait_for(
                 self.request("initialize", self._initialize_params()),
                 timeout=self._init_timeout,
             )
             caps_raw = (
-                cast(dict[str, Any], result).get("capabilities")
+                cast(dict[str, object], result).get("capabilities")
                 if isinstance(result, dict) else None
             )
             if isinstance(caps_raw, dict):
-                caps = cast(dict[str, Any], caps_raw)
+                caps = cast(dict[str, object], caps_raw)
                 self.server_capabilities = caps
                 provider_raw = caps.get("completionProvider")
                 if isinstance(provider_raw, dict):
-                    provider = cast(dict[str, Any], provider_raw)
+                    provider = cast(dict[str, object], provider_raw)
                     chars_raw = provider.get("triggerCharacters")
                     if isinstance(chars_raw, list):
-                        chars = cast(list[Any], chars_raw)
+                        chars = cast(list[object], chars_raw)
                         self.trigger_characters = tuple(
                             c for c in chars if isinstance(c, str)
                         )
@@ -282,7 +291,13 @@ class LspClient:
             await self._cleanup()
             raise
 
-    async def _connect(self) -> tuple[Any, Any, Any]:
+    async def _connect(
+        self,
+    ) -> tuple[
+        asyncio.StreamReader | None,
+        asyncio.StreamWriter | None,
+        asyncio.subprocess.Process,
+    ]:
         if self._connect_override is not None:
             reader, writer, proc = await self._connect_override()
         else:
@@ -394,7 +409,7 @@ class LspClient:
                 pass
         self._reader = None
 
-    def _start_stderr_drain(self, stream: Any) -> None:  # noqa: Any - asyncio stream
+    def _start_stderr_drain(self, stream: asyncio.StreamReader | None) -> None:
         """Forward a server's stderr into the trace log instead of dropping it.
 
         The drain runs as a tracked background task so the pipe can never fill
@@ -409,11 +424,9 @@ class LspClient:
                     raw = await stream.readline()
                     if not raw:
                         return
-                    text = (
-                        raw.decode("utf-8", errors="replace")
-                        if isinstance(raw, bytes)
-                        else str(raw)
-                    ).rstrip("\r\n")
+                    # StreamReader.readline() yields bytes; a real or fake
+                    # stream can only hand back a byte buffer here.
+                    text = raw.decode("utf-8", errors="replace").rstrip("\r\n")
                     if text:
                         log.warning("lsp server stderr (%s): %s", self.config.name, text)
             except asyncio.CancelledError:
@@ -423,7 +436,7 @@ class LspClient:
 
         self._stderr_task = asyncio.create_task(drain())
 
-    def _spawn_bg(self, coro: Any) -> None:
+    def _spawn_bg(self, coro: Awaitable[None]) -> None:
         """Track a fire-and-forget task so teardown can cancel it."""
         task = asyncio.ensure_future(coro)
         self._bg_tasks.add(task)
@@ -431,9 +444,9 @@ class LspClient:
 
     # ------------------------------------------------------------ rpc layer
 
-    async def request(  # noqa: Any - raw LSP results have no static type
-        self, method: str, params: dict[str, Any] | None
-    ) -> Any:
+    async def request(
+        self, method: str, params: dict[str, object] | None
+    ) -> object:
         """Send a request and await its raw ``result`` (raises on error)."""
         request_id, future = await self.start_request(method, params)
         try:
@@ -450,9 +463,9 @@ class LspClient:
         """
         self._pending.pop(request_id, None)
 
-    async def start_request(  # noqa: Any - LSP payloads are dynamically typed
-        self, method: str, params: dict[str, Any] | None
-    ) -> tuple[int, asyncio.Future[Any]]:
+    async def start_request(
+        self, method: str, params: dict[str, object] | None
+    ) -> tuple[int, asyncio.Future[object]]:
         """Send a request without awaiting it.
 
         Returns the JSON-RPC id and the future that resolves with the raw
@@ -470,14 +483,14 @@ class LspClient:
         request_id = self._next_id
         self._next_id += 1
         loop = asyncio.get_running_loop()
-        future: asyncio.Future[Any] = loop.create_future()
+        future: asyncio.Future[object] = loop.create_future()
         self._pending[request_id] = future
         await self._write_raw(protocol.build_request(request_id, method, params))
         log.debug("lsp request -> %s (id=%d, server=%s)", method, request_id, self.config.name)
         return request_id, future
 
-    async def notify(  # noqa: Any - JSON-RPC params are dynamically typed
-        self, method: str, params: dict[str, Any] | None
+    async def notify(
+        self, method: str, params: dict[str, object] | None
     ) -> None:
         """Send a notification (no response expected); raises when unconnected."""
         if self._writer is None:
@@ -495,7 +508,7 @@ class LspClient:
                 )
             )
 
-    async def _write_raw(self, payload: dict[str, Any]) -> None:
+    async def _write_raw(self, payload: dict[str, object]) -> None:
         writer = self._writer
         if writer is None:
             raise LspConnectionError("no transport")
@@ -525,8 +538,11 @@ class LspClient:
 
     async def _read_loop(self) -> None:
         try:
+            reader = self._reader
+            if reader is None:
+                raise LspConnectionError("no transport to read from")
             while True:
-                message = await protocol.read_message(self._reader)
+                message = await protocol.read_message(reader)
                 if message is None:
                     raise LspConnectionError("server closed stdout")
                 self._dispatch(message)
@@ -545,7 +561,7 @@ class LspClient:
             if self.state is not ServerState.STOPPED:
                 self.state = ServerState.FAILED
 
-    def _dispatch(self, message: dict[str, Any]) -> None:
+    def _dispatch(self, message: dict[str, object]) -> None:
         if "id" in message and "method" in message:
             # server -> client request
             log.debug(
@@ -559,15 +575,15 @@ class LspClient:
                 log.debug("lsp notify <- %s (server=%s)", method, self.config.name)
             params_raw = message.get("params")
             if isinstance(params_raw, dict) and self._on_notification is not None:
-                self._on_notification(method, cast(dict[str, Any], params_raw))
+                self._on_notification(method, cast(dict[str, object], params_raw))
         elif "id" in message:
-            future = self._pending.get(message["id"])
+            future = self._pending.get(cast(int, message["id"]))
             if future is None or future.done():
                 return
             if "error" in message:
                 err_raw = message["error"]
                 if isinstance(err_raw, dict):
-                    err = cast(dict[str, Any], err_raw)
+                    err = cast(dict[str, object], err_raw)
                     log.warning(
                         "lsp error <- id=%d code=%d (server=%s): %s",
                         message["id"], err.get("code", 0), self.config.name,
@@ -575,7 +591,7 @@ class LspClient:
                     )
                     future.set_exception(
                         LspResponseError(
-                            int(err.get("code", 0)),
+                            int(cast("int | str", err.get("code", 0))),
                             str(err.get("message", "")),
                             err.get("data"),
                         )
@@ -591,21 +607,21 @@ class LspClient:
                 # validate the shape they expect.
                 future.set_result(message.get("result"))
 
-    def _handle_server_request(self, message: dict[str, Any]) -> None:
-        request_id = message["id"]
+    def _handle_server_request(self, message: dict[str, object]) -> None:
+        request_id = cast(int, message["id"])
         method = str(message["method"])
-        result: Any = None
+        result: object = None
         ok = True
         if method == "workspace/configuration":
             # LSP requires one response entry per requested item; a server
             # asking for several sections must not read a short array.
             params = message.get("params")
             items = (
-                cast(dict[str, Any], params).get("items")
+                cast(dict[str, object], params).get("items")
                 if isinstance(params, dict)
                 else None
             )
-            settings = cast(dict[str, Any], self.config.settings or {})
+            settings = cast(dict[str, object], self.config.settings or {})
             # Deep copy: a shallow ``dict(settings)`` shares nested tables
             # (env / python.analysis.*) across the per-item responses, so a
             # server mutating one entry would corrupt the others (review M6).
@@ -644,7 +660,7 @@ class LspClient:
         """
         return _parse_sync_kind(self.server_capabilities)
 
-    def _initialize_params(self) -> dict[str, Any]:
+    def _initialize_params(self) -> dict[str, object]:
         return {
             "processId": os.getpid(),
             "clientInfo": {"name": "yate", "version": _yate_version()},
@@ -695,7 +711,7 @@ class LspClient:
         }
 
 
-def _parse_sync_kind(caps: dict[str, Any]) -> int:
+def _parse_sync_kind(caps: dict[str, object]) -> int:
     """Extract the didChange sync kind from server capabilities and return it.
 
     ``textDocumentSync`` may be an int (legacy shape, taken directly), a dict
@@ -709,7 +725,7 @@ def _parse_sync_kind(caps: dict[str, Any]) -> int:
     if isinstance(raw, int):
         return raw if raw in (SYNC_FULL, SYNC_INCREMENTAL) else SYNC_FULL
     if isinstance(raw, dict):
-        change = cast(dict[str, Any], raw).get("change")
+        change = cast(dict[str, object], raw).get("change")
         if isinstance(change, int) and not isinstance(change, bool):
             return change if change in (SYNC_FULL, SYNC_INCREMENTAL) else SYNC_FULL
     return SYNC_FULL

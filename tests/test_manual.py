@@ -217,13 +217,20 @@ def test_search_within_debounce_window_runs_when_screen_stays_mounted(
                 )
 
                 field = screen.query_one("#doc-search-input", Input)
+                # A single pilot.pause() races the message pump on a loaded
+                # runner, and the default 0.12 s window can fire before the
+                # assertion sees the armed handle.  Widen the window and poll
+                # both transitions instead of betting on one pause.
+                monkeypatch.setattr(screen, "_SEARCH_DEBOUNCE_S", 2.0)
                 screen.post_message(Input.Changed(field, "exit"))
-                await pilot.pause()
-                assert screen._search_timer is not None
+                assert await wait_until(
+                    pilot, lambda: screen._search_timer is not None, timeout=5.0
+                )
 
-                await pilot.pause(MarkdownDocScreen._SEARCH_DEBOUNCE_S * 5)
-
-                assert calls == ["exit"]
+                # the live timer must fire while the screen stays mounted
+                assert await wait_until(
+                    pilot, lambda: calls == ["exit"], timeout=5.0
+                )
                 assert screen in app.screen_stack
                 # the callback clears its own handle before flushing
                 assert screen._search_timer is None

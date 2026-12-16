@@ -413,7 +413,8 @@ flowchart TD
 复测 1168 行，维持豁免；2026-12-03 perf-render-hotpath plan-e re-measure
 1258 lines（`notify_edit` 的 double-insurance 全文比对改为廉价门：
 pending 脏区间直接布防去抖、跳过 O(全文) 行快照，区间被渲染消费后才
-回退精确比对），维持豁免）、
+回退精确比对），维持豁免；2026-12-16 any-elimination pr-review M1 把
+`_unwrap_completion` 悬挂式签名改为规范多行，复测 1259 行，维持豁免）、
 `editor.py`（2026-11-12 宏录制与回放 wave-3 接线登记：新增
 `MacroFlows` 类属性注解 / `_build_macro_flows` 工厂接线 / StatusBar
 `recording_label` 回调 / 组装顺序注释后，`splitlines()` 实测 807 行
@@ -460,10 +461,10 @@ memo 化，渲染行只做集合成员查询））、
    |---|---|
    | `keymaps/vim.py` | 1771 |
    | `editor_components/file_manager/screen.py` | 1051 |
-   | `editor_components/view.py` | 971 |
+   | `editor_components/view.py` | 977 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
-   | `editor_lsp/manager.py` | 1258 |
+   | `editor_lsp/manager.py` | 1259 |
    | `editor.py` | 1008 |
    | `commands.py` | 870 |
 
@@ -622,7 +623,8 @@ memo 化，渲染行只做集合成员查询））、
       `ViewState` + 树纯操作）→ `session.py`（L1，不得挪回 `editor_components`，也不得新建类型层）？
 - [ ] 组件行为写在组件内部（自持），而不是加回 `Editor` 或外壳？
 - [ ] `Editor` 只新增"横跨多个协作者的操作"；单一流程已拆成独立模块（参照 `flows/completion_flows.py`，接入清单见 §三.8）？
-- [ ] 没有新增 `Protocol`（除 `PaneRegistry`）、`TYPE_CHECKING`、`Any`、`# type: ignore`？
+- [ ] 没有新增 `Protocol`（除 `PaneRegistry`）、`TYPE_CHECKING`、`# type: ignore`？
+      `Any` 默认禁写：注解位 `Any` 必须落在 `ANY_REGISTRY` 登记（§六 #50/#51 守卫执法）？
 - [ ] 没有使用 `*Feature` / `*Host` / `*Ops` / `*Delegate` / `*Controller` 命名？
       （白名单：`PaneHost`、`PaneManager`、`LspManager`；流程模块按职责命名：
       UI 流程编排一律 `*Flows`，同步适配器按动词命名如 `LspSync`；
@@ -642,8 +644,13 @@ memo 化，渲染行只做集合成员查询））、
 
 ## 六、防回归
 
-`tests/test_architecture.py` 已落地 **49 个用例**（2026-11-30 post-merge
-复测实测 `49 passed`；quickfix-nav wave-b
+`tests/test_architecture.py` 已落地 **51 个用例**（2026-12-14 any-elimination
+新增 2 条守卫（Wave 0 的报告用例同时移除，净 +1）：`test_any_annotations_are_registered`
+AST 扫 `yate/**/*.py` 注解位（参数 / 返回 / 变量注解 / PEP 695 `type` 别名值，
+含字符串前向引用展开）的 `Any`，每个命中必须落在 `ANY_REGISTRY`
+（键 `相对路径#符号/字段名`，值非空英文理由，初始为 N1/N2/N3 三类共 10 个符号键）；
+`test_any_registry_has_no_dead_entries` 反向断言每个登记键仍有活注解，防"改完代码
+忘删登记"的注释失真回归；两条守卫均已负向演练判红后还原。quickfix-nav wave-b
 新增 1 条守卫 `test_quickfix_keys_are_shared_and_identical`：AST 断言
 vsc / vim 的 `build_bindings` 各自引用共享常量 `QUICKFIX_NEXT_KEY` /
 `QUICKFIX_PREV_KEY` / `QUICKFIX_PANEL_KEY` 且不写 `"<alt-j>"` /
@@ -848,6 +855,8 @@ wave-2 plan-d 新增 3 条守卫：`test_macro_keys_are_shared_and_identical` /
 | 47 | `test_lsp_navigation_keys_are_shared_and_identical` | LSP 导航键位漂移守卫（lsp-navigation wave-4：AST 断言 vsc / vim 的 `build_bindings` 各自引用共享常量 `GOTO_DEF_KEY` / `FIND_REFS_KEY` / `GOTO_DEF_VSC_KEY` / `FIND_REFS_VSC_KEY` / `HOVER_POPUP_KEY` 且不写 `"gd"` / `"gr"` / `"<alt-g>"` / `"<alt-r>"` / `"<shift-k>"` 字面量；运行时断言两套表对应键解析到 `goto_definition` / `find_references` / `show_hover_docs`，vim 的 gd / gr 帮助行解析到同名动作） |
 | 48 | `test_quickfix_keys_are_shared_and_identical` | quickfix 键位漂移守卫（quickfix-nav wave-b：AST 断言 vsc / vim 的 `build_bindings` 都引用 `QUICKFIX_NEXT_KEY` / `QUICKFIX_PREV_KEY` / `QUICKFIX_PANEL_KEY` 且不写 `"<alt-j>"` / `"<alt-k>"` / `"<alt-q>"` 字面量；运行时断言两套表对应键解析到 `quickfix_next` / `quickfix_prev` / `quickfix_open`） |
 | 49 | `test_support_mouse_gate_after_forward_would_fail_the_guard` | support_mouse 闸门负向演练（2026-11-28 PR 评审修复波：对演练用的错误源码断言 AST 行号比较判红，证明 #27 守卫对「闸门排在转发之后」回归有判别力；旧子串断言在该场景恒绿） |
+| 50 | `test_any_annotations_are_registered` | any-elimination Wave 6：AST 扫 `yate/**/*.py` 注解位（参数 / 返回 / 变量注解 / `type` 别名值，含字符串前向引用）的 `Any`，每个命中必须落在 `ANY_REGISTRY`（键 `相对路径#符号/字段名`、值非空英文理由；初始 N1/N2/N3 共 10 个符号键），未登记即红 |
+| 51 | `test_any_registry_has_no_dead_entries` | any-elimination Wave 6 反向守卫：`ANY_REGISTRY` 每个键仍能在源码找到活注解位，防"改完代码忘了删登记"的注释失真回归（Wave 0 的只报告用例已移除，49 + 2 − 1 = 51） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 

@@ -34,7 +34,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from rich.text import Text
 from textual.containers import Vertical
@@ -102,8 +101,17 @@ class WhichKeyPanel(Static):
     #: ``None`` while not mounted.
     _theme_unsubscribe: theme.Unsubscribe | None = None
 
-    def __init__(self, **kwargs: Any) -> None:
-        super().__init__("", **kwargs)
+    def __init__(
+        self,
+        *,
+        # Named widget params (mirrors textual.widgets.Static.__init__ as of
+        # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
+        name: str | None = None,
+        id: str | None = None,
+        classes: str | None = None,
+        disabled: bool = False,
+    ) -> None:
+        super().__init__("", name=name, id=id, classes=classes, disabled=disabled)
         # Last pushed data, retained so a theme broadcast can repaint it.
         self._header: str = ""
         self._entries: Sequence[ChordEntry] = ()

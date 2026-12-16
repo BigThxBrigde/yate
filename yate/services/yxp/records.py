@@ -19,8 +19,9 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import cast
 
+from yate.editor_lsp.protocol import JsonObject
 from yate.logs import tracing
 from yate.services.yxp.manifest import (
     RECORDS_DIRNAME,
@@ -51,7 +52,7 @@ def _parse_record(record_path: Path) -> _Record:
     """Load and validate an install record file."""
     try:
         raw = record_path.read_text(encoding="utf-8")
-        data: Any = json.loads(raw)
+        data: object = json.loads(raw)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise YxpError(
             f"install record {record_path} is unreadable ({exc}); "
@@ -59,10 +60,10 @@ def _parse_record(record_path: Path) -> _Record:
         ) from exc
     if not isinstance(data, dict):
         raise YxpError(f"install record {record_path} must contain a JSON object")
-    record_data = cast(dict[str, Any], data)
+    record_data = cast(JsonObject, data)
     installed_at = record_data.get("installed_at")
     try:
-        manifest = _parse_manifest(cast(dict[str, Any], data), record_path.name)
+        manifest = _parse_manifest(record_data, record_path.name)
     except YxpError as exc:
         raise YxpError(f"install record {record_path} is invalid: {exc}") from exc
     return _Record(

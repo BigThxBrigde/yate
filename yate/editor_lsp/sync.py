@@ -25,7 +25,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from yate.editor_core.document import Document
 
@@ -132,7 +131,7 @@ async def _send_change(
     in one place (the tail both former manager send paths duplicated).
     """
     lines = tuple(new_lines)
-    content_changes: list[dict[str, Any]]  # noqa: Any - wire payloads mirror the LSP JSON schema
+    content_changes: list[dict[str, object]]
     if client.sync_kind == SYNC_INCREMENTAL:
         content_changes = build_content_changes(state.last_synced_lines, lines)
     else:

@@ -47,13 +47,19 @@ PY_CONFIG: ServerConfig = ServerConfig(
 # --------------------------------------------------------------------- framing
 
 
-class FakeReader:
-    """Minimal readline/readexactly stream over a fixed byte buffer."""
+class FakeReader(asyncio.StreamReader):
+    """Minimal readline/readexactly stream over a fixed byte buffer.
+
+    Subclasses :class:`asyncio.StreamReader` so it satisfies the concrete
+    reader type :func:`yate.editor_lsp.protocol.read_message` now requires,
+    while overriding the two methods that function actually calls.
+    """
 
     def __init__(self, data: bytes) -> None:
         self._data = data
         self._pos = 0
 
+    @override
     async def readline(self) -> bytes:
         """Fake counterpart of :meth:`asyncio.StreamReader.readline`."""
         start = self._pos
@@ -64,6 +70,7 @@ class FakeReader:
         self._pos = nl + 1
         return self._data[start : self._pos]
 
+    @override
     async def readexactly(self, n: int) -> bytes:
         """Fake counterpart of :meth:`asyncio.StreamReader.readexactly`."""
         chunk = self._data[self._pos : self._pos + n]
@@ -84,7 +91,7 @@ def frame(payload: dict[str, Any], extra_headers: str = "") -> bytes:
 
 def test_roundtrip_and_extra_headers() -> None:
     async def scenario() -> None:
-        payload = {"jsonrpc": "2.0", "id": 1, "method": "ping",
+        payload: dict[str, object] = {"jsonrpc": "2.0", "id": 1, "method": "ping",
                    "params": {"x": "ä"}}
         raw = protocol.encode_message(payload)
         assert raw.startswith(b"Content-Length: ")
@@ -140,7 +147,10 @@ def test_builders() -> None:
     notif = protocol.build_notification("n")
     assert "id" not in notif
     assert protocol.build_response(2, None)["result"] is None
-    assert protocol.build_error(3, -1, "x")["error"]["code"] == -1
+    err = cast(
+        dict[str, object], protocol.build_error(3, -1, "x")["error"]
+    )
+    assert err["code"] == -1
 
 
 def test_uri_roundtrip() -> None:
@@ -212,7 +222,7 @@ class ServerHarness:
                     return
                 self.init_params = init
                 writer.write(protocol.encode_message(protocol.build_response(
-                    init["id"],
+                    cast(int, init["id"]),
                     {"capabilities": self.server_capabilities},
                 )))
                 await writer.drain()
@@ -225,23 +235,26 @@ class ServerHarness:
                     if method == "shutdown" and "id" in msg:
                         self.shutdown_seen = True
                         writer.write(protocol.encode_message(
-                            protocol.build_response(msg["id"], None)))
+                            protocol.build_response(cast(int, msg["id"]), None)))
                         await writer.drain()
                     elif method == "exit":
                         self.exit_seen = True
                     elif method == "$/cancelRequest":
-                        self.cancelled.append(msg.get("params", {}).get("id"))
+                        self.cancelled.append(
+                            cast(dict[str, object], msg.get("params", {})).get("id")
+                        )
                     elif method == "textDocument/completion":
                         writer.write(protocol.encode_message(
-                            protocol.build_response(msg["id"], self.completion_result)))
+                            protocol.build_response(
+                                cast(int, msg["id"]), self.completion_result)))
                         await writer.drain()
                     elif method == "boom" and "id" in msg:
                         writer.write(protocol.encode_message(
-                            protocol.build_error(msg["id"], -32603, "boom")))
+                            protocol.build_error(cast(int, msg["id"]), -32603, "boom")))
                         await writer.drain()
                     elif "id" in msg:
                         writer.write(protocol.encode_message(
-                            protocol.build_error(msg["id"], -32601, "no")))
+                            protocol.build_error(cast(int, msg["id"]), -32601, "no")))
                         await writer.drain()
             except (asyncio.IncompleteReadError, ConnectionResetError):
                 pass
@@ -329,7 +342,7 @@ def test_server_request_and_publish_notification() -> None:
                 init = await protocol.read_message(reader)
                 assert init is not None
                 writer.write(protocol.encode_message(protocol.build_response(
-                    init["id"], {"capabilities": {}})))
+                    cast(int, init["id"]), {"capabilities": {}})))
                 await writer.drain()
                 writer.write(protocol.encode_message(protocol.build_request(
                     90, "workspace/configuration", {"items": []})))
@@ -432,7 +445,7 @@ def test_malformed_frame_marks_failed_and_fails_requests() -> None:
                 init = await protocol.read_message(reader)
                 assert init is not None
                 writer.write(protocol.encode_message(protocol.build_response(
-                    init["id"], {"capabilities": {}})))
+                    cast(int, init["id"]), {"capabilities": {}})))
                 await writer.drain()
                 while True:
                     msg = await protocol.read_message(reader)
@@ -1137,7 +1150,9 @@ def test_server_stderr_is_drained_into_the_trace_log(
 
     async def scenario() -> None:
         client = LspClient(ServerConfig(name="fake", command="x"), Path("."))
-        client._start_stderr_drain(_Stream())
+        # _Stream duck-types the two-method contract the drain relies on;
+        # the cast only restates it at the injection seam.
+        client._start_stderr_drain(cast(asyncio.StreamReader, _Stream()))
         task = client._stderr_task
         assert task is not None
         for _ in range(5):
@@ -2005,13 +2020,16 @@ def test_initialize_params_declare_incremental_text_document_sync() -> None:
     """Client capabilities advertise top-level ``textDocumentSync`` with
     incremental ``change`` and keep the legacy synchronization block."""
     params = LspClient(PY_CONFIG, Path("."))._initialize_params()
-    caps = params["capabilities"]
+    caps = cast(dict[str, object], params["capabilities"])
     assert caps["textDocumentSync"] == {
         "openClose": True,
         "change": 2,
         "save": True,
     }
-    sync = caps["textDocument"]["synchronization"]
+    sync = cast(
+        dict[str, object],
+        cast(dict[str, object], caps["textDocument"])["synchronization"],
+    )
     assert sync == {"didSave": True, "dynamicRegistration": False}
 
 

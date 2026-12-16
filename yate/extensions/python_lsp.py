@@ -31,6 +31,7 @@ import shutil
 import sys
 from pathlib import Path
 
+from yate.editor_lsp.protocol import JsonObject
 from yate.services.extensions import ExtensionAPI
 
 
@@ -50,7 +51,7 @@ def _venv_langserver() -> str | None:
     return None
 
 
-def _python_settings() -> dict[str, object] | None:
+def _python_settings() -> JsonObject | None:
     """Point pyright at the running interpreter for stdlib resolution.
 
     A frozen exe has no interpreter to reference, so skip it there and

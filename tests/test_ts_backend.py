@@ -27,6 +27,7 @@ from yate.editor_syntax import available_filetypes, engine, langdefs, regex_back
 from yate.editor_syntax.tokens import SYNTAX_KINDS, Token
 from yate.editor_syntax.ts_backend import backend as ts_runtime
 from yate.editor_syntax.ts_backend import languages as ts_langs
+from yate.editor_syntax.ts_backend.languages import Language
 from yate.services.extensions import bridges as ext_bridges
 
 has_bash = importlib.util.find_spec("tree_sitter_bash") is not None
@@ -859,7 +860,9 @@ def test_load_entry_points_raise_runtime_error(
 ) -> None:
     monkeypatch.setattr(ts_langs, "tree_sitter", lambda: None)
     with pytest.raises(RuntimeError):
-        ts_langs.load_language("x", object(), "")
+        # Dummy payload only exercises the "tree_sitter is not installed"
+        # guard, which raises before the language object is ever touched.
+        ts_langs.load_language("x", cast(Language, object()), "")
     with pytest.raises(RuntimeError):
         ts_langs.load_language_from_grammar("x", "tree_sitter_x", "")
     with pytest.raises(RuntimeError):

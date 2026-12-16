@@ -26,7 +26,6 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 from yate.editor_lsp.parsing import _to_utf16
 
@@ -259,13 +258,13 @@ def build_change_patches(
 
 def build_content_changes(
     old_lines: Sequence[str], new_lines: Sequence[str]
-) -> list[dict[str, Any]]:
+) -> list[dict[str, object]]:
     """Build the LSP wire ``contentChanges`` list for a row-snapshot diff.
 
     Convenience wrapper turning :func:`build_change_patches` output into
     the ``textDocument/didChange`` payload dicts the manager sends: each
     patch becomes ``{"range": {...}, "rangeLength": n, "text": s}`` with
-    UTF-16 range coordinates.  The ``dict[str, Any]`` shape matches the
+    UTF-16 range coordinates.  The ``dict[str, object]`` shape matches the
     heterogeneous wire values the LSP client's ``notify`` already takes.
     """
     return [

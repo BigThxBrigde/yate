@@ -14,7 +14,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import Any, cast
+from typing import cast
 
 from yate.config import YateConfig
 from yate.logs import tracing
@@ -137,7 +137,7 @@ class ExtensionLoader:
             spec.loader.exec_module(module)
             # Dynamic boundary: the user extension's setup hook comes from
             # getattr, so its type is unknown.
-            setup: Any = getattr(module, "setup", None)
+            setup: object = getattr(module, "setup", None)
             if not callable(setup):
                 raise AttributeError(f"{path.name} has no setup(api) function")
             # Registration rollback scope (audit A13): everything this setup
@@ -149,7 +149,7 @@ class ExtensionLoader:
             # getattr, so its type is unknown.  It is captured only after a
             # successful setup -- a failed extension never initialized any
             # resource, so teardown_all() must not call its teardown.
-            hook: Any = getattr(module, "teardown", None)
+            hook: object = getattr(module, "teardown", None)
             if callable(hook):
                 # Dynamic-boundary narrowing: callable(hook) only infers
                 # (...)->object, so cast explicitly to the documented

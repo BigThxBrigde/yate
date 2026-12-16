@@ -53,14 +53,14 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from pathlib import Path
 from types import TracebackType
-from typing import Any, IO, override, TextIO
+from typing import IO, TextIO, override
 
 from yate import __version__
 from yate.paths import yate_home
 
 #: ``sys.excepthook`` -- the crash service chains to the hook it replaced and
 #: restores it on uninstall, so it is kept as a callable of unknown shape.
-type ExcepthookFn = Callable[..., Any]
+type ExcepthookFn = Callable[..., object]
 
 # ==============================================================
 # Constants -- consumed directly by config.py, cli.py, tests, ...

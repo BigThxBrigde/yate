@@ -17,9 +17,9 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import cast
 
-from yate.editor_lsp.client import LspError
+from yate.editor_lsp.client import LspClient, LspError
 from yate.logs import tracing
 
 #: Trace logger ("yate.editor_lsp.navigation"); silent unless yate_trace is on.
@@ -152,7 +152,7 @@ def supports_feature(caps: dict[str, object], feature: str) -> bool:
 
 
 async def request(
-    client: Any,  # noqa: Any - duck-typed LspClient (start_request/settle_request/send_cancel)
+    client: LspClient,
     method: str,
     params: dict[str, object],
 ) -> object:

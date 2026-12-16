@@ -16,7 +16,7 @@ import subprocess
 import threading
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Literal
+from typing import Literal, cast
 
 from yate.logs import tracing
 
@@ -185,7 +185,7 @@ class PtyProcess:
         self._post(loop, _done)
 
     @staticmethod
-    def _safe_call(callback: Callable[..., Any], *args: Any) -> None:
+    def _safe_call(callback: Callable[..., object], *args: object) -> None:
         """Run a UI callback scheduled by a PTY thread without ever letting
         a torn-down widget take the teardown down with it."""
         try:
@@ -194,14 +194,18 @@ class PtyProcess:
             log.exception("PTY callback failed")
 
     @staticmethod
-    def _post(loop: asyncio.AbstractEventLoop, *args: Any) -> None:
+    def _post(
+        loop: asyncio.AbstractEventLoop,
+        callback: Callable[..., object],
+        *args: object,
+    ) -> None:
         """Schedule a callback from a PTY thread; never raise when the app
         event loop is already closed/stopped (the reader thread can briefly
         outlive ``shutdown``, e.g. when ``wait_closed`` is cancelled)."""
         if loop.is_closed():
             return
         try:
-            loop.call_soon_threadsafe(*args)
+            loop.call_soon_threadsafe(callback, *args)
         except RuntimeError as exc:
             log.debug("PTY event loop closed before callback was posted: %s", exc)
 
@@ -427,12 +431,15 @@ class _ConPty:
 
     def __init__(self, owner: PtyProcess) -> None:
         self._owner = owner
-        self._hpc: Any = None
-        self._in_write: Any = None   # our handle to write keystrokes
-        self._out_read: Any = None  # our handle to read rendered output
-        self._proc_info: Any = None
-        self._attr_buffer: Any = None
-        self._si_ex: Any = None
+        # Win32 handle / struct fields (plan R12): annotation-only precise
+        # types (PEP 563 keeps them unevaluated, so the POSIX runtime branch
+        # never references these names).  All are ``None`` until spawn().
+        self._hpc: wintypes.HANDLE | None = None
+        self._in_write: wintypes.HANDLE | None = None   # our handle to write keystrokes
+        self._out_read: wintypes.HANDLE | None = None  # our handle to read rendered output
+        self._proc_info: _PROCESS_INFORMATION | None = None
+        self._attr_buffer: ctypes.Array[ctypes.c_char] | None = None
+        self._si_ex: _STARTUPINFOEXW | None = None
         # Guards the write side of the Win32 handle fields (_hpc / _in_write /
         # _out_read / _proc_info) across the UI / reader / watcher threads,
         # plus read_loop's read snapshot of _out_read.  RLock because close()
@@ -446,7 +453,7 @@ class _ConPty:
         self._handle_lock = threading.RLock()
         self._kernel32 = self._load_functions()
 
-    def _load_functions(self) -> dict[str, Any]:
+    def _load_functions(self) -> dict[str, Callable[..., object]]:
         # WinDLL exists only on Windows; the ctypes stubs guard the attribute.
         k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
 
@@ -548,10 +555,10 @@ class _ConPty:
         # The PTY owns these ends now.
         k["CloseHandle"](in_read)
         k["CloseHandle"](out_write)
-        if hr & 0x80000000:
+        if cast(int, hr) & 0x80000000:
             k["CloseHandle"](in_write)
             k["CloseHandle"](out_read)
-            self._check_hr(hr, "CreatePseudoConsole")
+            self._check_hr(cast(int, hr), "CreatePseudoConsole")
         self._hpc = hpc
         self._in_write = in_write
         self._out_read = out_read
@@ -737,7 +744,7 @@ class _ConPty:
                 hr = self._kernel32["ResizePseudoConsole"](
                     hpc, _COORD(cols, rows)
                 )
-                self._check_hr(hr, "ResizePseudoConsole")
+                self._check_hr(cast(int, hr), "ResizePseudoConsole")
 
     def terminate(self) -> None:
         """Kill the child, wait up to 2 s, then close the pseudo console."""

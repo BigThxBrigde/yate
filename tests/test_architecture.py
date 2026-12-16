@@ -449,10 +449,10 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1051,
-    "editor_components/view.py": 971,
+    "editor_components/view.py": 977,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
-    "editor_lsp/manager.py": 1258,
+    "editor_lsp/manager.py": 1259,
     "editor.py": 1008,
     "commands.py": 870,
 }
@@ -2272,3 +2272,134 @@ def test_option_definitions_have_single_source() -> None:
     body = commands_src[start:end]
     assert "set_option_value_candidates" in body
     assert "(\"vsc\", \"vim\")" not in body
+
+
+#: Frozen registry of the ``Any`` type positions that survive the
+#: any-elimination-plan (N1 / N2 / N3).  Keys are ``<relative path>#<symbol
+#: or field name>``; values are non-empty English reasons.  ``Any`` is
+#: banned elsewhere in ``yate/``; every annotation-position hit must land in
+#: this table, and every table entry must still match a live annotation
+#: (a stale entry is the comment-drift failure the plan documents).
+ANY_REGISTRY: dict[str, str] = {
+    # N2 -- dynamic module handles and cross-layer opaque collaborators:
+    # ``ModuleType.__getattr__`` returns ``Any`` anyway, and L0 must not
+    # import the L2 Theme type (R4), so an explicit ``Any`` is the honest
+    # spelling.
+    "editor_syntax/ts_backend/languages.py#tree_sitter":
+        "dynamic tree_sitter module handle; ModuleType.__getattr__ already yields Any",
+    "editor_syntax/ts_backend/backend.py#_query_captures":
+        "dynamic tree_sitter handles; ModuleType.__getattr__ already yields Any",
+    "editor_syntax/ts_backend/backend.py#_tokens_from_tree":
+        "dynamic tree_sitter tree handle; ModuleType.__getattr__ already yields Any",
+    "editor_syntax/ts_backend/backend.py#_full":
+        "dynamic tree_sitter module handle; ModuleType.__getattr__ already yields Any",
+    "yaterc.py#ThemeRegistrar":
+        "theme object travels opaquely; L0 config must not import the L2 Theme type (R4)",
+    # N3 -- pass-through shells over evolving plugin APIs: enumerating
+    # fields would pin the plugin surface inside the bridge, and ``object``
+    # would make wrapped callback results unusable for plugins.
+    "services/extensions/bridges/syntax_lsp.py#spec":
+        "kwarg pass-through shell over LangSpec; enumerating fields would freeze the plugin API shape",
+    "services/extensions/api.py#guarded":
+        "extension callback pass-through shell; object would make wrapped results unusable",
+}
+
+
+def _contains_any_name(annotation: ast.expr | None) -> bool:
+    """Whether *annotation* holds a bare or embedded ``Any``.
+
+    Matches ``Name("Any")`` anywhere in the annotation subtree (so
+    ``dict[str, Any]`` and ``Callable[[Any], None]`` both count) plus
+    stringified forward references such as ``"list[Any]"`` -- under
+    ``from __future__ import annotations`` those parse as plain ``Constant``
+    strings and would otherwise hide from the AST walk (plan 10: the
+    judgment must go through AST, never "the line contains Any", which
+    would sweep strings and comments).
+    """
+    if annotation is None:
+        return False
+    for node in ast.walk(annotation):
+        if isinstance(node, ast.Name) and node.id == "Any":
+            return True
+        if (
+            isinstance(node, ast.Constant)
+            and isinstance(node.value, str)
+            and re.search(r"\bAny\b", node.value)
+        ):
+            return True
+    return False
+
+
+def _any_annotation_symbols(path: Path) -> set[str]:
+    """``<relative path>#<symbol>`` keys of ``Any`` annotation positions.
+
+    Annotation positions: parameter annotations (including ``*args`` /
+    ``**kwargs``), return annotations, variable annotations and PEP 695
+    ``type`` alias values.  The key's symbol is the nearest enclosing
+    function / class / alias name; a module-level annotation falls back to
+    the assigned target's name.  Symbol granularity matches ``ANY_REGISTRY``:
+    one registered symbol may hold several annotation positions (e.g. the
+    ``ts`` handle and the return dict of ``_query_captures``).
+    """
+    rel = path.relative_to(YATE).as_posix()
+    out: set[str] = set()
+
+    def visit(node: ast.AST, scope: str | None) -> None:
+        new_scope = scope
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            new_scope = node.name
+        elif isinstance(node, ast.TypeAlias):
+            new_scope = node.name.id
+        key = f"{rel}#{new_scope or '<module>'}"
+        if isinstance(node, ast.arg):
+            if _contains_any_name(node.annotation):
+                out.add(key)
+        elif isinstance(node, ast.AnnAssign):
+            if _contains_any_name(node.annotation):
+                if new_scope is None and isinstance(node.target, ast.Name):
+                    out.add(f"{rel}#{node.target.id}")
+                else:
+                    out.add(key)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if _contains_any_name(node.returns):
+                out.add(key)
+        elif isinstance(node, ast.TypeAlias):
+            if _contains_any_name(node.value):
+                out.add(key)
+        for child in ast.iter_child_nodes(node):
+            visit(child, new_scope)
+
+    visit(_parsed_tree(path), None)
+    return out
+
+
+def _all_any_annotation_keys() -> set[str]:
+    """Every ``ANY_REGISTRY``-shaped key over all ``yate/`` source files."""
+    hits: set[str] = set()
+    for path in _yate_files():
+        hits |= _any_annotation_symbols(path)
+    return hits
+
+
+def test_any_annotations_are_registered() -> None:
+    """Every annotation-position ``Any`` in ``yate/`` lands in ``ANY_REGISTRY``.
+
+    Wave 6 of any-elimination-plan: ``Any`` is banned by default; the only
+    legal positions are the registered N1/N2/N3 symbols -- library handles
+    without a type surface (lupa), dynamic module / cross-layer handles the
+    layer must not import (tree_sitter, Theme), and plugin pass-through
+    shells.  Each registry value must be a non-empty English reason.
+    """
+    hits = _all_any_annotation_keys()
+    assert hits <= set(ANY_REGISTRY), sorted(hits - set(ANY_REGISTRY))
+
+
+def test_any_registry_has_no_dead_entries() -> None:
+    """Every ``ANY_REGISTRY`` entry still matches a live annotation position.
+
+    A stale entry means the code moved on but the registration did not --
+    the exact comment-drift failure mode the plan documents -- so the
+    registry must stay in lockstep with the surviving ``Any`` positions.
+    """
+    dead = set(ANY_REGISTRY) - _all_any_annotation_keys()
+    assert dead == set(), sorted(dead)

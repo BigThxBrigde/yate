@@ -10,6 +10,7 @@ import threading
 from pathlib import Path
 from typing import Any, cast
 from yate.app import YateApp
+from yate.editor_components.palette import ActionPayload, CommandPayload
 from conftest import wait_until
 
 # --------------------------------------------------------------------- palette
@@ -136,16 +137,16 @@ def test_command_palette_lists_all_commands_and_actions() -> None:
 
             # built-in : commands and raw keymap actions are both present,
             # each with its full name
-            assert by_name["write"] == ("command", "write")
-            assert by_name["move_left"] == ("action", "move_left")
-            assert by_name["command_palette"] == ("action", "command_palette")
+            assert by_name["write"] == CommandPayload("write")
+            assert by_name["move_left"] == ActionPayload("move_left")
+            assert by_name["command_palette"] == ActionPayload("command_palette")
             # extension-registered items show up too
-            assert by_name["zzz_palette_cmd"] == ("command", "zzz_palette_cmd")
-            assert by_name["zzz_palette_action"] == (
-                "action", "zzz_palette_action")
+            assert by_name["zzz_palette_cmd"] == CommandPayload("zzz_palette_cmd")
+            assert by_name["zzz_palette_action"] == ActionPayload(
+                "zzz_palette_action")
             # a name registered in both tables appears once and resolves
             # to the : command spelling
-            assert by_name["quit"] == ("command", "quit")
+            assert by_name["quit"] == CommandPayload("quit")
             # every row has a non-empty name and (for built-ins) a hint
             assert all(name for name, _h, _p in entries)
             hinted = {name: hint for name, hint, _p in entries}
@@ -175,8 +176,8 @@ def test_command_palette_dedupes_hyphen_underscore_aliases() -> None:
             assert "file_manager" not in names
             assert "project_replace" not in names
             by_name = {name: payload for name, _hint, payload in entries}
-            assert by_name["file-manager"] == ("command", "file-manager")
-            assert by_name["project-replace"] == ("command", "project-replace")
+            assert by_name["file-manager"] == CommandPayload("file-manager")
+            assert by_name["project-replace"] == CommandPayload("project-replace")
             # the surviving row keeps the ex-command spelling and its hint
             hinted = {name: hint for name, hint, _payload in entries}
             assert "Alt+Shift+F" in hinted["file-manager"]
@@ -220,8 +221,8 @@ def test_command_palette_runs_action_by_full_name() -> None:
             await pilot.pause()
             screen = cast(Any, app.screen)
             # the action is found by its full name and is the top hit
-            assert screen._entries[screen._filtered[0][2]][2] == (
-                "action", "toggle_keymap",
+            assert screen._entries[screen._filtered[0][2]][2] == ActionPayload(
+                "toggle_keymap",
             )
             await pilot.press("enter")
             await pilot.pause()
@@ -248,7 +249,7 @@ def test_command_palette_searches_descriptions() -> None:
             # description of :theme, and the row is selectable
             assert screen.filtered_count > 0
             top = cast(Any, screen)._entries[cast(Any, screen)._filtered[0][2]]
-            assert top[2] == ("command", "theme")
+            assert top[2] == CommandPayload("theme")
             await pilot.press("enter")
             await pilot.pause()
             # :theme is parameterized: enter stays inside the palette and
@@ -420,7 +421,7 @@ def test_tab_cycles_and_single_match_auto_chooses() -> None:
             # the auto-choose enters argument selection inside the palette
             # instead of running it bare
             assert isinstance(app.screen, PaletteScreen)
-            assert single[2][0] == "command"
-            assert cast(Any, app.screen)._arg_mode == single[2][1]
+            assert isinstance(single[2], CommandPayload)
+            assert cast(Any, app.screen)._arg_mode == single[2].name
 
     asyncio.run(scenario())
