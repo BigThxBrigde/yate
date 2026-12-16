@@ -460,13 +460,21 @@ memo 化，渲染行只做集合成员查询））、
    |---|---|
    | `keymaps/vim.py` | 1771 |
    | `editor_components/file_manager/screen.py` | 1051 |
-   | `editor_components/view.py` | 974 |
+   | `editor_components/view.py` | 977 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1258 |
    | `editor.py` | 1008 |
-   | `commands.py` | 869 |
+   | `commands.py` | 870 |
 
+   - 2026-12-11 multi-dim-review wave-3 re-measure 971 splitlines
+     (`view.py`: `_WELCOME_SNAPSHOT_INTERVAL` named constant replacing the
+     1 Hz literal, so the real-sleep test can monkeypatch it to 0;
+     与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
+   - 2026-12-11 multi-dim-review wave-1 re-measure 870 splitlines
+     (`commands.py`: `from functools import partial` import for
+     `_loadsession` coroutine-function payload;
+     与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
    - 2026-12-10 session-optin-restore re-measure 869 lines
      (`commands.py`: `_apply_session_restore` applier + SET_APPLY entry;
      与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。

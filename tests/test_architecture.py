@@ -449,12 +449,12 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1051,
-    "editor_components/view.py": 974,
+    "editor_components/view.py": 977,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1258,
     "editor.py": 1008,
-    "commands.py": 869,
+    "commands.py": 870,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules

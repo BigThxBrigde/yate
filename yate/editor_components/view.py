@@ -45,6 +45,9 @@ from yate.editor_components.wrap_layout import WrapLayout
 #: mouse-aware views in this package and the L3 mouse dispatch.
 LEFT_BUTTON: int = 1
 
+#: Welcome snapshot re-probe interval in seconds; tests set this to 0.
+_WELCOME_SNAPSHOT_INTERVAL: float = 1.0
+
 # per-cell overlay ids (stacked on top of syntax foreground colors)
 S_NORMAL: int = 0
 S_MATCH: int = 1
@@ -802,7 +805,7 @@ class EditorView(ScrollView, HighlightMixin):
         if self._welcome_data is None:
             return None
         now = monotonic()
-        if self._welcome_snap is None or now - self._welcome_at >= 1.0:
+        if self._welcome_snap is None or now - self._welcome_at >= _WELCOME_SNAPSHOT_INTERVAL:
             self._welcome_snap = self._welcome_data()
             self._welcome_at = now
         return self._welcome_snap

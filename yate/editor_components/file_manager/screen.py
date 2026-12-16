@@ -458,7 +458,7 @@ class FileManagerScreen(ModalScreen[None]):
         reset and no directory-cache drop.  The cursor stays on its current
         path, matching the theme-switch repaint above.
         """
-        if not self.is_mounted or not self._entries:
+        if not self.is_attached or not self._entries:
             return
         self._rebuild_rows()
         self._render_list(previous=self._cursor_path())

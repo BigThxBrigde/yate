@@ -2,7 +2,7 @@
 
 - 日期：2026-12-08
 - 评审者：code-review-expert（reviewer-fm-frame）
-- 工作区：`d:/Programming/yate-file-manager-welcome-flash`，分支 `feature/fix-file-manager-welcome-flash`
+- 工作区：独立 worktree（分支 `feature/fix-file-manager-welcome-flash`）
 - 评审范围（3 笔提交，基线 `origin/...` = 03632f3e）：
   - `6e97aa0f` docs(plan) 方案 `.trae/documents/file-manager-first-frame-plan.md`
   - `097e8b84` fix(app) `yate/app.py`：`--file-manager` 分支去掉 `call_after_refresh`，on_mount 内直推

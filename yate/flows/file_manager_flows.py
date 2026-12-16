@@ -71,7 +71,7 @@ class FileManagerFlows:
         #: coloring; the editor wires ``ed.git_flows.kind_for``).
         self._git_kind = git_kind
         #: Most recently built screen, used for lightweight git repaints.
-        #: Staleness is guarded by the screen's own ``is_mounted`` check.
+        #: Staleness is guarded by the screen's own ``is_attached`` check.
         self._screen: FileManagerScreen | None = None
         #: Fullscreen exit verb; ``None`` until :meth:`bind_exit` (the app
         #: shell binds it on mount, ``bind_hex_opener`` precedent).
@@ -156,7 +156,7 @@ class FileManagerFlows:
     def refresh_git_colors(self) -> None:
         """Repaint the current screen after a git snapshot change (plan-h)."""
         screen = self._screen
-        if screen is not None and screen.is_mounted:
+        if screen is not None and screen.is_attached:
             screen.refresh_git_colors()
 
     def _on_renamed(self, old: Path, new: Path) -> None:
