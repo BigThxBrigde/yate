@@ -125,3 +125,9 @@ pyright `0 errors`；架构 `51 passed`；`pytest tests/ --cov=yate --cov-branch
 不得记为偶发，改用同文件既有的「拉长窗口 + `wait_until` 轮询」范式修复，提交
 `3c798a9d`（`test(manual)`，纯测试稳定性、不改产品行为）：`-n 1` 与 5 次
 `-n auto` 全过，修复后全量门禁重跑仍全绿。
+
+同日按用户指令修复 pr-review 的 3 个 MINOR（M1 `771ab1fd` / M2 `03d4f432` /
+M3 `42460986`，详见 [pr-review 记录](2026-12-15-pr-review-any-elimination.md)），
+每笔独立提交、修复后跑受影响面用例，最终全量门禁重跑全绿：pyright `0 errors`、
+`4387 passed / 10 skipped`、架构 `51`、覆盖率 `92.68%`、冒烟 `129/129`、
+changelog exit 0。M1 使 `manager.py` 1258→1259 行，规则表与守卫映射两处同步。
