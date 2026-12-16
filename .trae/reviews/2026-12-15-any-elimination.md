@@ -109,3 +109,19 @@ dev extra 引入 `types-lupa>=2.8`（实测安装版本 `2.8.0.20260827`，装�
   `from typing import Any` import 行，单列不占登记）；
 - `ANY_REGISTRY`：10 → **7 个符号键**（删除 3 个 lupa 键）；
 - 合计修正：**185 = 178 消除 + 7 保留**。
+
+## 7. 合并 master 后集成复核（2026-12-16）
+
+分支将 master 的 7 笔 multi-dim-review 修复合入（`800834ee`，merge-base 由
+`bd6d256c` 前进至 `0e1a74e5`）后，主代理亲自复跑全量门禁，实测全绿：
+pyright `0 errors`；架构 `51 passed`；`pytest tests/ --cov=yate --cov-branch
+-n auto` → `4387 passed / 10 skipped`、覆盖率 `92.75%`；冒烟 `129/129`
+场景、`1579/1579` checks、exit 0；`tools.changelog check` exit 0。
+
+复跑期间 `tests/test_manual.py::test_search_within_debounce_window_runs_when_screen_stays_mounted`
+出现一次并行负载 flake（单次 `pilot.pause()` 后立刻断言 timer 已 arm，
+高负载下消息泵未处理完 `Input.Changed`）。该用例为存量（2026-10-18 引入，
+本任务与合入的 7 笔均未触碰），`-n 1` 复核通过。按 `task-orchestration.md` §二.7
+不得记为偶发，改用同文件既有的「拉长窗口 + `wait_until` 轮询」范式修复，提交
+`3c798a9d`（`test(manual)`，纯测试稳定性、不改产品行为）：`-n 1` 与 5 次
+`-n auto` 全过，修复后全量门禁重跑仍全绿。
