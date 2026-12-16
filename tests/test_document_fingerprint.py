@@ -132,6 +132,19 @@ def test_reload_preserves_read_only_pinned_state(tmp_path: Path) -> None:
     assert doc.buffer.read_only is True
 
 
+def test_reload_preserves_indent_options(tmp_path: Path) -> None:
+    """Reload carries tab_width and use_spaces onto the re-read buffer."""
+    p = tmp_path / "a.txt"
+    p.write_text("v1\n", encoding="utf-8")
+    doc = Document.open(p)
+    doc.buffer.tab_width = 3
+    doc.buffer.use_spaces = True
+    p.write_text("v2 changed content\n", encoding="utf-8")
+    doc.reload()
+    assert doc.buffer.tab_width == 3
+    assert doc.buffer.use_spaces is True
+
+
 def test_reload_unlocked_stays_editable(tmp_path: Path) -> None:
     """An unpinned document stays editable after reload."""
     p = tmp_path / "a.txt"
@@ -167,3 +180,10 @@ def test_reload_rejects_chunked_document(tmp_path: Path) -> None:
         doc.reload()
     assert doc.chunked is not None
     assert doc.buffer.locked is True
+
+
+def test_reload_without_path_raises_value_error() -> None:
+    """A pathless document refuses to reload with ``ValueError``."""
+    doc = Document(None, TextBuffer())
+    with pytest.raises(ValueError):
+        doc.reload()

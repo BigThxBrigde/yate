@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import inspect
+import os
 from collections.abc import Coroutine
 from dataclasses import dataclass
 from pathlib import Path
@@ -556,3 +557,85 @@ def test_closed_document_notification_state_is_pruned(tmp_path: Path) -> None:
     harness.flows.poll()
     drive_once(harness)
     assert doc.uid not in harness.flows._notified
+
+
+def test_mtime_only_drift_triggers_reload(tmp_path: Path) -> None:
+    """An equal-size external replacement (mtime-only drift) auto-reloads.
+
+    Same byte length on disk but different content: the drift must be
+    picked up by mtime alone.  utime pins a clearly newer mtime so the
+    case stays deterministic on every filesystem granularity.
+    """
+    path = _write(tmp_path, "a.txt", "aa\n")
+    harness = make_harness()
+    doc = _add(harness, path)
+    baseline = doc.fingerprint
+    assert baseline is not None
+    path.write_text("bb\n", encoding="utf-8")
+    os.utime(path, (baseline[0] + 10, baseline[0] + 10))
+    harness.flows.poll()
+    drive_once(harness)
+    assert doc.buffer.get_text() == "bb\n"
+    assert doc.modified is False
+    assert doc.fingerprint == (path.stat().st_mtime, path.stat().st_size)
+    assert doc.fingerprint != baseline
+    assert len(harness.counters.messages) == 1
+    text, kind = harness.counters.messages[0]
+    assert kind == "info"
+    assert text.startswith("reloaded")
+
+
+def test_two_docs_drift_same_tick_yield_single_aggregated_message(
+    tmp_path: Path,
+) -> None:
+    """Two documents drifting in one tick collapse into one aggregate line."""
+    _write(tmp_path, "a.txt", "v1\n")
+    _write(tmp_path, "b.txt", "w1\n")
+    harness = make_harness()
+    doc_a = _add(harness, tmp_path / "a.txt")
+    doc_b = _add(harness, tmp_path / "b.txt")
+    _write(tmp_path, "a.txt", "v2 external\n")
+    _write(tmp_path, "b.txt", "w2 external\n")
+    harness.flows.poll()
+    drive_once(harness)
+    assert doc_a.buffer.get_text() == "v2 external\n"
+    assert doc_b.buffer.get_text() == "w2 external\n"
+    assert len(harness.counters.messages) == 1
+    text, kind = harness.counters.messages[0]
+    assert kind == "info"
+    assert text.startswith("reloaded")
+    assert doc_a.name in text
+    assert doc_b.name in text
+
+
+def test_unmounted_after_stat_applies_nothing(tmp_path: Path) -> None:
+    """A sweep landing after unmount fans nothing out (post-stat guard)."""
+    path = _write(tmp_path, "a.txt", "v1\n")
+    harness = make_harness()
+    doc = _add(harness, path)
+    _write(tmp_path, "a.txt", "v2 external\n")
+    harness.flows.poll()
+    # The unmount lands while the stat is in flight: after the sweep the
+    # mounted query is already False, so the verdict fan-out never runs.
+    harness.flows._mounted = lambda: False
+    drive_once(harness)
+    assert harness.counters.messages == []
+    assert harness.counters.reloaded == []
+    assert harness.counters.refreshes == 0
+    assert doc.buffer.get_text() == "v1\n"
+    assert harness.flows._notified == {}
+
+
+def test_doc_closed_during_stat_is_skipped(tmp_path: Path) -> None:
+    """A document closed inside the stat window is skipped, not judged."""
+    path = _write(tmp_path, "a.txt", "v1\n")
+    harness = make_harness()
+    doc = _add(harness, path)
+    _write(tmp_path, "a.txt", "v2 external\n")
+    harness.flows.poll()
+    harness.session.docs.remove(doc)
+    drive_once(harness)
+    assert harness.counters.messages == []
+    assert harness.counters.reloaded == []
+    assert harness.counters.refreshes == 0
+    assert harness.flows._notified == {}
