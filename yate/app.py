@@ -19,6 +19,7 @@ from textual import events
 from textual.app import App, ComposeResult
 from textual.driver import Driver
 from textual.events import Key
+from textual.worker import Worker, WorkType
 
 from yate import __version__
 from yate.actions import populate
@@ -59,6 +60,13 @@ class YateApp(App[None]):
     #: once a second from :meth:`on_mount`.  Read tests through the
     #: :attr:`idle_tracker` property; this attribute stays private.
     _idle: IdleTracker | None = None
+
+    #: Set for good on the first ``on_unmount``: from then on
+    #: :meth:`run_worker` registers workers without starting them, so a
+    #: spawn racing the teardown (a debounced query firing inside the
+    #: shutdown window) can no longer create a task that outlives the
+    #: drain snapshot and dies pending at loop close.
+    _shutdown_started: bool = False
 
     @property
     def idle_tracker(self) -> IdleTracker | None:
@@ -266,6 +274,11 @@ class YateApp(App[None]):
 
     async def on_unmount(self) -> None:
         """Detach the devtools bridge, tear the editor down, drain workers."""
+        # Arm the spawn gate before any teardown step: every flow's
+        # ``spawn=app.run_worker`` goes through :meth:`run_worker`, so a
+        # debounced spawn firing mid-teardown is registered but never
+        # started (no task to leak past the drain or the loop close).
+        self._shutdown_started = True
         # Detach the R12 bridge by identity (see on_mount): removing only
         # our own handler keeps a concurrently mounted app's bridge intact.
         if self._devtools_bridge is not None:
@@ -298,6 +311,39 @@ class YateApp(App[None]):
             )
         except TimeoutError:
             log.warning("timed out draining %d worker(s)", len(workers))
+
+    @override
+    def run_worker[ResultType](
+        self,
+        work: WorkType[ResultType],
+        name: str | None = "",
+        group: str = "default",
+        description: str = "",
+        exit_on_error: bool = True,
+        start: bool = True,
+        exclusive: bool = False,
+        thread: bool = False,
+    ) -> Worker[ResultType]:
+        """Start a worker, or a never-started stand-in once teardown began.
+
+        After :meth:`on_unmount` sets :attr:`_shutdown_started`, spawns are
+        registered with ``start=False``: Textual keeps the bookkeeping but
+        creates no task, so nothing can run -- or stay pending -- when the
+        event loop closes.  Before the flag, the only consumers of
+        teardown-time spawns were the drain-cancellable workers anyway.
+        """
+        if self._shutdown_started:
+            start = False
+        return super().run_worker(
+            work,
+            name=name,
+            group=group,
+            description=description,
+            exit_on_error=exit_on_error,
+            start=start,
+            exclusive=exclusive,
+            thread=thread,
+        )
 
     @override
     async def on_event(self, event: events.Event) -> None:
