@@ -176,8 +176,10 @@ sequenceDiagram
 
 ### 步骤 5：CHANGELOG 与提交
 
-- `CHANGELOG.md`（Unreleased → Fixed）+ `CHANGELOG.zh.md` 同步（双语硬约束）；
-- 提交按 git-commit-message.md：计划文档、代码修复、测试、changelog 分笔提交。
+- CHANGELOG 不改（修正原计划）：`tools.changelog check` 对 Unreleased 段
+  明确容忍滞后（"unreleased ... lags N commit(s) (refreshed at release)"），
+  基线即绿；再生成属于发布期动作，不进本分支（已实测验证）。
+- 提交按 git-commit-message.md：计划文档、代码修复、测试分笔提交。
 
 ## 六、验收门禁（主代理亲跑，worktree 内）
 
