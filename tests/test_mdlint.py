@@ -52,6 +52,21 @@ def test_fix_resolves_multiple_blanks() -> None:
     assert "\n\n\n" not in fixed
 
 
+def test_fix_normalizes_crlf_input() -> None:
+    """CRLF documents fix cleanly and publish with LF endings.
+
+    pymarkdownlnt 0.9.42+ crashes its MD012 fix pass on CRLF input (a
+    line-pass context without a replacement list); 0.9.41 already emitted
+    LF for CRLF input, so the engine normalizes CRLF to LF before handing
+    the document over.  Windows checkouts and ``write_text`` fixtures
+    produce CRLF sources, which is what the wiki lint tests depend on.
+    """
+    engine = LintEngine("en")
+    fixed, remaining = engine.fix("# Title\r\n\r\n\r\nBody\r\n")
+    assert fixed == "# Title\n\nBody\n"
+    assert remaining == []
+
+
 def test_zh_profile_loads_custom_plugins() -> None:
     """The zh profile loads the custom plugins and reports YM001."""
     engine = LintEngine("zh")
