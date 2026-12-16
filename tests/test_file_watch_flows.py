@@ -275,6 +275,48 @@ def test_saveas_retarget_between_snapshot_and_stat_judges_nothing(
     assert doc.buffer.get_text() == "v1\n"
 
 
+def test_background_reload_keeps_session_search_state(tmp_path: Path) -> None:
+    """A background tab's auto-reload leaves the session search state alone.
+
+    The session-level search state (query + live matches) belongs to the
+    active tab's highlight; clearing it because a background document
+    reloaded would drop it for nothing.
+    """
+    active_path = _write(tmp_path, "a.txt", "alpha\n")
+    background_path = _write(tmp_path, "b.txt", "seed\n")
+    harness = make_harness()
+    _add(harness, active_path, active=True)
+    background = _add(harness, background_path)
+    # Public search API (prompt_flows precedent): prime the live state on
+    # the active document's buffer.
+    harness.session.search.update("alpha", harness.session.buffer)
+    _write(tmp_path, "b.txt", "seed changed\n")
+    harness.flows.poll()
+    drive_once(harness)
+    assert background.buffer.get_text() == "seed changed\n"
+    assert len(harness.counters.messages) == 1
+    assert harness.session.search.query == "alpha"
+    assert len(harness.session.search.matches) == 1
+
+
+def test_active_reload_clears_session_search_state(tmp_path: Path) -> None:
+    """The active document's auto-reload still clears the search state.
+
+    The reloaded content invalidates the live match spans, so the
+    pre-existing reset semantics must keep applying to the active tab.
+    """
+    path = _write(tmp_path, "a.txt", "alpha\n")
+    harness = make_harness()
+    doc = _add(harness, path, active=True)
+    harness.session.search.update("alpha", harness.session.buffer)
+    _write(tmp_path, "a.txt", "alpha changed\n")
+    harness.flows.poll()
+    drive_once(harness)
+    assert doc.buffer.get_text() == "alpha changed\n"
+    assert harness.session.search.query == ""
+    assert harness.session.search.matches == []
+
+
 def test_external_change_without_edits_auto_reloads_and_emits_event(
     tmp_path: Path,
 ) -> None:

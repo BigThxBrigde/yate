@@ -233,13 +233,19 @@ class FileWatchFlows:
         except RuntimeError:
             # Unreachable by construction: a chunked document always takes
             # the notice branch in _apply (Document.reload raises
-            # RuntimeError for chunked docs).  Kept explicit so a future
-            # branch reordering cannot swallow the error silently.
+            # RuntimeError for chunked docs).  Kept as a logged safety net
+            # so a future branch reordering surfaces instead of passing
+            # silently.
+            log.warning("unexpected chunked reload: %s", doc.name)
             return False
         self._events.emit(EditorEvent.DOCUMENT_RELOADED, DocumentReloaded(doc))
         # Stale match spans point into the replaced content; drop the
-        # search state (the document_flows._after_activate semantics).
-        self._session.reset_search()
+        # search state -- but only when the reloaded document is the
+        # active one.  A background tab's auto-reload must not clear the
+        # session-level search state (the active tab's live highlight
+        # would lose it for nothing).
+        if self._session.doc is doc:
+            self._session.reset_search()
         log.info("watch reloaded: %s", doc.path)
         return True
 
