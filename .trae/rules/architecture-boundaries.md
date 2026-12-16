@@ -160,7 +160,7 @@ flowchart TD
   接线补登：**不** import `editor_components`，故不进 `UI_FROZEN_FILES`）/
   `navigation_flows.py`（2026-11-16 marks-jumplist wave-2 接入：import
   `editor_components`（marks_palette / panes），键已登记 `UI_FROZEN_FILES`）/
-  `file_watch_flows.py`（2026-12-16 file-watcher wave-c 接入：**不** import
+  `file_watch_flows.py`（2026-12-16 file-watcher wave-3 plan-d 接入：**不** import
   `editor_components`，故不进 `UI_FROZEN_FILES`）；
   2026-10-07 自根目录迁入，`completion.py`、`overlays.py` 同步更名为 `*_flows.py`）
   **允许** import `editor_components`（存量耦合，冻结；其中 `extension_flows.py` 实测不
