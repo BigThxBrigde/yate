@@ -178,10 +178,10 @@ def _range_from(
     # Wire positions arrive as JSON numbers (or numeric strings from
     # sloppy servers); int() coerces both, so the cast restates that.
     return (
-        int(cast("int | str", start.get("line", 0))),
-        int(cast("int | str", start.get("character", 0))),
-        int(cast("int | str", end.get("line", 0))),
-        int(cast("int | str", end.get("character", 0))),
+        int(cast(int | str, start.get("line", 0))),
+        int(cast(int | str, start.get("character", 0))),
+        int(cast(int | str, end.get("line", 0))),
+        int(cast(int | str, end.get("character", 0))),
     )
 
 
