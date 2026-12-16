@@ -65,6 +65,9 @@ def test_fix_normalizes_crlf_input() -> None:
     fixed, remaining = engine.fix("# Title\r\n\r\n\r\nBody\r\n")
     assert fixed == "# Title\n\nBody\n"
     assert remaining == []
+    # A real MD012 violation on CRLF input is also collapsed, not just
+    # passed through the normalized form.
+    assert engine.fix("# Title\r\n\r\n\r\n\r\n\r\nBody\r\n")[0] == "# Title\n\nBody\n"
 
 
 def test_zh_profile_loads_custom_plugins() -> None:

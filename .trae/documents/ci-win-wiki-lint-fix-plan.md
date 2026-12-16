@@ -51,7 +51,7 @@ fix pass 在 CRLF 输入上恢复正常，跨平台跨版本钉住行为；4 个
 |---|---|---|
 | A. 钉版本 `pymarkdownlnt>=0.9.41,<0.9.42` | pyproject 上限回 0.9.41 | **否决（备用）**：立即恢复 CI，但把修复绑死在旧版，0.9.44+ 修复发布后还要人为解锁；且"行尾行为依赖库版本"的隐患仍在 |
 | B. 等上游修复 / 升级 0.9.44 | 不动代码 | **否决**：CI 现在红，无发布时间表可依赖 |
-| C. 引擎入口归一化 CRLF→LF（选定） | `LintEngine.fix()` 把 `\r\n` 归一为 `\n` 再交 pymarkdown | **选定**：与 0.9.41 的实际输出行为逐字节一致（0.9.41 对 CRLF 输入本就输出 LF），对 0.9.41/0.9.43/未来版本均稳定；改动单点、有回归用例钉住 |
+| C. 引擎入口归一化 CRLF→LF（选定） | `LintEngine.fix()` 把 `\r\n` 归一为 `\n` 再交 pymarkdown | **选定**：行尾契约（输出恒 LF）与 0.9.41 对 CRLF 输入的实际行为一致；0.9.41 个别 CRLF 路径缺陷（围栏代码块内被插入空行、MD009 尾随空格修复失效）随归一化一并消除，MD022 在 0.9.41 上从"CRLF 下误自动修"变为与 0.9.43 一致的"不自动修"——三处变化方向均为更正确/更跨版本一致（评审探针实证，MD012/MD034/MD047 新旧输出逐字节相同）；对 0.9.41/0.9.43/未来版本均稳定；改动单点、有回归用例钉住 |
 
 ## 四、实施步骤
 
@@ -89,8 +89,10 @@ fix 输出 LF 且空行收敛；0.9.43 未修时该用例红（BadPluginError）
 
 ## 五、风险与回滚
 
-- 归一化改变 fix 传参内容：与 0.9.41 输出行为逐字节一致（v6b 基线），0.9.41 环境
-  无行为变化；0.9.43 环境从"崩溃"变为"正常修复"，无第三种行为面。
+- 归一化改变 fix 传参内容：行尾契约（输出恒 LF）与 0.9.41 一致（v6b 基线）；
+  0.9.41 上 MD012/MD034/MD047 新旧输出逐字节相同，个别 CRLF 路径差异（代码块
+  内容破坏消除、MD009 恢复修复、MD022 改为与 0.9.43 一致的不自动修）方向均为
+  改善（评审探针实证）；0.9.43 环境从"崩溃"变为"正常修复"。
 - 裸 `\r`（非 `\r\n`）行尾不在归一化面：0.9.41 对其行为未知且真实文档不含，
   保持最小干预；如未来需要另行立项。
 - 回滚：revert 单笔提交即可（改动仅 2 文件）。
@@ -110,10 +112,26 @@ flowchart LR
     style H fill:#f4cccc
 ```
 
-## 七、执行记录（执行后回填，未执行前留空）
+## 七、执行记录（2026-12-16 回填）
 
-- 步骤 1/2：待回填（真实测试数字）。
-- 步骤 3 全量门禁：待回填（pyright / pytest / 架构 / 覆盖率 / 冒烟实测数字）。
+- 步骤 1/2 完成：`tests/test_mdlint.py tests/test_pack_wiki_lint.py
+  tests/test_mdlint_parallel.py tests/test_mdlint_plugins.py -q -n 1`
+  实测 83 collected / exit 0（修复前同口径 4 failed，均在 test_pack_wiki_lint.py）；
+  新增回归用例 `test_fix_normalizes_crlf_input` 随修复落地（负向红态由探针
+  实证：0.9.43 裸 `fix_string` 对 CRLF 输入抛 BadPluginError，exit 1）。
+- 步骤 3 全量门禁（主代理亲跑，均 exit 0）：pyright 0 errors / 0 warnings；
+  `pytest tests/ -q -n auto` 全绿（4398 collected，xdist 重定向下 summary 不落盘，
+  以退出码为权威）；`tests/test_architecture.py` 51 passed；`--cov=yate
+  --cov-branch` 覆盖率 92.76%（≥75 达标）；`tools.smoke_test run --jobs 4`
+  129/129 scenarios passed（98.56s）。
+- 评审（code-review-expert，bypassPermissions，只读）：**APPROVE**，
+  0 blocker / 0 major / 3 minor —— F1 文档兼容性断言收窄、F2 用例追加真实
+  MD012 收敛断言、F3 本节回填；三条均已在评审迭代闭合（F1/F2 实测
+  `tests/test_mdlint.py` 复跑 exit 0，pyright 单点 0 诊断）。
 - 偏离记录（预先登记）：规划角色未走 plan-architect-designer 子代理
   （无人值守 + 该角色多次 spawn 失败先例），由主代理代笔本文档；
   评审角色照常派发 code-review-expert。
+- 提交：`fix(mdlint): normalize CRLF input before the fix pass`（b1067403）、
+  `docs(plan): record ci-win-wiki-lint fix plan`（731d4923）、评审 minor 闭合
+  提交（见 git log）。
+
