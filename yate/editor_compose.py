@@ -37,6 +37,7 @@ from yate.flows.completion_flows import CompletionFlows
 from yate.flows.document_flows import DocumentFlows
 from yate.flows.extension_flows import ExtensionFlows
 from yate.flows.file_manager_flows import FileManagerFlows
+from yate.flows.file_watch_flows import FileWatchFlows
 from yate.flows.git_flows import GitFlows
 from yate.flows.hover_flows import HoverFlows
 from yate.flows.lsp_navigation_flows import LspNavigationFlows
@@ -63,6 +64,7 @@ from yate.services.workspace import Workspace
 from yate.session import EditorSession, QuickFixList
 
 __all__ = [
+    "_build_file_watch_flows",
     "_build_git_flows",
     "_build_key_ui",
     "_build_macro_flows",
@@ -172,6 +174,23 @@ def _build_git_flows(ed: yate.editor.Editor) -> None:
         # overlay_flows.py precedent); a pathless buffer (welcome page)
         # yields ``Document.path is None`` and skips the preheat.
         active_path=lambda: ed.session.doc.path,
+    )
+
+
+def _build_file_watch_flows(ed: yate.editor.Editor) -> None:
+    """Build the external file-change watcher flow (L3; git_flows shape).
+
+    The message / refresh callbacks are editor-owned callables; the spawn
+    verb is the bound ``App.run_worker`` (no App handle is held here).
+    """
+    ed.file_watch_flows = FileWatchFlows(
+        ed.config,
+        ed.session,
+        ed.events,
+        spawn=ed.app.run_worker,
+        mounted=lambda: ed.mounted,
+        message=ed.message,
+        refresh_ui=ed.refresh_ui,
     )
 
 

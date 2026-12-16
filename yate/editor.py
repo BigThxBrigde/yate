@@ -31,6 +31,7 @@ from textual.timer import Timer
 
 from yate import __version__
 from yate.editor_compose import (
+    _build_file_watch_flows as _build_file_watch_flows,
     _build_git_flows as _build_git_flows,
     _build_key_ui as _build_key_ui,
     _build_macro_flows as _build_macro_flows,
@@ -76,6 +77,7 @@ from yate.flows.completion_flows import CompletionFlows
 from yate.flows.document_flows import DocumentFlows
 from yate.flows.extension_flows import ExtensionFlows
 from yate.flows.file_manager_flows import FileManagerFlows
+from yate.flows.file_watch_flows import FileWatchFlows
 from yate.flows.git_flows import GitFlows
 from yate.flows.hover_flows import HoverFlows
 from yate.flows.lsp_navigation_flows import LspNavigationFlows
@@ -160,6 +162,7 @@ class Editor:
     navigation_flows: NavigationFlows
     quickfix_flows: QuickFixFlows
     git_flows: GitFlows
+    file_watch_flows: FileWatchFlows
     session_flows: SessionFlows
 
     def __init__(
@@ -188,6 +191,9 @@ class Editor:
         # Interval timer for the git poll (armed in on_mount, stopped first in
         # the on_unmount teardown chain); ``None`` while unmounted.
         self._git_timer: Timer | None = None
+        # Interval timer for the file-watch poll (armed in on_mount, stopped
+        # right after the git timer in the on_unmount teardown chain).
+        self._file_watch_timer: Timer | None = None
         # ``--readonly``: only the *file* argument opens read-only (dirs normal).
         self.startup_readonly = readonly
         self._ext_messages: list[str] = [
@@ -220,8 +226,11 @@ class Editor:
         # document_flows / pane_host are ready (attach_pane_stack tail); they
         # own the default-slot save/restore and the MRU orchestration, and
         # subscribe DOCUMENT_ACTIVATED themselves.
+        # File-watch flows: built right after the git flows (same L3 shape);
+        # the poll timer arms in on_mount and stops first in on_unmount.
         _build_models(self, keymap)
         _build_git_flows(self)
+        _build_file_watch_flows(self)
         _build_macro_flows(self)
         _build_widgets(self)
         _open_startup_target(self, target)
@@ -443,6 +452,14 @@ class Editor:
             self._git_timer = self.app.set_interval(
                 float(self.config.git_poll_interval), self.git_flows.poll
             )
+        if self.config.file_watch:
+            # File-watch polling follows the same IdleTracker shape as the
+            # git poll: the interval is the detection-latency ceiling;
+            # poll() self-guards.
+            self._file_watch_timer = self.app.set_interval(
+                float(self.config.file_watch_interval),
+                self.file_watch_flows.poll,
+            )
         self.refresh_ui()
         # A binary startup target opened before the overlays existed defers to
         # here (take_pending_hex); call_after_refresh lets the base screen
@@ -476,6 +493,12 @@ class Editor:
             self._git_timer.stop()
             self._git_timer = None
         self.git_flows.close()
+        # File-watch polling goes next: same "stop the timer before any
+        # further teardown" reasoning as the git timer above.
+        if self._file_watch_timer is not None:
+            self._file_watch_timer.stop()
+            self._file_watch_timer = None
+        self.file_watch_flows.close()
         # Session save runs while the editor state is still intact (before
         # the extension/terminal/LSP teardown): pure model reads plus one
         # atomic write, and it never raises.  The MRU event hook is
@@ -903,6 +926,30 @@ class Editor:
         self.refresh_ui()
         self.explorer_tree.refresh_git_colors()
         self.message(f"git integration {'on' if enabled else 'off'}", kind="ok")
+
+    def set_file_watch_enabled(self, enabled: bool) -> None:
+        """Set the external file-change watcher switch (``:set file_watch=``).
+
+        Single owner of the whole switch, mirroring :meth:`set_git_enabled`:
+        the config flag, the poll timer (armed like :meth:`on_mount`, so
+        unmounted editors never touch ``self.app``), one immediate
+        :meth:`~yate.flows.file_watch_flows.FileWatchFlows.poll` and the
+        message all live here -- the ``:set`` applier only delegates.  No
+        repaint is needed: the watcher has no chrome, its notices ride the
+        message line.
+        """
+        self.config.file_watch = enabled
+        if enabled:
+            if self.mounted and self._file_watch_timer is None:
+                self._file_watch_timer = self.app.set_interval(
+                    float(self.config.file_watch_interval),
+                    self.file_watch_flows.poll,
+                )
+            self.file_watch_flows.poll()
+        elif self._file_watch_timer is not None:
+            self._file_watch_timer.stop()
+            self._file_watch_timer = None
+        self.message(f"file watch {'on' if enabled else 'off'}", kind="ok")
 
     def move_display_line(
         self, direction: int, count: int = 1, select: bool = False

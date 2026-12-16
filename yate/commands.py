@@ -168,6 +168,18 @@ def _apply_git_poll_interval(editor: Editor, value: object) -> None:
     editor.message(f"git poll interval: {interval}s (next mount)", kind="ok")
 
 
+def _apply_file_watch(editor: Editor, value: object) -> None:
+    """Apply ``:set file_watch`` (delegates to Editor.set_file_watch_enabled)."""
+    editor.set_file_watch_enabled(cast(bool, value))
+
+
+def _apply_file_watch_interval(editor: Editor, value: object) -> None:
+    """Apply ``:set file_watch_interval`` (the next mount applies it)."""
+    interval = cast(int, value)
+    editor.config.file_watch_interval = interval
+    editor.message(f"file watch interval: {interval}s (next mount)", kind="ok")
+
+
 def _apply_session_persist(editor: Editor, value: object) -> None:
     """Apply ``:set session_persist`` (the save/restore gates read it per call)."""
     enabled = cast(bool, value)
@@ -207,6 +219,8 @@ SET_APPLY.update(
     wrap=_apply_wrap,
     git_enable=_apply_git_enable,
     git_poll_interval=_apply_git_poll_interval,
+    file_watch=_apply_file_watch,
+    file_watch_interval=_apply_file_watch_interval,
     session_persist=_apply_session_persist,
     session_restore=_apply_session_restore,
     mru_size=_apply_mru_size,
@@ -443,6 +457,9 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     def _bd(args: str) -> None:
         editor.document_flows.close_tab()
 
+    def _reload(args: str) -> None:
+        editor.file_watch_flows.reload_active()
+
     def _fullload(args: str) -> None:
         editor.chunked_flows.promote_to_full()
 
@@ -477,6 +494,8 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("bd", _bd, "close current buffer/tab")
     reg("fullload", _fullload,
         "promote the chunked document to a fully loaded editable buffer")
+    reg("reload", _reload,
+        "re-read the active file from disk (:reload; discards local edits)")
     reg("files", _files, "fuzzy quick file open (ctrl+p)")
     reg("palette", _palette, "command palette (alt+shift+p)")
     reg("file-manager", _file_manager,

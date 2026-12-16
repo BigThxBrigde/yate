@@ -431,6 +431,8 @@ MAX_SOURCE_LINES: int = 800
 #: built-in ``:`` command registry is one duty -- closures + ``reg``
 #: declarations, and splitting the table would break the R7 single-table
 #: shape).
+#: 2026-12-16 file-watcher wave-3 plan-d re-measure: ``editor.py`` 1055
+#: lines, ``commands.py`` 889 lines (file-watch editor wiring).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -453,8 +455,8 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1259,
-    "editor.py": 1008,
-    "commands.py": 870,
+    "editor.py": 1055,
+    "commands.py": 889,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
