@@ -1031,7 +1031,8 @@ class LspManager:
 
     @staticmethod
     def _unwrap_completion(
-        raw: object) -> tuple[list[dict[str, object]], dict[str, object]]:
+        raw: object
+    ) -> tuple[list[dict[str, object]], dict[str, object]]:
         """Forward to :func:`parsing._unwrap_completion`.
 
         Thin delegate kept on the class (main plan section 4, "keep thin
