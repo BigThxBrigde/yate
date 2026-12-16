@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 import inspect
 import os
+import pytest
 from collections.abc import Coroutine
 from dataclasses import dataclass
 from pathlib import Path
@@ -639,3 +640,59 @@ def test_doc_closed_during_stat_is_skipped(tmp_path: Path) -> None:
     assert harness.counters.reloaded == []
     assert harness.counters.refreshes == 0
     assert harness.flows._notified == {}
+
+
+def test_reload_oserror_reports_warn(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A reload racing a vanished file degrades to one warn line.
+
+    stat and reload are separate steps: an external delete landing between
+    them makes Document.reload raise OSError.  The flow reports a single
+    warning and leaves the event stream, the refresh and the buffer
+    untouched (the message already carries the failed document's name).
+    """
+    path = _write(tmp_path, "a.txt", "v1\n")
+    harness = make_harness()
+    doc = _add(harness, path)
+    _write(tmp_path, "a.txt", "v2 external\n")
+
+    def boom() -> None:
+        raise OSError(2, "gone mid-flight")
+
+    monkeypatch.setattr(doc, "reload", boom)
+    harness.flows.poll()
+    drive_once(harness)
+    assert len(harness.counters.messages) == 1
+    text, kind = harness.counters.messages[0]
+    assert kind == "warn"
+    assert text.startswith(f"reload failed: {doc.name}")
+    assert harness.counters.reloaded == []
+    assert harness.counters.refreshes == 0
+    assert doc.buffer.get_text() == "v1\n"
+
+
+def test_reload_runtimeerror_safety_net_stays_silent(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A RuntimeError escaping to _reload is a logged no-op, not user noise.
+
+    By construction chunked documents take the notice branch before the
+    reload, so the except RuntimeError safety net must never reach the
+    user: no message, no event, no refresh, buffer untouched.  Poking the
+    seam keeps the net observable if a future branch reorder breaks the
+    construction.
+    """
+    path = _write(tmp_path, "a.txt", "v1\n")
+    harness = make_harness()
+    doc = _add(harness, path)
+    _write(tmp_path, "a.txt", "v2 external\n")
+
+    def boom() -> None:
+        raise RuntimeError("chunked race")
+
+    monkeypatch.setattr(doc, "reload", boom)
+    harness.flows.poll()
+    drive_once(harness)
+    assert harness.counters.messages == []
+    assert harness.counters.reloaded == []
+    assert harness.counters.refreshes == 0
+    assert doc.buffer.get_text() == "v1\n"
