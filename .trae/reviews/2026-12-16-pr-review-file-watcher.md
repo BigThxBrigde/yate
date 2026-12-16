@@ -111,3 +111,24 @@ F2/F3 日志与搜索卫语句 + 2 用例 → `0be613fb` F4 六个钉住用例 �
 **收尾结论**：六道门禁全部退出码 0，合并硬门槛（pyright 零诊断 + pytest 全绿 +
 架构全绿 + 覆盖率 ≥75 + 冒烟全过 + changelog 门通过）全部满足；分支
 `feature/enh-file-watcher` 16 笔提交，未推送（闭环纪律：推送须用户显式要求）。
+
+## 遗留 minor 修复（2026-12-17）
+
+用户指令「修复minor」后，flow 层 `_reload` 失败路径覆盖缺口按复审建议补齐：
+提交 `4232f8ea`（`test(flows): cover file-watch reload failure paths`）
+两个 flow 层用例——OSError 路径（外部删除与 reload 竞态 → 单条 warn、
+零事件零刷新零缓冲区变动）与 RuntimeError 兜底路径（logged no-op、
+零用户侧噪声）；`monkeypatch.setattr(doc, "reload", ...)` 沿仓库先例。
+
+| 验收 | 结果 | 退出码 |
+|---|---|---|
+| `pyright tests/test_file_watch_flows.py` | 0 errors / 0 warnings / 0 informations | 0 |
+| `pytest tests/test_file_watch_flows.py -q -n auto` | 28 passed（含 2 新用例） | 0 |
+| `pytest tests/test_file_watch_flows.py --cov=yate.flows.file_watch_flows --cov-branch` | 99%（原 miss 段 229-240 清零，仅余 261->exit 部分） | 0 |
+| `pytest tests/ -q -n auto`（合并 master `bf27bf26` 后） | 4447 passed, 10 skipped | 0 |
+| `pytest tests/test_architecture.py -q` | 51 passed | 0 |
+| `pyright yate/ tests/ tools/ pack/` | 0 errors / 0 warnings / 0 informations | 0 |
+
+至此前轮复审全部发现（1 major + 5 minor）清零。期间用户将 master
+（新增 `bf27bf26`，!163 mdlint CRLF 修复）合入分支（`d789c165`），
+合并后全量回归经上述门禁验证绿。
