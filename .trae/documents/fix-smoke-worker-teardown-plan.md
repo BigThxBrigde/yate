@@ -229,7 +229,10 @@ sequenceDiagram
     **stderr 0 字节**（双 needle 零命中——CI 门禁等价条件）；
   - 冒烟串行采样 `--jobs 1`：129/129、exit 0、86.84s，stderr 0 字节；
   - changelog check：exit 0。
-- [ ] 评审（code-review-expert）结论回填。
+- [x] 评审（code-review-expert）结论回填：**APPROVE**（0 BLOCKER /
+  0 MAJOR / 1 MINOR——`build` 提交类型越界，已当轮闭环：规则清单补录）；
+  评审员运行时负向实证两项测试判红能力，Textual 8.2.8 兼容性逐点核实；
+  记录见 `.trae/reviews/2026-12-16-pr-review-fix-smoke-worker-teardown.md`。
 
 > 注：本地 py3.13 无法负向复现 CI py3.12 的原始症状；修复为确定性门控
 > （旗标早退 / start=False），红绿证据由 5 个新回归用例在门控回退/施加两侧

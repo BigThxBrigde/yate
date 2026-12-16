@@ -555,6 +555,8 @@ worker 期标签计算，`find_replace.py` 内有明标注释），证据表见
 
 | 2026-12-15（分支局部） | **pr-review · `feature/ref-any-elimination` 合并前评审**（merge-base `bd6d256c`，评审时点 HEAD `063ba041`；`pr-review` review 模式，主代理逐条回读复核并亲跑门禁） | ✅ APPROVE（0 BLOCKER / 0 MAJOR / 3 MINOR） | 3 MINOR = manager.py 悬挂式签名 / parsing.py 字符串式 cast / read_message 注入缝 | 📌 按用户指令登记不修（可延后）；types-lupa 后记 `8cdd6bbf` 落地后门禁复跑全绿，未改变结论 | pyright 0 / 全量 pytest 全绿 / 架构测试全绿；分支未推送 | [2026-12-15-pr-review-any-elimination.md](2026-12-15-pr-review-any-elimination.md)，方案见 [any-elimination-plan.md](../documents/any-elimination-plan.md) |
 
+| 2026-12-16（分支局部） | **pr-review · `feature/fix-smoke-worker-teardown` 合并前评审**（parent master `4d82e05a`，口径 `62c5f425..c0a16a9e` 7 提交 / 9 文件；CI py3.12 冒烟 stderr 门禁双 needle 红的修复；`code-review-expert` 只读评审 + 运行时负向红绿实证 + Textual 8.2.8 上游源码逐点核对） | ✅ APPROVE（0 BLOCKER / 0 MAJOR / 1 MINOR 当轮闭环：git-commit-message §5 补录 `build` 类型） | 根因链：补全防抖裸 `call_later` 句柄在拆解窗口触发 → spawn 落 drain 快照后 → `ensure_client` 无视 `_shutting_down` 新建客户端裸任务 → 循环关闭 pending 销毁；修复 = App 级 spawn 闸门（`_shutdown_started` + `run_worker` `start=False`）+ LSP 三处旗标门控 + `editor._mounted` 提前回翻 | ✅ 全当轮闭环；门禁 pyright 0 / pytest `-n auto` 0 / 架构 51 / 覆盖率 92.77% / 冒烟 `--jobs 4` 与串行均 129/129·1579/1579 且 **stderr 0 字节** / changelog 0；计划外发现 = pymarkdownlnt 0.9.43 MD012 上游回归（钉 `==0.9.41`）+ 行数守卫两处同步（1275/1013） | [2026-12-16-pr-review-fix-smoke-worker-teardown.md](2026-12-16-pr-review-fix-smoke-worker-teardown.md)，方案见 [fix-smoke-worker-teardown-plan.md](../documents/fix-smoke-worker-teardown-plan.md) |
+
 **状态图例**：✅ 已全修 ｜ 🟡 部分待修 ｜ ⬜ 已失效 ｜ ➖ 不适用
 
 ---
