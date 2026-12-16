@@ -59,10 +59,7 @@ dev = [
     "tree-sitter-markdown>=0.5",
     "tree-sitter-zig>=1.1",
     "lupa>=2.0",
-    # Pinned: 0.9.43's MD012 plugin raises BadPluginError during next_token
-    # on plain wiki pages (fresh CI installs resolve 0.9.43 and four
-    # tests/test_pack_wiki_lint.py cases die); 0.9.41 is the known-good.
-    "pymarkdownlnt==0.9.41",
+    "pymarkdownlnt>=0.9.41,<1.0",
     # tools/screenshots embeds a per-image WOFF2 subset of the bundled Nerd
     # Font (icon glyphs) via the fontTools CLI; brotli is its woff2 codec.
     "fonttools>=4.53",
