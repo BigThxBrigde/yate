@@ -237,3 +237,38 @@ sequenceDiagram
 > 注：本地 py3.13 无法负向复现 CI py3.12 的原始症状；修复为确定性门控
 > （旗标早退 / start=False），红绿证据由 5 个新回归用例在门控回退/施加两侧
 > 提供。CI py3.12 腿的最终确认以推送后流水线为准。
+
+## 九、2026-12-17 更新（任务续作）
+
+- **协调发现**：兄弟分支 `feature/fix-ci-win-wiki-lint`（同日另一无人值守会话，
+  已评审 APPROVE）针对**同四个** `test_pack_wiki_lint` 失败做了根因修复——
+  pymarkdownlnt 0.9.42+ 的 MD012 fix pass 在 CRLF 输入上崩溃（CI fail.txt 实证），
+  其方案在 `LintEngine.fix()` 入口归一化 CRLF，并**显式否决钉版本方案**
+  （方案 A 否决；非目标"不钉死依赖版本"）。本分支的 `pymarkdownlnt==0.9.41`
+  钉版属对同一根因的掩盖且与其评审裁决冲突。
+- **处置**：撤销钉版（`7052cd5f` 恢复 `>=0.9.41,<1.0`），venv 升级回 0.9.43
+  （CI 全新安装的解析结果），以真实环境复跑门禁。
+- **复跑门禁（HEAD 7052cd5f，pymarkdownlnt 0.9.43）**：
+  - pyright：0 errors / 0 warnings / 0 informations；
+  - pytest 全量 `-n auto`：**恰好 4 failed**，全部为预存
+    `test_pack_wiki_lint` 用例（master 基线同样失败、归属
+    `feature/fix-ci-win-wiki-lint`；其修复落地 master 后即绿），**零新增失败**；
+  - 覆盖率（同 4 例 deselect 口径测量）：TOTAL 93%（23499 stmts），
+    ≥75 达标；
+  - 冒烟 `--jobs 4`：129/129 场景、1579/1579 检查、exit 0、**stderr 0 字节**
+    （CI stderr 门禁等价条件在 0.9.43 环境下保持成立）；
+  - changelog check：exit 0。
+- **合并协调事实**：本分支与 master `merge-tree` 零冲突；与
+  `feature/fix-ci-win-wiki-lint`（仅动 `tools/mdlint/lint.py` /
+  `tests/test_mdlint.py` / 其计划文档）零文件重叠；与
+  `feature/enh-file-watcher`（其索引登记有未提交编辑，属其会话状态）无交集。
+  两条兄弟分支均未推送，master 合流顺序由用户裁决；本分支不再携带任何
+  wiki-lint 面改动。
+- **2026-12-17 合流终态（上两条成文后的事实更新）**：兄弟修复已随 ！163
+  并入 master（`bf27bf26`），其远端分支已删除；本分支已推送远端并把
+  master 合入（`c516108b`，零冲突）。合入后在 pymarkdownlnt 0.9.43 环境
+  复跑六道门禁**全绿**：pyright 0 / pytest 全量 `-n auto` exit 0
+  （**四个 wiki-lint 预存失败已被 ！163 根因修复消除，零失败**）/
+  覆盖率 92.69%（≥75，23484 stmts）/ 架构守卫随全量通过 /
+  冒烟 `--jobs 4` 129/129 场景·1579/1579 检查·exit 0·**stderr 0 字节** /
+  changelog check exit 0。
