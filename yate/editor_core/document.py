@@ -25,6 +25,20 @@ def _current_umask() -> int:
     return value
 
 
+def _stat_fingerprint(path: Path) -> tuple[float, int] | None:
+    """Return the (mtime, size) fingerprint of *path*; ``None`` on OSError.
+
+    The pair is the on-disk identity the watcher compares against -- the
+    same (mtime, size) shape the hex view's write-back gate uses.  A
+    vanished or unreadable file reads as ``None`` (nothing to watch yet).
+    """
+    try:
+        stat = path.stat()
+    except OSError:
+        return None
+    return (stat.st_mtime, stat.st_size)
+
+
 class Document:
     """A :class:`TextBuffer` paired with a file path and persistence."""
 
@@ -75,6 +89,14 @@ class Document:
         # baseline moves); undo/redo rewinds the counter, which simply misses
         # the cache and recomputes, so a stale verdict can never be served.
         self._modified_cache: tuple[int, bool] | None = None
+        # On-disk fingerprint (mtime, size) of the file as last read or
+        # written by this document.  Captured *before* every disk read
+        # (open/chunked/reload) and advanced *after* every successful write
+        # (save), so yate's own saves never read as external changes (the
+        # hex view's write_hex_edits post-write fingerprint contract).
+        # ``None`` = no disk state yet (unnamed buffer, or a path with no
+        # file behind it -- the watcher skips documents without a baseline).
+        self.fingerprint: tuple[float, int] | None = None
 
     # ------------------------------------------------------------- factories
 
@@ -82,6 +104,7 @@ class Document:
     def open(cls, path: Path | str) -> Document:
         """Load *path* from disk, sniffing the encoding on failure."""
         p = Path(path)
+        fingerprint = _stat_fingerprint(p)
         raw = p.read_bytes()
         text, encoding = cls._decode(raw)
         # Remember the file's dominant line ending, then normalize: the
@@ -91,6 +114,7 @@ class Document:
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         doc = cls(p, TextBuffer(text), encoding=encoding)
         doc.eol = eol
+        doc.fingerprint = fingerprint
         doc.buffer.move_doc_start()
         return doc
 
@@ -116,6 +140,7 @@ class Document:
         whole-file count on every file that fits one probe).
         """
         p = Path(path)
+        fingerprint = _stat_fingerprint(p)
         chunked_file = ChunkedTextFile(p, chunk_size)
         doc = cls(p, TextBuffer(), encoding=chunked_file.encoding,
                   chunked=chunked_file)
@@ -125,6 +150,7 @@ class Document:
             probe = handle.read(_EOL_PROBE_BYTES)
         text, _ = cls._decode(probe)
         doc.eol = cls._dominant_eol(text)
+        doc.fingerprint = fingerprint
         doc.buffer.move_doc_start()
         return doc
 
@@ -268,7 +294,49 @@ class Document:
         self.buffer = buf
         self.encoding = full.encoding
         self.eol = full.eol
+        self.fingerprint = full.fingerprint
         self.chunked = None
+        self._saved_edits = buf.content_edits
+        self._modified_cache = None
+
+    def reload(self) -> None:
+        """Re-read *path* from disk into this document (local edits lost).
+
+        The whole file goes through :meth:`open` (same decode/EOL/normal
+        pipeline), then the fresh buffer is swapped in place -- the
+        :meth:`promote_to_full` preservation shape: indent options carried
+        over, the explicit read-only intent (:attr:`read_only_pinned`)
+        restored onto the new buffer, the cursor clamped into the new
+        bounds (a stale selection anchor is dropped).  ``modified`` is
+        ``False`` afterwards (the saved-edit baseline moves to the re-read
+        state) and :attr:`fingerprint` advances to the re-read stat.
+        Raises ``OSError`` when the file cannot be read (the caller
+        reports it) and ``RuntimeError`` for chunked documents (no
+        editable full buffer to rebuild; the watcher only prompts those).
+        """
+        if self.chunked is not None:
+            raise RuntimeError(
+                "cannot reload a chunked document; promote it with :fullload first"
+            )
+        path = self.path
+        if path is None:
+            raise ValueError("cannot reload a document without a path")
+        old = self.buffer
+        row, col = old.cursor
+        full = Document.open(path)
+        buf = full.buffer
+        buf.tab_width = old.tab_width
+        buf.use_spaces = old.use_spaces
+        buf.read_only = self.read_only_pinned
+        # Clamp the cursor into the new buffer's bounds; set_cursor drops
+        # the selection anchor (stale spans of the replaced content).
+        clamped_row = min(row, buf.line_count - 1)
+        clamped_col = min(col, len(buf.lines[clamped_row]))
+        buf.set_cursor((clamped_row, clamped_col))
+        self.buffer = buf
+        self.encoding = full.encoding
+        self.eol = full.eol
+        self.fingerprint = full.fingerprint
         self._saved_edits = buf.content_edits
         self._modified_cache = None
 
@@ -366,4 +434,5 @@ class Document:
         self._saved_edits = self.buffer.content_edits
         self._modified_cache = None
         self.path = target
+        self.fingerprint = _stat_fingerprint(target)
         return self.path
