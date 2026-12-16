@@ -224,6 +224,57 @@ def test_unchanged_fingerprint_produces_no_message(tmp_path: Path) -> None:
     assert harness.counters.reloaded == []
 
 
+def test_own_save_between_snapshot_and_stat_produces_no_message(
+    tmp_path: Path,
+) -> None:
+    """An own save inside the stat window is not misread as an external drift.
+
+    poll() snapshots (uid, path, baseline); a save before the worker's stat
+    lands advances fingerprint and mtime, so the stale snapshot baseline
+    alone would flag a fake reload.  The live-baseline comparison (the
+    fingerprint the save just wrote) judges the sweep silent.
+    """
+    path = _write(tmp_path, "a.txt", "v1\n")
+    harness = make_harness()
+    doc = _add(harness, path)
+    doc.buffer.insert_text("local")
+    harness.flows.poll()
+    doc.save()
+    drive_once(harness)
+    assert harness.counters.messages == []
+    assert harness.counters.reloaded == []
+    assert harness.counters.refreshes == 0
+    assert doc.modified is False
+    assert doc.buffer.get_text() == "localv1\n"
+    assert doc.fingerprint == (path.stat().st_mtime, path.stat().st_size)
+
+
+def test_saveas_retarget_between_snapshot_and_stat_judges_nothing(
+    tmp_path: Path,
+) -> None:
+    """A :saveas retarget inside the stat window judges nothing off the old path.
+
+    The snapshot row still carries the old path; when the sweep lands the
+    document is already bound to the new one, so the old path's drift must
+    not reload or warn the retargeted document.
+    """
+    old = _write(tmp_path, "a.txt", "v1\n")
+    new = tmp_path / "b.txt"
+    harness = make_harness()
+    doc = _add(harness, old)
+    harness.flows.poll()
+    # Inside the stat window: the old path drifts externally while the
+    # document retargets to the new one (:saveas).
+    _write(tmp_path, "a.txt", "v1 external change\n")
+    doc.save(new)
+    drive_once(harness)
+    assert harness.counters.messages == []
+    assert harness.counters.reloaded == []
+    assert harness.counters.refreshes == 0
+    assert doc.path == new
+    assert doc.buffer.get_text() == "v1\n"
+
+
 def test_external_change_without_edits_auto_reloads_and_emits_event(
     tmp_path: Path,
 ) -> None:

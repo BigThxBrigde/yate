@@ -161,14 +161,25 @@ class FileWatchFlows:
         chunked: list[str] = []
         conflicted: list[str] = []
         reloaded: list[str] = []
-        for (uid, _path, baseline), current in zip(targets, fresh, strict=True):
+        for (uid, path, baseline), current in zip(targets, fresh, strict=True):
             doc = self._session.doc_by_uid(uid)
             if doc is None:
                 # Closed while the stat was in flight: nothing to judge.
                 continue
-            if current == baseline:
-                # Back at the baseline (external revert or own save): drop
-                # any pending notice for this document.
+            if doc.path != path:
+                # Retargeted since the snapshot (its own :saveas): this stat
+                # belongs to the snapshot path, and judging the document now
+                # bound elsewhere would reload or warn the wrong file.
+                continue
+            if current == baseline or current == doc.fingerprint:
+                # Unchanged against the snapshot baseline, or back at the
+                # live one.  An own save (:w / :saveas) between the snapshot
+                # and the stat advances fingerprint and mtime, which the
+                # stale snapshot baseline alone misreads as an external
+                # drift; the live baseline only ever moves through save /
+                # saveas / reload / promote, so a real external change can
+                # never alias it.  Drop any pending notice for this
+                # document.
                 self._notified.pop(uid, None)
                 continue
             if uid in self._notified and self._notified[uid] == current:
