@@ -538,8 +538,11 @@ class LspClient:
 
     async def _read_loop(self) -> None:
         try:
+            reader = self._reader
+            if reader is None:
+                raise LspConnectionError("no transport to read from")
             while True:
-                message = await protocol.read_message(self._reader)
+                message = await protocol.read_message(reader)
                 if message is None:
                     raise LspConnectionError("server closed stdout")
                 self._dispatch(message)

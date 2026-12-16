@@ -120,19 +120,16 @@ def decode_body(body: bytes) -> dict[str, object]:
     return cast(dict[str, object], data)
 
 
-async def read_message(reader: object) -> dict[str, object] | None:
-    """Read one framed message from an asyncio-style stream reader.
+async def read_message(reader: asyncio.StreamReader) -> dict[str, object] | None:
+    """Read one framed message from an asyncio stream reader.
 
-    Returns ``None`` on clean EOF before the next header starts.  Accepts
-    anything implementing ``readline()`` and ``readexactly(n)`` (the test
-    suite uses an in-memory implementation as well as real pipe streams):
-    the object boundary keeps that duck-typed injection seam open, and the
-    cast only restates the two-method contract read_message relies on.
+    Returns ``None`` on clean EOF before the next header starts.  The reader
+    is a concrete :class:`asyncio.StreamReader` (the test suite injects a
+    fixed-buffer subclass); no duck-typed cast is needed at this boundary.
     """
-    stream = cast(asyncio.StreamReader, reader)
     header_lines = b""
     while True:
-        line = await stream.readline()
+        line = await reader.readline()
         if line == b"":
             if header_lines:
                 raise LspProtocolError("EOF in the middle of message headers")
@@ -145,7 +142,7 @@ async def read_message(reader: object) -> dict[str, object] | None:
         if line in (b"\r\n", b"\n"):
             break
     length = parse_headers(header_lines)
-    body = await stream.readexactly(length)
+    body = await reader.readexactly(length)
     return decode_body(body)
 
 

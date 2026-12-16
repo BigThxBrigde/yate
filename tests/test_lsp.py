@@ -47,13 +47,19 @@ PY_CONFIG: ServerConfig = ServerConfig(
 # --------------------------------------------------------------------- framing
 
 
-class FakeReader:
-    """Minimal readline/readexactly stream over a fixed byte buffer."""
+class FakeReader(asyncio.StreamReader):
+    """Minimal readline/readexactly stream over a fixed byte buffer.
+
+    Subclasses :class:`asyncio.StreamReader` so it satisfies the concrete
+    reader type :func:`yate.editor_lsp.protocol.read_message` now requires,
+    while overriding the two methods that function actually calls.
+    """
 
     def __init__(self, data: bytes) -> None:
         self._data = data
         self._pos = 0
 
+    @override
     async def readline(self) -> bytes:
         """Fake counterpart of :meth:`asyncio.StreamReader.readline`."""
         start = self._pos
@@ -64,6 +70,7 @@ class FakeReader:
         self._pos = nl + 1
         return self._data[start : self._pos]
 
+    @override
     async def readexactly(self, n: int) -> bytes:
         """Fake counterpart of :meth:`asyncio.StreamReader.readexactly`."""
         chunk = self._data[self._pos : self._pos + n]
