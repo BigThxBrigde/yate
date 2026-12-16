@@ -57,6 +57,8 @@ class EditorEvent(Enum):
     KEYMAP_CHANGED = auto()
     #: The color theme changed (``:theme``).
     THEME_CHANGED = auto()
+    #: A document was re-read from disk (watcher auto-reload / ``:reload``).
+    DOCUMENT_RELOADED = auto()
 
 
 @dataclass(frozen=True)
@@ -106,6 +108,13 @@ class ThemeChanged:
     """Payload of :attr:`EditorEvent.THEME_CHANGED`."""
 
     name: str
+
+
+@dataclass(frozen=True)
+class DocumentReloaded:
+    """Payload of :attr:`EditorEvent.DOCUMENT_RELOADED`."""
+
+    doc: Document
 
 
 class EventHub:
