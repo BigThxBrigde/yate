@@ -3367,3 +3367,81 @@ def test_full_only_server_wire_capture_sends_whole_document(tmp_path: Path) -> N
             await harness.close()
 
     asyncio.run(scenario())
+
+
+# ------------------------------------------------------- teardown spawn gates
+
+
+def test_ensure_client_is_silent_after_shutdown(tmp_path: Path) -> None:
+    """``ensure_client`` must not start a client once ``shutdown_all`` ran.
+
+    A worker body reaching here during teardown otherwise spawns a bare
+    ``_start_client`` task nobody cancels (it is missed by the app-level
+    drain snapshot); the task completes and then dies pending at loop
+    close, which is exactly the CI smoke stderr gate ("Task was destroyed
+    but it is pending" / "was created in a different Context").
+    """
+
+    async def scenario() -> None:
+        built: list[FakeClient] = []
+        mgr = LspManager()
+
+        def factory(config: ServerConfig, path: Path) -> FakeClient:
+            fake = FakeClient(config, path)
+            built.append(fake)
+            return fake
+
+        mgr.set_client_factory(cast(Any, factory))
+        mgr.register_server(PY_CONFIG)
+        doc = make_python_doc(str(tmp_path))
+        await mgr.shutdown_all()
+        assert await mgr.ensure_client(doc) is None
+        assert built == []
+        assert mgr._starting == {}
+
+    asyncio.run(scenario())
+
+
+def test_on_document_shown_is_silent_after_shutdown(tmp_path: Path) -> None:
+    """``on_document_shown`` after ``shutdown_all`` registers nothing."""
+
+    async def scenario() -> None:
+        built: list[FakeClient] = []
+        mgr = LspManager()
+
+        def factory(config: ServerConfig, path: Path) -> FakeClient:
+            fake = FakeClient(config, path)
+            built.append(fake)
+            return fake
+
+        mgr.set_client_factory(cast(Any, factory))
+        mgr.register_server(PY_CONFIG)
+        doc = make_python_doc(str(tmp_path))
+        await mgr.shutdown_all()
+        await mgr.on_document_shown(doc)
+        assert built == []
+        assert mgr._opening == set()
+
+    asyncio.run(scenario())
+
+
+def test_notify_edit_does_not_arm_after_shutdown(tmp_path: Path) -> None:
+    """``notify_edit`` must not arm a bare debounce handle once shutting down.
+
+    The handle is a raw ``loop.call_later``: ``asyncio.run``'s task cleanup
+    cannot cancel it, so it fires inside the event-loop shutdown window.
+    The flush callback is already gated; this keeps the handle from being
+    armed at all.
+    """
+
+    async def scenario() -> None:
+        mgr, _fakes = _manager_with_fakes()
+        doc = make_python_doc(str(tmp_path), "value = 1\n")
+        await mgr.on_document_shown(doc)
+        assert mgr._open
+        await mgr.shutdown_all()
+        doc.buffer.insert_text("x")
+        mgr.notify_edit(doc)
+        assert mgr._change_timers == {}
+
+    asyncio.run(scenario())
