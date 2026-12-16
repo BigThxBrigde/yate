@@ -94,6 +94,13 @@ wave-3: plan-d                 （依赖 plan-c 的 FileWatchFlows / 事件）
 wave-4: plan-e                 （依赖全部代码落地；行数表已在 plan-d 回填）
 ```
 
+波次结果备注（plan-e 收尾回填，2026-12-16）：wave-1..4 全部完成，各子计划
+验收命令退出码 0。plan-e 实测：pyright 0 诊断；pytest 4435 passed / 10
+skipped（`-n auto`）；架构测试 51 passed；覆盖率 TOTAL 93%（fail_under=75
+自执法复核退出码 0）；textual-pilot 冒烟三场景（自动重载 / 冲突+:reload /
+删除一次性提示）通过。实测细节与偏离记录见
+`file-watcher-docs-gates-plan-e.md` 步骤 5 实测记录块。
+
 串行纪律：上一波全部子计划验收命令退出码 0 才进入下一波；波次一经批准不得
 执行中临时重排，确需调整须回填文档并附实测依据。
 
