@@ -27,6 +27,7 @@ from yate.session import EditorSession
 
 PROJECT = Path(__file__).resolve().parent.parent
 RULES = PROJECT / ".trae" / "rules" / "architecture-boundaries.md"
+LEDGER = PROJECT / ".trae" / "documents" / "arch-boundary-ledger.md"
 EDITOR_SRC = PROJECT / "yate" / "editor.py"
 COMPOSE_SRC = PROJECT / "yate" / "editor_compose.py"
 ARCH_SRC = PROJECT / "tests" / "test_architecture.py"
@@ -104,7 +105,13 @@ def _load_architecture_guard() -> ModuleType:
 
 
 def test_size_exemption_rule_and_guard_are_in_sync() -> None:
-    """All eight exempt files are mirrored in rule text and pass the guard."""
+    """Exempt files are mirrored in rule text; counts live in the guard table.
+
+    Single-source governance (audit IL3XKW M5): the rule section 3.7 keeps
+    the roster only, while ``SIZE_EXEMPT_LINE_COUNTS`` is the one registry of
+    measured counts -- so the editor.py comparison reads the guard table
+    instead of the rule text, and no length snapshot is pinned here either.
+    """
     arch = ARCH_SRC.read_text(encoding="utf-8")
     start = arch.index("SIZE_EXEMPT_FILES: frozenset[str] = frozenset({")
     end = arch.index("})", start)
@@ -116,29 +123,45 @@ def test_size_exemption_rule_and_guard_are_in_sync() -> None:
 
     guard = _load_architecture_guard()
     keys = cast(frozenset[str], getattr(guard, "SIZE_EXEMPT_FILES"))
-    assert len(keys) == 8
+    counts = cast(dict[str, int], getattr(guard, "SIZE_EXEMPT_LINE_COUNTS"))
+    assert set(counts) == set(keys)
     for key in keys:
         assert f'"{key}"' in arch[start:end], key
         assert key in section, key
 
     lines = len(EDITOR_SRC.read_text(encoding="utf-8").splitlines())
     assert lines > 800
-    assert str(lines) in section
+    assert counts["editor.py"] == lines
 
     violations_fn = cast(Callable[[], list[str]], getattr(guard, "size_exemption_violations"))
     assert violations_fn() == []
 
 
 def test_rule_l3_and_r11_lists_include_macro_flows() -> None:
-    """Section 1 L3 and R11 list macro_flows; it stays off UI_FROZEN_FILES."""
+    """Section 1 L3 registers macro_flows; it stays off the frozen UI roster.
+
+    Since the single-source pass (plan-d) R11 defers the flows roster to
+    section 1 and only governs registration + repayment; the per-wave
+    "macro_flows does not enter UI_FROZEN_FILES" narrative lives in the
+    ledger (section 2), and the executable truth is the guard's
+    ``UI_FROZEN_FILES`` key set.
+    """
     rules = RULES.read_text(encoding="utf-8")
     l3 = rules[rules.index("L3 调度：") : rules.index("L2 组件：")]
     r11 = rules[
-        rules.index("**R11 — 冻结 UI 耦合**") : rules.index("**R7 — 外壳装载内置表**")
+        rules.index("**R11 — ") : rules.index("**R7 — 外壳装载内置表**")
     ]
     assert "macro_flows.py" in l3
-    assert "macro_flows.py" in r11
-    assert "不进" in r11
+    assert "UI_FROZEN_FILES" in r11
+    assert "UI_FROZEN_REPAYMENT" in r11
+
+    ledger = LEDGER.read_text(encoding="utf-8")
+    assert "macro_flows.py" in ledger
+    assert "不进 `UI_FROZEN_FILES`" in ledger
+
+    guard = _load_architecture_guard()
+    frozen = cast(dict[str, set[str]], getattr(guard, "UI_FROZEN_FILES"))
+    assert "flows/macro_flows.py" not in frozen
     assert "flows/macro_flows.py" not in rules
 
 
