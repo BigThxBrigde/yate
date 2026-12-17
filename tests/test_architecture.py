@@ -306,6 +306,86 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
     },
 }
 
+#: Repayment paths for every frozen UI-coupling key (R11 time-boxed
+#: repayment, audit IL3XKW M3): registration is not a permanent right, so
+#: each ``UI_FROZEN_FILES`` key must carry, in the same change, a concrete
+#: plan for how the coupling gets paid back (verb injection, constant
+#: relocation, or an explicit "by design" verdict reviewed per wave).
+#: Guard ``test_ui_frozen_files_carry_repayment_paths`` mirrors the two key
+#: sets both ways; a decoupled module leaves BOTH lists at once (precedent:
+#: ``git_flows.py`` / ``file_watch_flows.py`` never entered either list).
+UI_FROZEN_REPAYMENT: dict[str, str] = {
+    "flows/document_flows.py": (
+        "repay in arch-audit plan-h: pane/explorer/prompt verbs injected"
+    ),
+    "flows/window_flows.py": (
+        "repay with plan-h seams: PaneManager/PromptBar appear only as "
+        "injected-collaborator annotations; replace them with the callable "
+        "verbs editor.py already passes in and drop both widget imports"
+    ),
+    "flows/completion_flows.py": (
+        "by design the completion UI orchestrator, but repay partially: "
+        "buffer_completions is a pure text helper that moves to L0/L1, and "
+        "popup/view handles become injected verbs (plan-h follow-up)"
+    ),
+    "flows/hover_flows.py": (
+        "repay with plan-h seams: HoverPopup arrives as an injected "
+        "annotation only; show/hide/position verbs injected by editor.py "
+        "replace the widget import"
+    ),
+    "flows/lsp_sync.py": (
+        "repay with plan-h seams: status_bar/prompt/panes are annotation-only "
+        "injected collaborators; route the updates through the callable "
+        "verbs editor.py owns and drop the three widget imports"
+    ),
+    "flows/mouse_flows.py": (
+        "repay by relocating LEFT_BUTTON (a plain button-number constant) to "
+        "L0 keyproto and typing the view parameter through the injected "
+        "seam, dropping the view import"
+    ),
+    "flows/shell_flows.py": (
+        "repay by moving OutputScreen construction behind an injected "
+        "screen-factory verb (the push_overlay seam already exists) and "
+        "typing the prompt handle as a callable; both imports then drop"
+    ),
+    "flows/overlay_flows.py": (
+        "by design: this flow IS the overlay UI orchestrator (screens are "
+        "its domain); exit = none, reviewed per wave"
+    ),
+    "flows/navigation_flows.py": (
+        "repay with plan-h seams: marks/jumps row widgets are constructed "
+        "here; move the row models to L1 session data and the screens "
+        "behind an injected factory verb, keeping only data imports"
+    ),
+    "flows/prompt_flows.py": (
+        "repay with plan-h seams: PromptBar/PaneManager are annotation-only "
+        "injected collaborators; the prompt verbs already flow through "
+        "editor.py, so the widget imports can be dropped"
+    ),
+    "flows/whichkey_flows.py": (
+        "repay by relocating ChordEntry (a pure display-row dataclass) out "
+        "of the widget package to L1 and injecting the panel update as a "
+        "verb; the whichkey import then disappears"
+    ),
+    "flows/file_manager_flows.py": (
+        "repay by moving FileManagerScreen construction behind an injected "
+        "factory verb and typing the explorer/prompt handles as callables; "
+        "orchestration stays, the widget imports go"
+    ),
+    "flows/quickfix_flows.py": (
+        "repay by relocating the RevealFn type alias (a plain Callable, not "
+        "a widget) into the flows package and injecting the panel handle as "
+        "verbs; both editor_components imports then drop"
+    ),
+    "flows/lsp_navigation_flows.py": (
+        "repay in arch-audit plan-h: prompt/popup/views verbs injected"
+    ),
+    "flows/session_flows.py": (
+        "repay in arch-audit plan-h: pane verbs injected as callables, "
+        "drop the panes import"
+    ),
+}
+
 #: Extension-machinery submodules (R14): yate code enters the extension
 #: system only through the ``yate.services.extensions`` facade; importing
 #: one of these submodules directly is a violation outside the package
@@ -462,10 +542,10 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "commands.py",
 })
 
-#: Measured ``splitlines()`` counts mirrored from architecture-boundaries.md
-#: section 3.7 (2026-11-30 post-merge re-measure, same values as the note
-#: above).  The rule table is the readable
-#: source; this map is the executable half of the two-way sync guard.
+#: Measured ``splitlines()`` counts -- the SINGLE source of truth for the
+#: exempt files' sizes (audit IL3XKW M5): architecture-boundaries.md
+#: section 3.7 no longer carries any numbers, so a change to an exempt file
+#: backfills only this map (guard ``test_size_exemption_line_counts_match_source``).
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1051,
@@ -962,6 +1042,21 @@ def test_collaborators_keep_widget_coupling_frozen() -> None:
                 assert module in allowed, (path, module)
 
 
+def test_ui_frozen_files_carry_repayment_paths() -> None:
+    """Every frozen UI-coupling key carries a repayment path (R11, M3).
+
+    ``UI_FROZEN_REPAYMENT`` mirrors ``UI_FROZEN_FILES`` key for key: a new
+    frozen import without a repayment plan, or a plan left behind for a file
+    that already decoupled, fails here.  Values are non-empty ASCII strings
+    of at least 20 characters so an empty placeholder cannot pass.
+    """
+    assert set(UI_FROZEN_REPAYMENT) == set(UI_FROZEN_FILES)
+    for key, path in UI_FROZEN_REPAYMENT.items():
+        assert len(path) >= 20, key
+        assert path.isascii(), key
+        assert path.strip() == path and path.strip(), key
+
+
 def test_editor_does_not_import_action_tables() -> None:
     """``actions.py`` / ``commands.py`` import the editor, so ``editor.py``
     must not import them back -- that would close an import cycle (R5)."""
@@ -1054,24 +1149,33 @@ def test_source_files_within_size_threshold() -> None:
     assert not violations, violations
 
 
-def test_size_exemption_line_counts_match_rule() -> None:
-    """Every exempt file's measured line count is pinned in the rule table.
+def test_size_exemption_line_counts_match_source() -> None:
+    """``SIZE_EXEMPT_LINE_COUNTS`` is the single source of measured counts.
 
-    The previous guard only checked ``editor.py``, so ``vim.py`` and
-    ``view.py`` drifted unnoticed.  This test reads the 2026-11-20 table in
-    architecture-boundaries.md section 3.7 and compares each row with both
-    the executable map and the actual ``splitlines()`` count.
+    The single-source governance pass (audit IL3XKW M5) removed the rule
+    text table: architecture-boundaries.md section 3.7 carries no numbers
+    anymore, so this map is the only registry.  Checked both ways -- its key
+    set must equal :data:`SIZE_EXEMPT_FILES`, and every value must equal the
+    live ``splitlines()`` count of the file.
     """
-    text = RULES.read_text(encoding="utf-8")
-    start = text.index("Current measured line counts (2026-11-30")
-    end = text.index("2026-10-09 复核口径修正", start)
-    rows = re.findall(r"\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|", text[start:end])
-    parsed = {key: int(count) for key, count in rows}
-    assert parsed == SIZE_EXEMPT_LINE_COUNTS
-    assert set(parsed) == SIZE_EXEMPT_FILES
-    for key, count in parsed.items():
+    assert set(SIZE_EXEMPT_LINE_COUNTS) == set(SIZE_EXEMPT_FILES)
+    for key, count in SIZE_EXEMPT_LINE_COUNTS.items():
         path = YATE / key
         assert len(path.read_text(encoding="utf-8").splitlines()) == count, key
+
+
+def test_rule_size_exemption_carries_no_line_count_table() -> None:
+    """Section 3.7 of the rule keeps no line-count table (M5 anti-regression).
+
+    The measured counts live only in :data:`SIZE_EXEMPT_LINE_COUNTS`; a
+    re-introduced ``| file.py | 1234 |`` row in the rule text would fork the
+    single source of truth, so any table-shaped count inside the exemption
+    section fails here.
+    """
+    text = RULES.read_text(encoding="utf-8")
+    start = text.index("7. **文件体量阈值处置")
+    end = text.index("8. **新增 L3 流程模块接入清单", start)
+    assert not re.findall(r"\|\s*`[^`]+\.py`\s*\|\s*\d+\s*\|", text[start:end])
 
 
 def test_pane_model_lives_in_l1_session() -> None:
@@ -2030,25 +2134,22 @@ def test_jumplist_keys_are_shared_and_identical() -> None:
 
 
 def test_editor_size_exemption_is_registered() -> None:
-    """``editor.py`` and ``commands.py`` are in the size-exemption guard set.
+    """The exemption list is registered in BOTH the rule and the guard set.
 
     ``editor.py`` entered the set at the macro-replay wave; ``commands.py``
-    joined at session-persist wave-3 (plan-d) when the five session commands
-    plus two ``:set`` appliers pushed it past the threshold.  The rule text
-    list in architecture-boundaries.md section 3.7 is synced in the same
-    wave (the two-way sync guard pins the measured counts).
+    joined at session-persist wave-3 (plan-d).  Since the single-source
+    governance pass (audit IL3XKW M5) neither side keeps a length snapshot:
+    the rule section 3.7 exemption list and :data:`SIZE_EXEMPT_FILES` are
+    cross-checked in both directions, so either side drifting alone fails.
     """
     assert "editor.py" in SIZE_EXEMPT_FILES
     assert "commands.py" in SIZE_EXEMPT_FILES
-    assert len(SIZE_EXEMPT_FILES) == 8
-    assert {
-        "keymaps/vim.py",
-        "editor_components/file_manager/screen.py",
-        "editor_components/view.py",
-        "editor_core/buffer.py",
-        "editor_syntax/langdefs.py",
-        "editor_lsp/manager.py",
-    } <= SIZE_EXEMPT_FILES
+
+    text = RULES.read_text(encoding="utf-8")
+    start = text.index("- 豁免名单")
+    end = text.index("- 负面清单", start)
+    listed = set(re.findall(r"`([a-z_./]+\.py)`", text[start:end]))
+    assert listed == set(SIZE_EXEMPT_FILES)
 
 
 def test_toggle_comment_keys_are_shared_and_identical() -> None:

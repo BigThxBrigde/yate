@@ -30,6 +30,13 @@ scene: document
 - **单计划体积上限**：单个计划文档不得超过 **1 MB**；超过 1 MB 视为"大计划"，
   必须按本节子计划规范拆分为 `<task>-plans/` 目录（总纲 `overview.md` +
   子计划 `*-plan-<a|b|c...>.md`），不得继续在单一文件内累积。
+- **归档约定（2026-12-18，IL3XKW M6③）**：`<task>-plans/` 目录在对应功能合入 `master`
+  **满 90 天**后，可由专项批次迁入 `.trae/documents/archive/`；迁移批次必须同批修复
+  指向被迁文件的相对链接（grep 清单法），并复核 `tools/pack/wiki` 收集面
+  （分组名变为 `archive`）；
+- "既有计划即模板"的指引只指向活跃集（`documents/` 根与非 archive 子目录）；
+- 本约定自 2026-12-18 生效，**存量不批量迁移**（裁决记录见
+  `arch-audit-plans/overview.md` §四.5）。
 
 ## 二、审查与评审文档
 
