@@ -493,7 +493,9 @@ def test_tab_completions_for_filetype() -> None:
             assert "set ft=auto" in vals
             assert "set ft=python" in vals
             assert completions("set file", "command") == [
-                "set filetype"
+                "set filetype",
+                "set file_watch",
+                "set file_watch_interval",
             ]
             await pilot.pause()
 

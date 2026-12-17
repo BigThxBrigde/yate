@@ -75,6 +75,8 @@ vim 的 `~/.vimrc` → `./.vimrc` 规则一致）：
 | `wrap` | `bool` | `False` | `True` / `False`（经 `:set` 时也接受 `on`/`off`、`1`/`0`、`yes`/`no`） | 软换行显示开关：长行按视口宽度以显示单元格折行（tab 展开、宽字符整字不拆）；续行行号槽留空；诊断仍按逻辑行显示。只影响显示——不改 buffer 文本、撤销历史与文件字节；横向滚动仅在 wrap off 时生效。会话内可用 `:set wrap=on|off` 或 `Alt+Z` 切换。非法取值被拒绝 |
 | `git_enable` | `bool` | `True` | `True` / `False` | 被动 git 集成总开关：状态栏显示分支名与干净/脏标记，gutter 标注行级变更，文件树按 git 状态着色。非 git 目录下轮询静默降级，非 git 用户无感知。非法取值被拒绝 |
 | `git_poll_interval` | `int` | `3` | `1`–`300` 的整数（布尔/浮点/字符串被拒绝） | 两次 git status 轮询的间隔秒数；上限即子进程产生频率上限。启动时读取——改动需重启生效 |
+| `file_watch` | `bool` | `True` | `True` / `False`（`on`/`off`、`1`/`0`、`yes`/`no` 经 `:set` 接受） | 外部文件变更监视总开关：已打开文件每 `file_watch_interval` 秒轮询一次磁盘状态。无本地编辑的 buffer 自动重载（保留光标与只读状态）；有未保存编辑的 buffer 收到一次性冲突提示——`:reload` 丢弃本地修改，不作为即保留；chunked（大文件）文档仅提示（`:fullload` 或重开）；磁盘上被删除的文件只报一次。yate 自身的 `:w` / `:saveas` 不会产生误报。非法取值被拒绝 |
+| `file_watch_interval` | `int` | `2` | `1`–`300` 的整数（布尔/浮点/字符串被拒绝） | 两次文件变更轮询的间隔秒数；上界与 `git_poll_interval` 一致。启动时读取——改动需重启生效 |
 | `session_persist` | `bool` | `True` | `True` / `False` | 会话持久化总开关：控制退出时的自动保存（配合 `session_restore` 才有启动恢复）。`False` 关闭保存；显式 `:mksession` / `:loadsession` 仍可用。非布尔值被拒绝 |
 | `session_restore` | `bool` | `False` | `True` / `False` | 无参数启动时自动恢复上次会话。默认关闭：普通启动显示干净的欢迎页；`:loadsession` 与目录/文件参数不受影响。非布尔值被拒绝 |
 | `mru_size` | `int` | `100` | `0`–`500` 的整数（布尔/浮点/字符串被拒绝） | 最近文件（MRU）列表容量；`0` 禁用最近文件记录与 Ctrl+P 最近文件分组 |
@@ -103,6 +105,8 @@ vim 的 `~/.vimrc` → `./.vimrc` 规则一致）：
 - `which_key_auto` 同样由 `WhichKeyFlows.refresh()` 每次读取（不进入
   `toggle()`）；`:set which_key_auto=off|on` 即时生效。`which_key=False`
   优先：总开关关闭时，无论 `which_key_auto` 取何值，面板一律不显示。
+- `file_watch` 在每次轮询 tick 时求值；`:set file_watch=off|on` 会立即停止/重新
+  武装计时器（见下文会话内列表）；`file_watch_interval` 在启动时读取。
 
 ## 运行日志（`yate_trace`）
 
@@ -452,5 +456,8 @@ large_file = {
 - `:theme <名称>` / `:colorscheme <名称>`（不带参数列出可用主题）
 - `:set shell=<命令>`（下次启动终端 Shell 时生效）、`:set terminal_height=<3-40>`
   （立即调整终端面板高度）
+- `:set file_watch=on|off`（立即停止/重新武装监视计时器）、
+  `:set file_watch_interval=<1-300>`（下次启动生效）
+- `:reload` — 从磁盘重读当前文件（丢弃本地编辑；监视器的冲突提示会点名该命令）
 
 要永久生效，请把对应选项写进 yaterc。

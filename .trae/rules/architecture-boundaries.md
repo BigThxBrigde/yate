@@ -35,7 +35,9 @@ L3 调度：editor.py（Editor）/ editor_compose.py（Editor 组装工厂，202
          session_flows.py（session-persist wave-2 接入，import
          editor_components.panes，已登记 UI_FROZEN_FILES）/
          git_flows.py（git-integration plan-d 接入：git 轮询 L3 调度，
-         不 import editor_components，免登记 UI_FROZEN_FILES））/
+         不 import editor_components，免登记 UI_FROZEN_FILES）/
+         file_watch_flows.py（file-watcher 任务接入：外部文件变更 stat 轮询与
+         分流通知，不 import editor_components，免登记 UI_FROZEN_FILES）)/
          diagnostics.py（2026-11-20 full-repo sweep：改消费 L4 cli.py 注入的只读
          `DiagnosticsInput` 快照，不再反向 import `yate.editor`）/
          services/extensions/（子包：门面 __init__ + api / bridges / loader / lua 子模块；
@@ -157,7 +159,9 @@ flowchart TD
   的 `UI_FROZEN_FILES` 登记）/ `macro_flows.py`（2026-11-12 宏录制与回放 wave-3
   接线补登：**不** import `editor_components`，故不进 `UI_FROZEN_FILES`）/
   `navigation_flows.py`（2026-11-16 marks-jumplist wave-2 接入：import
-  `editor_components`（marks_palette / panes），键已登记 `UI_FROZEN_FILES`）；
+  `editor_components`（marks_palette / panes），键已登记 `UI_FROZEN_FILES`）/
+  `file_watch_flows.py`（2026-12-16 file-watcher wave-3 plan-d 接入：**不** import
+  `editor_components`，故不进 `UI_FROZEN_FILES`）；
   2026-10-07 自根目录迁入，`completion.py`、`overlays.py` 同步更名为 `*_flows.py`）
   **允许** import `editor_components`（存量耦合，冻结；其中 `extension_flows.py` 实测不
   import `editor_components`，故不在 `UI_FROZEN_FILES` 白名单——2026-10-16 审计核对；
@@ -468,16 +472,28 @@ memo 化，渲染行只做集合成员查询））、
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1275 |
-   | `editor.py` | 1013 |
-   | `commands.py` | 870 |
+   | `editor.py` | 1060 |
+   | `commands.py` | 889 |
 
-  - 2026-12-16 fix-smoke-worker-teardown re-measure 1275 / 1013 splitlines
-    (`editor_lsp/manager.py`: `_shutting_down` early-return gates in
-    `ensure_client` / `on_document_shown` / `notify_edit`;
-    `editor.py`: `on_unmount` flips `_mounted` first so every flow-side
-    gate is live during teardown; 与 `tests/test_architecture.py` 的
-    `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
-  - 2026-12-11 multi-dim-review wave-3 re-measure 971 splitlines
+   - 2026-12-16 file-watcher wave-3 plan-d re-measure 1055 lines
+     (`editor.py`: `file_watch_flows` 类属性注解 / `_build_file_watch_flows`
+     工厂 / 组装顺序注释 / `on_mount` timer 武装 / `on_unmount` teardown /
+     `set_file_watch_enabled` 开关单一路径；同批 `commands.py` re-measure
+     889 lines：`file_watch` / `file_watch_interval` 两个 `:set` applier +
+     `:reload` 命令登记；与 `tests/test_architecture.py` 的
+     `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
+   - 2026-12-16 fix-smoke-worker-teardown re-measure 1275 / 1013 splitlines
+     (`editor_lsp/manager.py`: `_shutting_down` early-return gates in
+     `ensure_client` / `on_document_shown` / `notify_edit`;
+     `editor.py`: `on_unmount` flips `_mounted` first so every flow-side
+     gate is live during teardown; 与 `tests/test_architecture.py` 的
+     `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
+   - 2026-12-16 master merge re-measure after both features landed:
+     `editor.py` 1060 lines (file-watcher 1055 plus 5 lines from the
+     `_mounted` flip in `on_unmount`), `editor_lsp/manager.py` 1275 lines,
+     `commands.py` 889 lines; `SIZE_EXEMPT_LINE_COUNTS` synced to these
+     measured values.
+   - 2026-12-11 multi-dim-review wave-3 re-measure 971 splitlines
      (`view.py`: `_WELCOME_SNAPSHOT_INTERVAL` named constant replacing the
      1 Hz literal, so the real-sleep test can monkeypatch it to 0;
      与 `tests/test_architecture.py` 的 `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
@@ -604,6 +620,13 @@ memo 化，渲染行只做集合成员查询））、
    `editor.py` 增量后实测 979 行，§三.7 表与 `SIZE_EXEMPT_LINE_COUNTS`
    同步回填；评审迭代波（B1 target 优先级闸门 + M2 loadsession
    open-pass 前移）后 re-measure 979 行，两处再同步。）
+   （2026-12-16 file-watcher wave-3 plan-d 已按上述 6 条接入
+   `file_watch_flows.py`：`Editor.file_watch_flows` 类属性注解 +
+   `_build_file_watch_flows` 工厂（注入 config / session / events /
+   `spawn=app.run_worker` / `mounted` / message / refresh_ui）+ 组装
+   顺序注释 + 不 import `editor_components` 故免登记
+   `UI_FROZEN_FILES` + §一 L3 清单与本清单已同步；`editor.py` 增量后
+   实测 1055 行，§三.7 表与 `SIZE_EXEMPT_LINE_COUNTS` 同步回填。）
 
 ## 四、跨模块交互
 

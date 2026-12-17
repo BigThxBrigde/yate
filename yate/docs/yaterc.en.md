@@ -83,6 +83,8 @@ perform the work and exit:
 | `wrap` | `bool` | `False` | `True` / `False` (`on`/`off`, `1`/`0`, `yes`/`no` accepted via `:set`) | Soft-wrap display switch: long lines fold at the viewport width using display cells (tabs expanded, wide chars kept whole); continuation rows show a blank line-number slot; diagnostics are shown per logical row. Display-only -- buffer text, undo history and file bytes are never modified; horizontal scrolling applies only when wrap is off. Toggle in-session with `:set wrap=on|off` or `Alt+Z`. Non-boolean values are rejected. |
 | `git_enable` | `bool` | `True` | `True` / `False` | Master switch for the passive git integration: branch name and clean/dirty dot in the status bar, change marks in the gutter and git-status colors in the file tree. Outside a git repository the polling degrades silently, so non-git users see nothing. Non-boolean values are rejected. |
 | `git_poll_interval` | `int` | `3` | integer `1`–`300` (bools/floats/strings rejected) | Seconds between git status polls; the upper bound caps the subprocess spawn rate. Read at startup — restart to apply after a change. |
+| `file_watch` | `bool` | `True` | `True` / `False` (`on`/`off`, `1`/`0`, `yes`/`no` accepted via `:set`) | Master switch for the external file-change watcher: opened files are polled for on-disk changes every `file_watch_interval` seconds. An unedited buffer auto-reloads (cursor and read-only state preserved); a buffer with unsaved edits gets a one-shot conflict notice — `:reload` discards the local edits, keeping them is the no-action path; chunked (large-file) documents are only prompted (`:fullload` or reopen); a file deleted on disk is reported once. yate's own `:w` / `:saveas` never produce a false notice. Non-boolean values are rejected. |
+| `file_watch_interval` | `int` | `2` | integer `1`–`300` (bools/floats/strings rejected) | Seconds between file-change polls; the bound matches `git_poll_interval`. Read at startup — restart to apply after a change. |
 | `session_persist` | `bool` | `True` | `True` / `False` | Master switch for session persistence: it controls the exit-time automatic save (and, with `session_restore`, the startup restore). `False` turns saving off; explicit `:mksession` / `:loadsession` keep working either way. Non-boolean values are rejected. |
 | `session_restore` | `bool` | `False` | `True` / `False` | Restore the last session automatically on a plain startup (no path arguments). Default off: a plain launch opens the pristine welcome page; `:loadsession` and directory/file arguments are unaffected. Non-boolean values are rejected. |
 | `mru_size` | `int` | `100` | integer `0`–`500` (bools/floats/strings rejected) | Capacity of the most-recently-used file list; `0` disables recent-file tracking and the Ctrl+P recent-files group. |
@@ -116,6 +118,9 @@ Option scope:
   refresh (it does not enter `toggle()`); `:set which_key_auto=off|on`
   takes effect immediately. `which_key=False` outranks it: when the master
   switch is off, no panel is ever shown regardless of `which_key_auto`.
+- `file_watch` is evaluated per poll tick; `:set file_watch=off|on` stops/rearms
+  the timer immediately (see the in-session list below); `file_watch_interval`
+  is read at startup.
 
 ## Runtime trace log (`yate_trace`)
 
@@ -510,5 +515,9 @@ written back to yaterc:
 - `:theme <name>` / `:colorscheme <name>` (no argument lists available themes)
 - `:set shell=<command>` (applies the next time a terminal shell starts),
   `:set terminal_height=<3-40>` (resizes the terminal panel immediately)
+- `:set file_watch=on|off` (stops/re-arms the watcher timer immediately),
+  `:set file_watch_interval=<1-300>` (applies next launch)
+- `:reload` — re-read the active file from disk (discards local edits;
+  the watcher names this command in its conflict notice)
 
 For a permanent change, write the option into yaterc.

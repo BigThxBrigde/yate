@@ -26,8 +26,8 @@ def test_editor_compose_has_no_self_app() -> None:
                 )
 
 
-def test_editor_compose_exports_eight_factories() -> None:
-    """The module must define exactly the eight assembly factories."""
+def test_editor_compose_exports_nine_factories() -> None:
+    """The module must define exactly the nine assembly factories."""
     src = Path("yate/editor_compose.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     funcs = {
@@ -43,13 +43,14 @@ def test_editor_compose_exports_eight_factories() -> None:
         "_build_key_ui",
         "_build_macro_flows",
         "_build_git_flows",
+        "_build_file_watch_flows",
         "_build_session_flows",
     }
     assert funcs == expected, f"expected {expected}, got {funcs}"
 
 
 def test_editor_imports_factories_from_compose() -> None:
-    """editor.py must import the eight factories from editor_compose."""
+    """editor.py must import the nine factories from editor_compose."""
     src = Path("yate/editor.py").read_text(encoding="utf-8")
     assert "from yate.editor_compose import" in src
     for name in [
@@ -60,6 +61,7 @@ def test_editor_imports_factories_from_compose() -> None:
         "_build_key_ui",
         "_build_macro_flows",
         "_build_git_flows",
+        "_build_file_watch_flows",
         "_build_session_flows",
     ]:
         assert name in src, f"missing import: {name}"

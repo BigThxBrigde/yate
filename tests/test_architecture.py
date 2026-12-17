@@ -430,11 +430,17 @@ MAX_SOURCE_LINES: int = 800
 #: commands plus two ``:set`` appliers pushed it past the threshold; the
 #: built-in ``:`` command registry is one duty -- closures + ``reg``
 #: declarations, and splitting the table would break the R7 single-table
-#: shape).  2026-12-16 fix-smoke-worker-teardown re-measure:
+#: shape).
+#: 2026-12-16 file-watcher wave-3 plan-d re-measure: ``editor.py`` 1055
+#: lines, ``commands.py`` 889 lines (file-watch editor wiring).
+#: 2026-12-16 fix-smoke-worker-teardown re-measure:
 #: ``editor_lsp/manager.py`` 1275 lines (teardown spawn gates: early
 #: returns in ``ensure_client`` / ``on_document_shown`` / ``notify_edit``),
 #: ``editor.py`` 1013 lines (``on_unmount`` flips ``_mounted`` first so
 #: every flow-side gate is live during teardown).
+#: 2026-12-16 master merge re-measure after both features landed:
+#: ``editor.py`` 1060 lines, ``editor_lsp/manager.py`` 1275 lines,
+#: ``commands.py`` 889 lines.
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -457,8 +463,8 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1275,
-    "editor.py": 1013,
-    "commands.py": 870,
+    "editor.py": 1060,
+    "commands.py": 889,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
