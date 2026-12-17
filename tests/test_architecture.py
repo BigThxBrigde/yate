@@ -95,6 +95,11 @@ These tests enforce the boundaries documented in
   ``populate(editor.actions, editor)`` / ``register_commands(editor.commands,
   editor)`` and is the only module importing ``actions.py`` / ``commands.py``.
 
+* **Key-drift guards** (audit IL3XKW M2): the seven
+  ``*_keys_are_shared_and_identical`` tests share the
+  ``_assert_shared_key_bindings`` skeleton (AST leg + runtime leg); a new
+  feature key adds data to one of those calls, never a copy of the AST code.
+
 R8 (shared state as concrete objects), R9 (widget ids) and R10 (one dispatch
 per key) are design constraints reviewed by hand and exercised by the Plan F
 smoke checklist; they have no guard here yet.
@@ -104,12 +109,17 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import importlib.util
 import logging
 import re
+import sys
 import tokenize
 from pathlib import Path
 
 import pytest
+
+from yate.keymaps.base import Keymap
+from yate.keymaps.keys import parse_key
 
 PROJECT: Path = Path(__file__).resolve().parent.parent
 YATE: Path = PROJECT / "yate"
@@ -1804,346 +1814,219 @@ def test_scrollable_widgets_apply_theme_scrollbar_pair() -> None:
     )
 
 
-def test_hover_key_is_shared_and_identical() -> None:
-    """The hover key is named once (keymaps/keys.py) in both keymaps (AC2).
+def _keymap_binding_literals(fn: ast.FunctionDef) -> tuple[set[str], set[str]]:
+    """``(referenced names, string literals)`` inside one ``build_bindings``."""
+    names = {node.id for node in ast.walk(fn) if isinstance(node, ast.Name)}
+    literals = {
+        node.value
+        for node in ast.walk(fn)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+    return names, literals
 
-    AST part: ``vsc.py`` / ``vim.py`` reference ``HOVER_DOC_KEY`` inside
-    ``build_bindings`` and never spell ``<f7>`` literally, so a one-sided
-    key edit fails here.  Runtime part: both keymaps resolve that key to
-    the ``show_hover_docs`` action.
+
+def _load_keymap_class(file_name: str, class_name: str) -> type[Keymap]:
+    """Execute ``keymaps/<file_name>`` from the located root, return its class.
+
+    Loading through the module-level ``YATE`` instead of the import cache
+    keeps the whole skeleton path-rooted, so the negative drill can point
+    ``YATE`` at a stub tree and still exercise the runtime leg (M2).
     """
-    from yate.keymaps.keys import HOVER_DOC_KEY, parse_key
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
+    path = YATE / "keymaps" / file_name
+    spec = importlib.util.spec_from_file_location(f"_keyguard_{path.stem}", path)
+    assert spec is not None and spec.loader is not None, str(path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    cls: object = getattr(module, class_name)
+    assert isinstance(cls, type) and issubclass(cls, Keymap), class_name
+    return cls
 
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+
+def _assert_shared_key_bindings(
+    *,
+    required: dict[str, frozenset[str]],
+    forbidden: frozenset[str],
+    runtime: tuple[tuple[str, str, str], ...],
+    labels: tuple[tuple[str, str, str], ...] = (),
+    keys_owned: frozenset[str] = frozenset(),
+) -> None:
+    """Shared skeleton of the key-drift guards (audit IL3XKW M2).
+
+    *required* maps ``"vsc.py"`` / ``"vim.py"`` to the ``keymaps/keys.py``
+    constant names their ``build_bindings`` must reference; *forbidden*
+    lists raw literals neither table may spell; *runtime* is
+    ``(keymap, key spec, action)`` triples resolved through
+    :func:`parse_key`; *labels* optionally pins ``key_label`` per triple;
+    *keys_owned* asserts module-level ``AnnAssign`` constants in
+    ``keys.py``.  A one-sided edit fails the AST leg; a table that binds
+    the shared constant to a different action fails the runtime leg.
+    """
+    for name, constants in required.items():
+        tree = ast.parse((YATE / "keymaps" / name).read_text(encoding="utf-8"))
         fn = next(
             node for node in ast.walk(tree)
             if isinstance(node, ast.FunctionDef)
             and node.name == "build_bindings"
         )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert "HOVER_DOC_KEY" in source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert "<f7>" not in literals, name
+        source_names, literals = _keymap_binding_literals(fn)
+        for const in constants:
+            assert const in source_names, (name, const)
+        for literal in forbidden:
+            assert literal not in literals, (name, literal)
 
-    vsc_binding = VscKeymap().lookup(parse_key(HOVER_DOC_KEY))
-    assert vsc_binding is not None
-    assert vsc_binding.action == "show_hover_docs"
-    vim_binding = VimKeymap().lookup(parse_key(HOVER_DOC_KEY))
-    assert vim_binding is not None
-    assert vim_binding.action == "show_hover_docs"
+    if keys_owned:
+        keys_tree = ast.parse(
+            (YATE / "keymaps" / "keys.py").read_text(encoding="utf-8")
+        )
+        module_names = {
+            node.target.id
+            for node in keys_tree.body
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+        }
+        for const in keys_owned:
+            assert const in module_names, const
+
+    keymaps: dict[str, Keymap] = {
+        "vsc": _load_keymap_class("vsc.py", "VscKeymap")(),
+        "vim": _load_keymap_class("vim.py", "VimKeymap")(),
+    }
+    for which, spec, action in runtime:
+        binding = keymaps[which].lookup(parse_key(spec))
+        assert binding is not None, (which, spec)
+        assert binding.action == action, (which, spec, action)
+    for which, spec, label in labels:
+        binding = keymaps[which].lookup(parse_key(spec))
+        assert binding is not None, (which, spec)
+        assert binding.key_label == label, (which, spec, label)
+
+
+def test_hover_key_is_shared_and_identical() -> None:
+    """The hover key is named once (keymaps/keys.py) in both keymaps (AC2)."""
+    from yate.keymaps.keys import HOVER_DOC_KEY
+
+    _assert_shared_key_bindings(
+        required={"vsc.py": frozenset({"HOVER_DOC_KEY"}),
+                  "vim.py": frozenset({"HOVER_DOC_KEY"})},
+        forbidden=frozenset({"<f7>"}),
+        runtime=(("vsc", HOVER_DOC_KEY, "show_hover_docs"),
+                 ("vim", HOVER_DOC_KEY, "show_hover_docs")),
+    )
 
 
 def test_lsp_navigation_keys_are_shared_and_identical() -> None:
-    """LSP navigation keys are named once (keymaps/keys.py) in both keymaps.
-
-    AST part: ``vsc.py`` / ``vim.py`` ``build_bindings`` reference their
-    shared constants (vim: ``GOTO_DEF_KEY`` / ``FIND_REFS_KEY`` /
-    ``HOVER_POPUP_KEY``; vsc: ``GOTO_DEF_VSC_KEY`` / ``FIND_REFS_VSC_KEY`` /
-    ``HOVER_POPUP_KEY``) and never spell the raw specs ``"gd"`` / ``"gr"`` /
-    ``"<alt-g>"`` / ``"<alt-r>"`` / ``"<shift-k>"`` literally, so a one-sided
-    key edit fails here.  Runtime part: each keymap resolves its key to the
-    matching navigation / hover action (the vim ``gd`` / ``gr`` rows are
-    help-table entries; the chords dispatch through the ``g`` prefix).
-    """
+    """LSP navigation keys are named once (keymaps/keys.py) in both keymaps."""
     from yate.keymaps.keys import (
-        FIND_REFS_KEY,
-        FIND_REFS_VSC_KEY,
-        GOTO_DEF_KEY,
-        GOTO_DEF_VSC_KEY,
-        HOVER_POPUP_KEY,
-        parse_key,
+        FIND_REFS_KEY, FIND_REFS_VSC_KEY, GOTO_DEF_KEY, GOTO_DEF_VSC_KEY,
+        HOVER_DOC_KEY, HOVER_POPUP_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    required = {
-        "vsc.py": {"GOTO_DEF_VSC_KEY", "FIND_REFS_VSC_KEY", "HOVER_POPUP_KEY"},
-        "vim.py": {"GOTO_DEF_KEY", "FIND_REFS_KEY", "HOVER_POPUP_KEY"},
-    }
-    forbidden = {"gd", "gr", "<alt-g>", "<alt-r>", "<shift-k>"}
-    for name, constants in required.items():
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert constants <= source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert not literals & forbidden, name
-
-    vsc_expect = (
-        (GOTO_DEF_VSC_KEY, "goto_definition"),
-        (FIND_REFS_VSC_KEY, "find_references"),
-        (HOVER_POPUP_KEY, "show_hover_docs"),
+    _assert_shared_key_bindings(
+        required={
+            "vsc.py": frozenset({"GOTO_DEF_VSC_KEY", "FIND_REFS_VSC_KEY", "HOVER_POPUP_KEY"}),
+            "vim.py": frozenset({"GOTO_DEF_KEY", "FIND_REFS_KEY", "HOVER_POPUP_KEY"}),
+        },
+        forbidden=frozenset({"gd", "gr", "<alt-g>", "<alt-r>", "<shift-k>"}),
+        runtime=(
+            ("vsc", GOTO_DEF_VSC_KEY, "goto_definition"),
+            ("vsc", FIND_REFS_VSC_KEY, "find_references"),
+            ("vsc", HOVER_POPUP_KEY, "show_hover_docs"),
+            ("vim", GOTO_DEF_KEY, "goto_definition"),
+            ("vim", FIND_REFS_KEY, "find_references"),
+            ("vim", HOVER_POPUP_KEY, "show_hover_docs"),
+            # Dual-row coexistence: the retained ``<f7>`` and the vim-style
+            # ``K`` each resolve to ``show_hover_docs`` in both tables.
+            ("vsc", HOVER_DOC_KEY, "show_hover_docs"),
+            ("vsc", HOVER_POPUP_KEY, "show_hover_docs"),
+            ("vim", HOVER_DOC_KEY, "show_hover_docs"),
+            ("vim", HOVER_POPUP_KEY, "show_hover_docs"),
+        ),
     )
-    for key, action in vsc_expect:
-        binding = VscKeymap().lookup(parse_key(key))
-        assert binding is not None
-        assert binding.action == action
-    vim_expect = (
-        (GOTO_DEF_KEY, "goto_definition"),
-        (FIND_REFS_KEY, "find_references"),
-        (HOVER_POPUP_KEY, "show_hover_docs"),
-    )
-    for key, action in vim_expect:
-        binding = VimKeymap().lookup(parse_key(key))
-        assert binding is not None
-        assert binding.action == action
-    # Dual-row coexistence: in both keymaps the retained ``<f7>`` and the
-    # vim-style ``K`` each resolve to ``show_hover_docs``.
-    from yate.keymaps.keys import HOVER_DOC_KEY
-
-    for key in (HOVER_DOC_KEY, HOVER_POPUP_KEY):
-        vsc_hover = VscKeymap().lookup(parse_key(key))
-        assert vsc_hover is not None
-        assert vsc_hover.action == "show_hover_docs", key
-        vim_hover = VimKeymap().lookup(parse_key(key))
-        assert vim_hover is not None
-        assert vim_hover.action == "show_hover_docs", key
 
 
 def test_quickfix_keys_are_shared_and_identical() -> None:
-    """Quickfix keys are named once (keymaps/keys.py) in both keymaps.
-
-    AST part: ``vsc.py`` / ``vim.py`` ``build_bindings`` reference all three
-    ``QUICKFIX_*_KEY`` constants and never spell ``"<alt-j>"`` /
-    ``"<alt-k>"`` / ``"<alt-q>"`` literally, so a one-sided key edit fails
-    here.  Runtime part: each raw key resolves to the same action name in
-    both keymaps.
-    """
+    """Quickfix keys are named once (keymaps/keys.py) in both keymaps."""
     from yate.keymaps.keys import (
-        QUICKFIX_NEXT_KEY,
-        QUICKFIX_PANEL_KEY,
-        QUICKFIX_PREV_KEY,
+        QUICKFIX_NEXT_KEY, QUICKFIX_PANEL_KEY, QUICKFIX_PREV_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    required = {
-        "vsc.py": {
-            "QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY",
-        },
-        "vim.py": {
-            "QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY",
-        },
-    }
-    forbidden = {"<alt-j>", "<alt-k>", "<alt-q>"}
-    for name, constants in required.items():
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert constants <= source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert not literals & forbidden, name
-
-    expect = (
-        (QUICKFIX_NEXT_KEY, "quickfix_next"),
-        (QUICKFIX_PREV_KEY, "quickfix_prev"),
-        (QUICKFIX_PANEL_KEY, "quickfix_open"),
+    shared = frozenset({"QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"<alt-j>", "<alt-k>", "<alt-q>"}),
+        runtime=(
+            ("vsc", QUICKFIX_NEXT_KEY, "quickfix_next"),
+            ("vsc", QUICKFIX_PREV_KEY, "quickfix_prev"),
+            ("vsc", QUICKFIX_PANEL_KEY, "quickfix_open"),
+            ("vim", QUICKFIX_NEXT_KEY, "quickfix_next"),
+            ("vim", QUICKFIX_PREV_KEY, "quickfix_prev"),
+            ("vim", QUICKFIX_PANEL_KEY, "quickfix_open"),
+        ),
     )
-    for key, action in expect:
-        vsc_binding = VscKeymap().lookup(key)
-        assert vsc_binding is not None
-        assert vsc_binding.action == action, (key, "vsc")
-        vim_binding = VimKeymap().lookup(key)
-        assert vim_binding is not None
-        assert vim_binding.action == action, (key, "vim")
 
 
 def test_macro_keys_are_shared_and_identical() -> None:
-    """The three macro keys come from shared L0 constants in both keymaps (AC3).
-
-    AST part: ``vsc.py`` / ``vim.py`` reference the three ``MACRO_*_KEY``
-    names inside ``build_bindings`` and never spell ``<f10>`` / ``<f11>`` /
-    ``<f12>`` literally, so a one-sided hardcoded key edit fails here.
-    Runtime part: both keymaps resolve each key to the same action name.
-    """
+    """The three macro keys come from shared L0 constants in both keymaps (AC3)."""
     from yate.keymaps.keys import (
-        MACRO_PLAY_KEY,
-        MACRO_RECORD_KEY,
-        MACRO_REPLAY_LAST_KEY,
-        parse_key,
+        MACRO_PLAY_KEY, MACRO_RECORD_KEY, MACRO_REPLAY_LAST_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    constants = (
-        ("MACRO_RECORD_KEY", MACRO_RECORD_KEY, "macro_record"),
-        ("MACRO_PLAY_KEY", MACRO_PLAY_KEY, "macro_play"),
-        ("MACRO_REPLAY_LAST_KEY", MACRO_REPLAY_LAST_KEY, "macro_replay_last"),
+    shared = frozenset({"MACRO_RECORD_KEY", "MACRO_PLAY_KEY", "MACRO_REPLAY_LAST_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"<f10>", "<f11>", "<f12>", "<f7>"}),
+        runtime=(
+            ("vsc", MACRO_RECORD_KEY, "macro_record"),
+            ("vsc", MACRO_PLAY_KEY, "macro_play"),
+            ("vsc", MACRO_REPLAY_LAST_KEY, "macro_replay_last"),
+            ("vim", MACRO_RECORD_KEY, "macro_record"),
+            ("vim", MACRO_PLAY_KEY, "macro_play"),
+            ("vim", MACRO_REPLAY_LAST_KEY, "macro_replay_last"),
+        ),
     )
-    forbidden = {"<f10>", "<f11>", "<f12>", "<f7>"}
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        for const_name, _spec, _action in constants:
-            assert const_name in source_names, (name, const_name)
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        for literal in forbidden:
-            assert literal not in literals, (name, literal)
-
-    vsc = VscKeymap()
-    vim = VimKeymap()
-    for _const_name, spec, action in constants:
-        raw = parse_key(spec)
-        vsc_binding = vsc.lookup(raw)
-        assert vsc_binding is not None, (spec, "vsc")
-        assert vsc_binding.action == action, (spec, "vsc", vsc_binding.action)
-        vim_binding = vim.lookup(raw)
-        assert vim_binding is not None, (spec, "vim")
-        assert vim_binding.action == action, (spec, "vim", vim_binding.action)
 
 
 def test_soft_wrap_key_is_shared_and_identical() -> None:
-    """The soft-wrap key is named once (keymaps/keys.py) in both keymaps.
+    """The soft-wrap key is named once (keymaps/keys.py) in both keymaps."""
+    from yate.keymaps.keys import SOFT_WRAP_KEY
 
-    AST part: ``vsc.py`` / ``vim.py`` reference ``SOFT_WRAP_KEY`` inside
-    ``build_bindings`` and never spell ``<alt-z>`` or the raw ``\\x1bz``
-    literally, so a one-sided key edit fails here.  Runtime part: both
-    keymaps resolve that key to the ``toggle_soft_wrap`` action.
-    """
-    from yate.keymaps.keys import SOFT_WRAP_KEY, parse_key
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
-
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert "SOFT_WRAP_KEY" in source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert "<alt-z>" not in literals, name
-        assert "\x1bz" not in literals, name
-
-    vsc_binding = VscKeymap().lookup(parse_key(SOFT_WRAP_KEY))
-    assert vsc_binding is not None
-    assert vsc_binding.action == "toggle_soft_wrap"
-    vim_binding = VimKeymap().lookup(parse_key(SOFT_WRAP_KEY))
-    assert vim_binding is not None
-    assert vim_binding.action == "toggle_soft_wrap"
+    _assert_shared_key_bindings(
+        required={"vsc.py": frozenset({"SOFT_WRAP_KEY"}),
+                  "vim.py": frozenset({"SOFT_WRAP_KEY"})},
+        forbidden=frozenset({"<alt-z>", "\x1bz"}),
+        runtime=(("vsc", SOFT_WRAP_KEY, "toggle_soft_wrap"),
+                 ("vim", SOFT_WRAP_KEY, "toggle_soft_wrap")),
+    )
 
 
 def test_jumplist_keys_are_shared_and_identical() -> None:
-    """The jump-list / marks keys come from shared L0 constants (AC4).
-
-    AST part: ``vsc.py`` / ``vim.py`` reference the three constants inside
-    ``build_bindings`` and never spell the notation or the raw CSI/meta
-    bytes literally, so a one-sided hardcoded key edit -- or a raw-byte
-    bypass around the constants -- fails here.  Runtime part: both keymaps
-    resolve each key to the same action name and render the ``<alt-...>``
-    label; ``keys.py`` still owns the three constants at module level.
-    """
+    """The jump-list / marks keys come from shared L0 constants (AC4)."""
     from yate.keymaps.keys import (
-        JUMPLIST_BACK_KEY,
-        JUMPLIST_FORWARD_KEY,
-        MARKS_OVERLAY_KEY,
+        JUMPLIST_BACK_KEY, JUMPLIST_FORWARD_KEY, MARKS_OVERLAY_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    constants = (
-        ("JUMPLIST_BACK_KEY", JUMPLIST_BACK_KEY, "jump_back", "<alt-left>"),
-        ("JUMPLIST_FORWARD_KEY", JUMPLIST_FORWARD_KEY, "jump_forward", "<alt-right>"),
-        ("MARKS_OVERLAY_KEY", MARKS_OVERLAY_KEY, "marks_overlay", "<alt-m>"),
+    shared = frozenset({"JUMPLIST_BACK_KEY", "JUMPLIST_FORWARD_KEY", "MARKS_OVERLAY_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"<alt-left>", "<alt-right>", "<alt-m>",
+                             "\x1b[1;3D", "\x1b[1;3C", "\x1bm"}),
+        runtime=(
+            ("vsc", JUMPLIST_BACK_KEY, "jump_back"),
+            ("vsc", JUMPLIST_FORWARD_KEY, "jump_forward"),
+            ("vsc", MARKS_OVERLAY_KEY, "marks_overlay"),
+            ("vim", JUMPLIST_BACK_KEY, "jump_back"),
+            ("vim", JUMPLIST_FORWARD_KEY, "jump_forward"),
+            ("vim", MARKS_OVERLAY_KEY, "marks_overlay"),
+        ),
+        labels=(
+            ("vsc", JUMPLIST_BACK_KEY, "<alt-left>"),
+            ("vsc", JUMPLIST_FORWARD_KEY, "<alt-right>"),
+            ("vsc", MARKS_OVERLAY_KEY, "<alt-m>"),
+            ("vim", JUMPLIST_BACK_KEY, "<alt-left>"),
+            ("vim", JUMPLIST_FORWARD_KEY, "<alt-right>"),
+            ("vim", MARKS_OVERLAY_KEY, "<alt-m>"),
+        ),
+        keys_owned=shared,
     )
-    forbidden = {
-        "<alt-left>",
-        "<alt-right>",
-        "<alt-m>",
-        "\x1b[1;3D",
-        "\x1b[1;3C",
-        "\x1bm",
-    }
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        for const_name, _raw, _action, _label in constants:
-            assert const_name in source_names, (name, const_name)
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        for literal in forbidden:
-            assert literal not in literals, (name, literal)
-
-    keys_tree = ast.parse(
-        (YATE / "keymaps" / "keys.py").read_text(encoding="utf-8")
-    )
-    module_names = {
-        node.target.id
-        for node in keys_tree.body
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
-    }
-    for const_name, _raw, _action, _label in constants:
-        assert const_name in module_names, const_name
-
-    vsc = VscKeymap()
-    vim = VimKeymap()
-    for _const_name, raw, action, label in constants:
-        vsc_binding = vsc.lookup(raw)
-        assert vsc_binding is not None, (raw, "vsc")
-        assert vsc_binding.action == action, (raw, "vsc", vsc_binding.action)
-        assert vsc_binding.key_label == label, (raw, "vsc", vsc_binding.key_label)
-        vim_binding = vim.lookup(raw)
-        assert vim_binding is not None, (raw, "vim")
-        assert vim_binding.action == action, (raw, "vim", vim_binding.action)
-        assert vim_binding.key_label == label, (raw, "vim", vim_binding.key_label)
 
 
 def test_editor_size_exemption_is_registered() -> None:
@@ -2169,59 +2052,89 @@ def test_editor_size_exemption_is_registered() -> None:
 
 
 def test_toggle_comment_keys_are_shared_and_identical() -> None:
-    """Ctrl+/ and ctrl+shift+/ each have one L0 source in both keymaps.
+    """Ctrl+/ and ctrl+shift+/ each have one L0 source in both keymaps."""
+    from yate.keymaps.keys import TOGGLE_COMMENT_KEY, TOGGLE_KEYMAP_KEY
 
-    AST part: both ``build_bindings`` tables reference
-    :data:`~yate.keymaps.keys.TOGGLE_COMMENT_KEY` and
-    :data:`~yate.keymaps.keys.TOGGLE_KEYMAP_KEY` and never spell the raw
-    ``\\x1f`` byte or the two key specs literally.  ``keys.py`` declares
-    both module-level constants.  Runtime part: both tables resolve the raw
-    key to ``toggle_comment`` and the name-only chord to ``toggle_keymap``.
-    """
-    from yate.keymaps.keys import TOGGLE_COMMENT_KEY, TOGGLE_KEYMAP_KEY, parse_key
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
-
-    keys_tree = ast.parse(
-        (YATE / "keymaps" / "keys.py").read_text(encoding="utf-8")
+    shared = frozenset({"TOGGLE_COMMENT_KEY", "TOGGLE_KEYMAP_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"\x1f", "<ctrl-/>", "ctrl+shift+/", "ctrl+shift+slash"}),
+        runtime=(
+            ("vsc", TOGGLE_COMMENT_KEY, "toggle_comment"),
+            ("vsc", TOGGLE_KEYMAP_KEY, "toggle_keymap"),
+            ("vim", TOGGLE_COMMENT_KEY, "toggle_comment"),
+            ("vim", TOGGLE_KEYMAP_KEY, "toggle_keymap"),
+        ),
+        keys_owned=shared,
     )
-    module_names = {
-        node.target.id
-        for node in keys_tree.body
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
-    }
-    for name in ("TOGGLE_COMMENT_KEY", "TOGGLE_KEYMAP_KEY"):
-        assert name in module_names, name
 
-    forbidden = {"\x1f", "<ctrl-/>", "ctrl+shift+/", "ctrl+shift+slash"}
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
+
+def test_keyguard_helper_discriminates_one_sided_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared skeleton still catches every drift class (M2 negative drill).
+
+    Stub ``keymaps/`` trees replace the module-level ``YATE`` root (the
+    fixture restores it afterwards): a one-sided forbidden literal, a
+    missing shared constant, and a runtime table bound to the wrong action
+    must each fail the helper; the compliant stub must pass.  This pins the
+    converged skeleton's discrimination power (audit IL3XKW M2).
+    """
+    keymaps_dir = tmp_path / "keymaps"
+    keymaps_dir.mkdir()
+    (keymaps_dir / "keys.py").write_text(
+        '"""Stub key constants."""\n\nFOO_KEY: str = "<f9>"\n', encoding="utf-8"
+    )
+    monkeypatch.setattr(sys.modules[__name__], "YATE", tmp_path)
+
+    def stub(which: str, *, refs_const: bool, literal: bool, action: str) -> None:
+        row = (
+            f'KeyBinding(parse_key(FOO_KEY), "{action}", "", "general")'
+            if refs_const
+            else f'KeyBinding(FOO_RAW, "{action}", "", "general")'
         )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert "TOGGLE_COMMENT_KEY" in source_names, name
-        assert "TOGGLE_KEYMAP_KEY" in source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        for literal in forbidden:
-            assert literal not in literals, (name, literal)
+        decoy = ', KeyBinding("<f9>", "decoy", "", "general")' if literal else ""
+        (keymaps_dir / f"{which}.py").write_text(
+            '"""Stub keymap."""\n'
+            "from yate.keymaps.base import KeyBinding, Keymap, parse_key\n"
+            "\n"
+            'FOO_KEY: str = "<f9>"\n'
+            'FOO_RAW: str = "\\x1b[20~"\n'
+            "\n"
+            f"class {which.capitalize()}Keymap(Keymap):\n"
+            "    def build_bindings(self):\n"
+            f"        return [{row}{decoy}]\n",
+            encoding="utf-8",
+        )
 
-    raw = parse_key(TOGGLE_COMMENT_KEY)
-    for keymap in (VscKeymap(), VimKeymap()):
-        comment = keymap.lookup(raw)
-        assert comment is not None
-        assert comment.action == "toggle_comment"
-        toggle = keymap.lookup(TOGGLE_KEYMAP_KEY)
-        assert toggle is not None
-        assert toggle.action == "toggle_keymap"
+    def check() -> None:
+        _assert_shared_key_bindings(
+            required={"vsc.py": frozenset({"FOO_KEY"}), "vim.py": frozenset({"FOO_KEY"})},
+            forbidden=frozenset({"<f9>"}),
+            runtime=(("vsc", "<f9>", "foo_action"), ("vim", "<f9>", "foo_action")),
+            keys_owned=frozenset({"FOO_KEY"}),
+        )
+
+    # One-sided literal: vsc spells the raw spec, the forbidden leg must bite.
+    stub("vsc", refs_const=True, literal=True, action="foo_action")
+    stub("vim", refs_const=True, literal=False, action="foo_action")
+    with pytest.raises(AssertionError):
+        check()
+
+    # Missing shared constant: vim binds its own raw row, the required leg bites.
+    stub("vsc", refs_const=True, literal=False, action="foo_action")
+    stub("vim", refs_const=False, literal=False, action="foo_action")
+    with pytest.raises(AssertionError):
+        check()
+
+    # Runtime drift: both AST legs pass, the table answers with a wrong action.
+    stub("vim", refs_const=True, literal=False, action="wrong_action")
+    with pytest.raises(AssertionError):
+        check()
+
+    # Compliant stub: constants referenced, no literals, lookup hits the action.
+    stub("vim", refs_const=True, literal=False, action="foo_action")
+    check()
 
 
 def test_macro_take_pending_count_is_defined_on_both_keymaps_and_vsc_is_one() -> None:
