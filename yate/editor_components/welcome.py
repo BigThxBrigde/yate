@@ -19,10 +19,7 @@ from yate import __version__
 
 from yate.editor_components import theme
 
-# ``view.py`` imports the private ``_WelcomeRow`` alias for its cache
-# annotation; listing it in ``__all__`` keeps pyright's reportPrivateUsage
-# quiet (same pattern as the wave-a private registry re-exports).
-__all__ = ["WelcomeData", "_WelcomeRow", "render_welcome_row", "welcome_rows"]
+__all__ = ["WelcomeData", "WelcomeRow", "render_welcome_row", "welcome_rows"]
 
 # Welcome-page banner: "YATE" in the ANSI Shadow figlet style
 # (generated with https://patorjk.com/software/taag/, f=ANSI Shadow).
@@ -36,7 +33,7 @@ _WELCOME_BANNER: list[str] = [
 ]
 
 #: One welcome-page row: (text, color, bold, centered) cell tuples.
-_WelcomeRow = list[tuple[str, str | None, bool, bool]]
+WelcomeRow = list[tuple[str, str | None, bool, bool]]
 
 #: Display cap for the recent-sessions / recent-files sections (5 rows each;
 #: ``mru_size`` defaults to 100, so the MRU side must be sliced here).
@@ -61,9 +58,9 @@ class WelcomeData(NamedTuple):
 def welcome_rows(
     t: theme.Theme,
     vim_keys: bool,
-    cache: dict[tuple[str, bool, WelcomeData | None], list[_WelcomeRow]],
+    cache: dict[tuple[str, bool, WelcomeData | None], list[WelcomeRow]],
     data: WelcomeData | None = None,
-) -> list[_WelcomeRow]:
+) -> list[WelcomeRow]:
     """(text, color, bold, centered) tuples per welcome row.
 
     The rows embed theme colors and keymap-dependent hints, so they are
@@ -83,7 +80,7 @@ def welcome_rows(
         return cached
     while len(cache) >= _CACHE_MAX:
         del cache[next(iter(cache))]
-    rows: list[_WelcomeRow] = [
+    rows: list[WelcomeRow] = [
         [],  # row 0: keep the cursor line blank
     ]
     # pad all banner lines to the same width so the per-line centering
@@ -151,7 +148,7 @@ def render_welcome_row(
     gutter_w: int,
     t: theme.Theme,
     vim_keys: bool,
-    cache: dict[tuple[str, bool, WelcomeData | None], list[_WelcomeRow]],
+    cache: dict[tuple[str, bool, WelcomeData | None], list[WelcomeRow]],
     data: WelcomeData | None = None,
 ) -> Strip:
     """Render one welcome page row (gutter stays blank, no cursor)."""

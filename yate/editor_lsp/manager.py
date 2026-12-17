@@ -18,7 +18,7 @@ Wire-format parsing (UTF-16 <-> buffer coordinates, completion item and
 diagnostics payload decoding) lives in :mod:`yate.editor_lsp.parsing`,
 and the didChange send orchestration (Full / incremental wire paths,
 per-uri serialization locks, post-notify state advance) lives in
-:mod:`yate.editor_lsp.sync`; this module keeps the state orchestration
+:mod:`yate.editor_lsp.document_sync`; this module keeps the state orchestration
 and the test-pinned seams (``_unwrap_completion`` / ``_parse_diagnostics``
 forward to it).
 """
@@ -57,7 +57,7 @@ from yate.editor_lsp.navigation import (
 )
 from yate.editor_lsp.parsing import _from_utf16 as _from_utf16
 from yate.editor_lsp.parsing import _to_utf16 as _to_utf16
-from yate.editor_lsp.sync import OpenDocState, dispatch_change
+from yate.editor_lsp.document_sync import OpenDocState, dispatch_change
 
 #: Debounce for didChange (keystrokes coalesce into one notification).
 CHANGE_DEBOUNCE_S: float = 0.25

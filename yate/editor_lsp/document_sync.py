@@ -1,4 +1,6 @@
-"""didChange send orchestration for the LSP manager.
+"""didChange send orchestration for the LSP manager.  Renamed from ``sync.py``
+(audit IL3XKW m3): the name states the LSP ``textDocument`` wire domain and no
+longer collides with the L3 UI dispatcher :mod:`yate.flows.lsp_sync`.
 
 Split out of :mod:`yate.editor_lsp.manager` (F1 blocker-1, same precedent
 as the wave-f ``parsing.py`` extraction): this module owns the two wire

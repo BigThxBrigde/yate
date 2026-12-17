@@ -20,7 +20,7 @@ from typing import Literal
 from rich.text import Text
 
 from yate.editor_components.icons import IconPalette, icon_color, icon_for_path
-from yate.editor_components.theme.themes import Theme
+from yate.editor_components.theme import Theme
 from yate.services.git import GitFileKind
 from yate.services.workspace import Entry, EntryStat, Workspace, human_size
 

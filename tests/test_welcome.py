@@ -17,13 +17,13 @@ from yate.editor_components import theme
 from yate.editor_components.welcome import (
     _WELCOME_BANNER,
     WelcomeData,
-    _WelcomeRow,
+    WelcomeRow,
     render_welcome_row,
     welcome_rows,
 )
 
 
-def _cache() -> dict[tuple[str, bool, WelcomeData | None], list[_WelcomeRow]]:
+def _cache() -> dict[tuple[str, bool, WelcomeData | None], list[WelcomeRow]]:
     """A fresh caller-owned cache, as the host widget keeps per instance."""
     return {}
 
@@ -112,7 +112,7 @@ def _data() -> WelcomeData:
     )
 
 
-def _row_texts(rows: list[_WelcomeRow]) -> list[str]:
+def _row_texts(rows: list[WelcomeRow]) -> list[str]:
     return ["".join(cell[0] for cell in row) for row in rows]
 
 
