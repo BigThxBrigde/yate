@@ -1,6 +1,6 @@
 # plan-a：M2 键位漂移守卫参数化收敛（wave-1）
 
-- 发现来源：IL3XKW M2（[`../arch-audit-il3xkw-source.md`](../arch-audit-il3xkw-source.md)）
+- 发现来源：IL3XKW M2（[`../../reviews/2026-12-18-arch-audit-il3xkw.md`](../../reviews/2026-12-18-arch-audit-il3xkw.md)）
 - 波次：wave-1（与 plan-b ∥ plan-c 并行，文件互不重叠）
 - 性质：纯测试改动，零产品代码、零行为风险
 

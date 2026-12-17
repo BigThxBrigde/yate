@@ -1,6 +1,6 @@
 # arch-audit（IL3XKW 全仓库架构审核修复）总纲
 
-- 来源 issue：Gitee IL3XKW（转录见 [`../arch-audit-il3xkw-source.md`](../arch-audit-il3xkw-source.md)）
+- 来源 issue：Gitee IL3XKW（转录见 [`../../reviews/2026-12-18-arch-audit-il3xkw.md`](../../reviews/2026-12-18-arch-audit-il3xkw.md)）
 - 基线：`master` 23290414；工作分支 `feature/ref-arch-audit`
 - 判定：复杂任务（≥3 文件、跨层 L0-L3、多方案选型、需调研）→ 按 `plan-before-execute.md` §一与 `task-orchestration.md` §二走闭环，子计划拆分落盘本目录。
 
