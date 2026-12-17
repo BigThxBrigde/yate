@@ -418,7 +418,10 @@ flowchart TD
 1258 lines（`notify_edit` 的 double-insurance 全文比对改为廉价门：
 pending 脏区间直接布防去抖、跳过 O(全文) 行快照，区间被渲染消费后才
 回退精确比对），维持豁免；2026-12-16 any-elimination pr-review M1 把
-`_unwrap_completion` 悬挂式签名改为规范多行，复测 1259 行，维持豁免）、
+`_unwrap_completion` 悬挂式签名改为规范多行，复测 1259 行，维持豁免；
+2026-12-16 fix-smoke-worker-teardown 在 `ensure_client` /
+`on_document_shown` / `notify_edit` 增加 `_shutting_down` 早退门控
+（拆解后拒绝新客户端裸任务与去抖句柄），复测 1275 行，维持豁免）、
 `editor.py`（2026-11-12 宏录制与回放 wave-3 接线登记：新增
 `MacroFlows` 类属性注解 / `_build_macro_flows` 工厂接线 / StatusBar
 `recording_label` 回调 / 组装顺序注释后，`splitlines()` 实测 807 行
@@ -468,8 +471,8 @@ memo 化，渲染行只做集合成员查询））、
    | `editor_components/view.py` | 977 |
    | `editor_core/buffer.py` | 1565 |
    | `editor_syntax/langdefs.py` | 841 |
-   | `editor_lsp/manager.py` | 1259 |
-   | `editor.py` | 1055 |
+   | `editor_lsp/manager.py` | 1275 |
+   | `editor.py` | 1060 |
    | `commands.py` | 889 |
 
    - 2026-12-16 file-watcher wave-3 plan-d re-measure 1055 lines
@@ -479,6 +482,17 @@ memo 化，渲染行只做集合成员查询））、
      889 lines：`file_watch` / `file_watch_interval` 两个 `:set` applier +
      `:reload` 命令登记；与 `tests/test_architecture.py` 的
      `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
+   - 2026-12-16 fix-smoke-worker-teardown re-measure 1275 / 1013 splitlines
+     (`editor_lsp/manager.py`: `_shutting_down` early-return gates in
+     `ensure_client` / `on_document_shown` / `notify_edit`;
+     `editor.py`: `on_unmount` flips `_mounted` first so every flow-side
+     gate is live during teardown; 与 `tests/test_architecture.py` 的
+     `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
+   - 2026-12-16 master merge re-measure after both features landed:
+     `editor.py` 1060 lines (file-watcher 1055 plus 5 lines from the
+     `_mounted` flip in `on_unmount`), `editor_lsp/manager.py` 1275 lines,
+     `commands.py` 889 lines; `SIZE_EXEMPT_LINE_COUNTS` synced to these
+     measured values.
    - 2026-12-11 multi-dim-review wave-3 re-measure 971 splitlines
      (`view.py`: `_WELCOME_SNAPSHOT_INTERVAL` named constant replacing the
      1 Hz literal, so the real-sleep test can monkeypatch it to 0;

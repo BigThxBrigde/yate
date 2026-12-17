@@ -363,6 +363,12 @@ class LspManager:
         """Start (once) and return the client for *doc*, or None on failure."""
         if doc.path is None:
             return None
+        if self._shutting_down:
+            # Teardown: refuse new client starts.  A worker body reaching
+            # here after shutdown_all() would otherwise spawn a bare
+            # _start_client task that the app-level drain snapshot misses
+            # and that dies pending when the loop closes.
+            return None
         config = self.config_for(doc.filetype)
         if config is None:
             return None
@@ -423,6 +429,10 @@ class LspManager:
     async def on_document_shown(self, doc: Document) -> None:
         """Open *doc* on its server when it becomes the active document."""
         if doc.path is None:
+            return
+        if self._shutting_down:
+            # Teardown: skip the URI canonicalization and the _opening
+            # bookkeeping entirely -- no client will ever serve this open.
             return
         uri = self._uri(doc)
         if uri in self._open or uri in self._opening:
@@ -537,6 +547,12 @@ class LspManager:
         uri = self._uri(doc)
         state = self._open.get(uri)
         if state is None:
+            return
+        if self._shutting_down:
+            # Teardown: do not arm a fresh bare call_later handle.  asyncio
+            # task cleanup cannot cancel TimerHandles, so the handle would
+            # still fire inside the event-loop shutdown windows where the
+            # flush callback itself cannot rely on the drain having run.
             return
         # O(1) gate: an equal content_version proves the lines cannot have
         # changed, so skip the O(document) row snapshot on this keystroke.

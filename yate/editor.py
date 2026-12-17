@@ -486,6 +486,11 @@ class Editor:
 
     async def on_unmount(self) -> None:
         """Tear the extension hooks, terminal and LSP services down in order."""
+        # Flip the mounted flag before anything tears down: every
+        # ``self._mounted()`` gate (git repaint, shell output echo,
+        # completion popup refresh) must go inert for the rest of the
+        # teardown, and no flow may treat the editor as live again.
+        self._mounted = False
         # Git polling goes first: stop the interval timer before the event
         # hooks are unsubscribed, so a racing tick cannot spawn onto the
         # teardown path (in-flight workers die with the App lifecycle).
