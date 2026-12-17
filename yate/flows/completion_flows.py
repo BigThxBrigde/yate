@@ -22,7 +22,7 @@ from yate.editor_components.commandline import PromptBar
 from yate.editor_components.completion import CompletionPopup, buffer_completions
 from yate.editor_components.panes import PaneManager
 from yate.editor_components.view import EditorView
-from yate.flows import SpawnFn, StateQuery
+from yate.flows import SpawnFn, StateQuery, arm_debounce, cancel_debounce
 from yate.keymaps.registry import KeymapSet
 from yate.keymaps.vim import VimKeymap, VimMode
 from yate.logs import tracing
@@ -67,8 +67,6 @@ class CompletionFlows:
         readonly_notice: Callable[[], None],
         has_modal_screen: StateQuery,
     ) -> None:
-        # Bound ``App.run_worker``: the background-work verb injected by the
-        # editor (this module never holds the App handle itself).
         self._spawn = spawn
         self.session = session
         self.lsp = lsp
@@ -142,12 +140,8 @@ class CompletionFlows:
         # re-arms queries dropped by close().
         self._dismissed = False
         self._scheduled_open = self.popup.is_open
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
-        loop = asyncio.get_running_loop()
-        self._timer = loop.call_later(
-            self._DEBOUNCE_S, self.request, False, trigger_ch
+        self._timer = arm_debounce(
+            self._timer, self._DEBOUNCE_S, partial(self.request, False, trigger_ch)
         )
 
     def request(self, manual: bool = True, trigger_ch: str | None = None) -> None:
@@ -160,9 +154,7 @@ class CompletionFlows:
         # just drop the handle: otherwise the pending query still fires
         # after the debounce delay and re-runs the (possibly cross-process)
         # LSP query a second time.
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
+        cancel_debounce(self._timer)
         self._timer = None
         popup = self.popup
         if not manual:

@@ -81,8 +81,6 @@ class DocumentFlows:
         startup_readonly: bool,
         open_hex_view: Callable[[Path], None] | None = None,
     ) -> None:
-        # Bound ``App.run_worker``: the background-work verb injected by the
-        # editor (this module never holds the App handle itself).
         self._spawn = spawn
         self.session = session
         self.workspace = workspace

@@ -14,7 +14,7 @@ from collections.abc import Callable
 
 from yate.editor_components.commandline import PromptBar
 from yate.editor_components.panes import PaneManager
-from yate.flows import MessageFn
+from yate.flows import MessageFn, arm_debounce, cancel_debounce
 from yate.session import EditorSession
 
 #: Idle delay after the last keystroke before the debounced full-document
@@ -77,9 +77,8 @@ class PromptFlows:
         if not text:
             self._apply_live_search(text)
             return
-        loop = asyncio.get_running_loop()
-        self._live_timer = loop.call_later(
-            LIVE_SEARCH_DEBOUNCE_S, self._flush_live_search
+        self._live_timer = arm_debounce(
+            self._live_timer, LIVE_SEARCH_DEBOUNCE_S, self._flush_live_search
         )
 
     def _flush_live_search(self) -> None:
@@ -103,10 +102,8 @@ class PromptFlows:
 
     def cancel_live_search(self) -> None:
         """Drop a pending debounced sweep (prompt re-open / close / cancel)."""
-        timer = self._live_timer
-        if timer is not None:
-            timer.cancel()
-            self._live_timer = None
+        cancel_debounce(self._live_timer)
+        self._live_timer = None
 
     def _submit_search(self, text: str, forward: bool) -> None:
         # Enter before the debounce fired: flush the newest query once so

@@ -35,7 +35,7 @@ from yate.editor_lsp.navigation import (
 )
 from yate.editor_lsp.parsing import _from_utf16
 from yate.editor_lsp.protocol import uri_file_name, uri_to_path
-from yate.flows import MessageFn, SetQuickFixFn, SpawnFn
+from yate.flows import MessageFn, SetQuickFixFn, SpawnFn, StaleToken
 from yate.logs import tracing
 from yate.session import EditorSession, QuickFixEntry
 
@@ -122,8 +122,6 @@ class LspNavigationFlows:
         has_modal_screen: Callable[[], bool],
         set_quickfix: SetQuickFixFn,
     ) -> None:
-        # Bound ``App.run_worker``: the background-work verb injected by the
-        # editor (this module never holds the App handle itself).
         self._spawn = spawn
         self._lsp = lsp
         self._session = session
@@ -136,7 +134,7 @@ class LspNavigationFlows:
         self._prompt = prompt
         self._has_modal_screen = has_modal_screen
         # Invalidates every in-flight result issued before it.
-        self._token: int = 0
+        self._stale_token: StaleToken = StaleToken()
         self._doc_path: str | None = None
         # Quickfix publisher (quickfix-nav wave d): receives
         # (provider, entries, label) batches for the ``references`` slice.
@@ -435,8 +433,7 @@ class LspNavigationFlows:
         doc = self._session.doc
         buf = doc.buffer
         self._doc_path = str(doc.path) if doc.path is not None else None
-        self._token += 1
-        return doc, (buf.row, buf.col), self._token
+        return doc, (buf.row, buf.col), self._stale_token.bump()
 
     def _stale(self, doc: Document, pos: Pos, token: int) -> bool:
         """True when the reply no longer matches what the user sees.
@@ -447,7 +444,7 @@ class LspNavigationFlows:
         """
         path_now = str(doc.path) if doc.path is not None else None
         if (
-            token != self._token
+            self._stale_token.is_stale(token)
             or self._session.doc is not doc
             or path_now != self._doc_path
         ):

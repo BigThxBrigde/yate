@@ -318,6 +318,13 @@ def _manage_extensions(args: argparse.Namespace) -> int:
 
     Runs without loading any configuration.  Reports go to stdout, failures
     to stderr; the exit code reflects whether any operation failed.
+
+    Division of labour (audit IL3XKW m6): install / uninstall / list are the
+    product install surface -- what an end user does with a finished
+    ``.yxp``.  Authoring (create / pack / verify) lives in the dev tool
+    surface, ``python -m tools.yxp``.  Both sides share the
+    :mod:`yate.services.yxp` primitives, so the validation semantics must
+    never fork between the two CLIs.
     """
     from yate.services import yxp  # pylint: disable=import-outside-toplevel
 

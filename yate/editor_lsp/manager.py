@@ -564,8 +564,8 @@ class LspManager:
         # since the last highlight consume -- arm the debounce without the
         # O(document) snapshot.  Only when a render already consumed the
         # range do we fall back to the exact compare; a false-positive arm
-        # (edit then undo) is harmless because _flush_change re-compares
-        # and sends nothing.
+        # (edit then undo) is harmless: _flush_change re-compares and sends
+        # nothing.  loop.call_later by design (L0; flows helpers are L3).
         if (
             doc.buffer.dirty_range is None
             and tuple(doc.buffer.lines) == state.last_synced_lines

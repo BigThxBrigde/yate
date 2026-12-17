@@ -20,7 +20,7 @@ from yate.editor_components.panes import PaneManager
 from yate.editor_core import Document
 from yate.editor_core.buffer import Pos
 from yate.editor_lsp.manager import LspManager
-from yate.flows import SpawnFn
+from yate.flows import SpawnFn, arm_debounce, cancel_debounce
 from yate.logs import tracing
 from yate.session import EditorSession
 
@@ -43,8 +43,6 @@ class HoverFlows:
         popup: HoverPopup,
         has_modal_screen: Callable[[], bool],
     ) -> None:
-        # Bound ``App.run_worker``: the background-work verb injected by the
-        # editor (this module never holds the App handle itself).
         self._spawn = spawn
         self._lsp = lsp
         self._session = session
@@ -97,12 +95,8 @@ class HoverFlows:
             # No stale card while the new debounce runs; a card that is
             # already closed is left untouched (no spurious close/flash).
             self._popup.close()
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
-        loop = asyncio.get_running_loop()
-        self._timer = loop.call_later(
-            HOVER_DEBOUNCE_S, self._schedule_mouse, pos
+        self._timer = arm_debounce(
+            self._timer, HOVER_DEBOUNCE_S, lambda: self._schedule_mouse(pos)
         )
 
     def dismiss(self) -> None:
@@ -112,10 +106,8 @@ class HoverFlows:
         the card is actually open.  Idempotent; never writes to the message
         or status bar (AC5).
         """
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
-            self._timer = None
+        cancel_debounce(self._timer)
+        self._timer = None
         self._token += 1
         if self._popup.is_open:
             self._popup.close()
@@ -141,10 +133,8 @@ class HoverFlows:
         if not self._lsp.supports(doc):
             self.dismiss()
             return
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
-            self._timer = None
+        cancel_debounce(self._timer)
+        self._timer = None
         # These four fields are the snapshot _stale() compares against.
         self._doc_path = str(doc.path) if doc.path is not None else None
         self._source = source

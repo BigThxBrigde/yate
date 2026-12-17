@@ -107,8 +107,6 @@ class WindowFlows:
         after_pane_focus: Callable[[], None],
         explorer_focused: StateQuery,
     ) -> None:
-        # Bound ``App.run_worker``: the background-work verb injected by the
-        # editor (this module never holds the App handle itself).
         self._spawn = spawn
         self.session = session
         self.panes = panes
