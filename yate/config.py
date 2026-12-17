@@ -305,9 +305,9 @@ class OptionSpec:
     ``rc_visible`` marks options yaterc recognizes; ``settable`` marks options
     exposed on ``:set``.  ``domain`` is the one place where legal values live.
     ``kind`` selects the native/parse strategies; ``bool`` uses the shared
-    :func:`parse_bool` spellings.  ``invalid_message`` is the ``:set`` warning,
-    ``invalid_message_fmt`` the yaterc template, and ``summary`` the usage
-    fragment.
+    :func:`parse_bool` spellings.  ``invalid_message_fmt`` is the yaterc
+    template and the single source of the ``:set`` warning (derived
+    :attr:`invalid_message`), ``summary`` the usage fragment.
     """
 
     name: str
@@ -316,12 +316,24 @@ class OptionSpec:
     settable: bool
     kind: Literal["enum", "int", "bool", "text", "any_text"]
     domain: Domain
-    invalid_message: str
     invalid_message_fmt: str
     summary: str
     set_text_any: bool = False
     native_strip: bool = False
     invalid_message_fmt_empty: str = ""
+
+    #: ``value_source`` names a dynamic candidate provider the command layer
+    #: resolves (``"theme"`` / ``"filetype"`` / ``"bool"``); ``""`` = static
+    #: ``domain`` only.  ``dedicated`` marks a dict/list option whose value
+    #: validation lives in a dedicated yaterc extractor -- the name still
+    #: lands in ``KNOWN_OPTIONS`` from the table (no manual tail).
+    value_source: str = ""
+    dedicated: bool = False
+
+    @property
+    def invalid_message(self) -> str:
+        """The ``:set`` warning: the yaterc template minus its ``got`` tail."""
+        return self.invalid_message_fmt.removesuffix(", got {value!r}")
 
     def validate_native(self, value: object) -> object | None:
         """Return *value* when legal for yaterc, else ``None``.
@@ -395,7 +407,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="enum",
         domain=VALID_KEYMAPS,
-        invalid_message="keymap must be vsc or vim",
         invalid_message_fmt="keymap must be one of ('vsc', 'vim'), got {value!r}",
         summary="keymap=vsc|vim",
     ),
@@ -406,7 +417,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=False,
         kind="enum",
         domain=VALID_KEY_PROTOCOLS,
-        invalid_message="key_protocol must be one of ('auto', 'legacy')",
         invalid_message_fmt="key_protocol must be one of ('auto', 'legacy'), "
         "got {value!r}",
         summary="",
@@ -418,9 +428,9 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="text",
         domain=None,
-        invalid_message="theme must be a non-empty name",
         invalid_message_fmt="theme must be a non-empty string, got {value!r}",
         summary="theme=mocha",
+        value_source="theme",
     ),
     OptionSpec(
         name="tab_width",
@@ -429,7 +439,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=False,
         kind="int",
         domain=(1, 16),
-        invalid_message="tab_width must be an integer between 1 and 16",
         invalid_message_fmt="tab_width must be an integer between 1 and 16, "
         "got {value!r}",
         summary="",
@@ -441,7 +450,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=False,
         kind="bool",
         domain=None,
-        invalid_message="use_spaces must be True or False",
         invalid_message_fmt="use_spaces must be True or False, got {value!r}",
         summary="",
     ),
@@ -452,7 +460,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="text",
         domain=None,
-        invalid_message="shell must be a command string",
         invalid_message_fmt="shell must be a non-empty string, got {value!r}",
         summary="shell=powershell",
         set_text_any=True,
@@ -465,7 +472,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="int",
         domain=(3, 40),
-        invalid_message="terminal_height must be an integer between 3 and 40",
         invalid_message_fmt="terminal_height must be an integer between 3 and "
         "40, got {value!r}",
         summary="terminal_height=12",
@@ -477,9 +483,9 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="any_text",
         domain=None,
-        invalid_message="filetype must be a filetype name",
-        invalid_message_fmt="",
+        invalid_message_fmt="filetype must be a filetype name, got {value!r}",
         summary="filetype=py (auto = detect)",
+        value_source="filetype",
     ),
     OptionSpec(
         name="show_hidden",
@@ -488,7 +494,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="show_hidden must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="show_hidden must be True or False, got {value!r}",
         summary="show_hidden=on|off",
     ),
@@ -499,9 +504,10 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="readonly must be true|false (on/off/1/0/yes/no accepted)",
-        invalid_message_fmt="",
+        invalid_message_fmt="readonly must be true|false "
+        "(on/off/1/0/yes/no accepted), got {value!r}",
         summary="readonly=true|false",
+        value_source="bool",
     ),
     OptionSpec(
         name="support_mouse",
@@ -510,7 +516,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="support_mouse must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="support_mouse must be True or False, got {value!r}",
         summary="support_mouse=on|off",
     ),
@@ -521,7 +526,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="which_key must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="which_key must be True or False, got {value!r}",
         summary="which_key=on|off",
     ),
@@ -532,7 +536,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="which_key_auto must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="which_key_auto must be True or False, got {value!r}",
         summary="which_key_auto=on|off",
     ),
@@ -543,7 +546,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="wrap must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="wrap must be True or False, got {value!r}",
         summary="wrap=on|off",
     ),
@@ -554,7 +556,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="git_enable must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="git_enable must be True or False, got {value!r}",
         summary="git_enable=on|off",
     ),
@@ -565,7 +566,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="int",
         domain=(1, 300),
-        invalid_message="git_poll_interval must be an integer between 1 and 300",
         invalid_message_fmt="git_poll_interval must be an integer between 1 and "
         "300, got {value!r}",
         summary="git_poll_interval=3",
@@ -577,7 +577,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="file_watch must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="file_watch must be True or False, got {value!r}",
         summary="file_watch=on|off",
     ),
@@ -588,7 +587,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="int",
         domain=(1, 300),
-        invalid_message="file_watch_interval must be an integer between 1 and 300",
         invalid_message_fmt="file_watch_interval must be an integer between 1 and "
         "300, got {value!r}",
         summary="file_watch_interval=2",
@@ -600,7 +598,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="session_persist must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="session_persist must be True or False, got {value!r}",
         summary="session_persist=on|off",
     ),
@@ -611,7 +608,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="bool",
         domain=None,
-        invalid_message="session_restore must be on|off (true/false/1/0/yes/no accepted)",
         invalid_message_fmt="session_restore must be True or False, got {value!r}",
         summary="session_restore=on|off",
     ),
@@ -622,7 +618,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=True,
         kind="int",
         domain=(0, 500),
-        invalid_message="mru_size must be an integer between 0 and 500",
         invalid_message_fmt="mru_size must be an integer between 0 and 500, got {value!r}",
         summary="mru_size=100",
     ),
@@ -633,7 +628,6 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=False,
         kind="bool",
         domain=None,
-        invalid_message="yate_trace must be True or False",
         invalid_message_fmt="yate_trace must be True or False, got {value!r}",
         summary="",
     ),
@@ -644,21 +638,35 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         settable=False,
         kind="enum",
         domain=VALID_TRACE_LEVELS,
-        invalid_message="yate_trace_level must be a valid level name",
         invalid_message_fmt=f"yate_trace_level must be one of {VALID_TRACE_LEVELS}, "
         "got {value!r}",
         invalid_message_fmt_empty="yate_trace_level must be a non-empty string, "
         "got {value!r}",
         summary="",
     ),
+    # ``large_file`` is a dict option whose validation lives in a dedicated
+    # yaterc extractor: ``dedicated`` keeps it out of the generic loop, and
+    # ``kind`` is a placeholder (never parsed) so the Literal set stays closed.
+    OptionSpec(
+        name="large_file",
+        aliases=(),
+        rc_visible=True,
+        settable=False,
+        kind="text",
+        domain=None,
+        invalid_message_fmt="",
+        summary="",
+        dedicated=True,
+    ),
 )
 
 #: Recognized option variables in a yaterc file (public: the loader in
-#: :mod:`yate.yaterc` consumes it).  ``large_file`` is a dict option handled
-#: by a dedicated extractor; only its name is listed here.
+#: :mod:`yate.yaterc` consumes it).  Dict/list options such as ``large_file``
+#: carry :attr:`OptionSpec.dedicated`: only their name lands here from the
+#: table while the value validation stays in the dedicated extractor.
 KNOWN_OPTIONS: tuple[str, ...] = tuple(
     spec.name for spec in OPTION_SPECS if spec.rc_visible
-) + ("large_file",)
+)
 
 #: The ``:set`` view of :data:`OPTION_SPECS`: commands._set dispatches through
 #: it and the arg completer derives its candidates from it.  Order fixes the

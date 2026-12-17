@@ -473,8 +473,13 @@ memo 化，渲染行只做集合成员查询））、
    | `editor_syntax/langdefs.py` | 841 |
    | `editor_lsp/manager.py` | 1275 |
    | `editor.py` | 1060 |
-   | `commands.py` | 889 |
+   | `commands.py` | 897 |
 
+   - 2026-12-18 arch-audit wave-1 plan-b re-measure 897 lines
+     (`commands.py`: `_FILETYPE_KEYS` removed, `_set_value_source` table
+     lookup added, `:set` completer dynamic branches now dispatch through
+     the spec-declared `value_source`; 与 `tests/test_architecture.py` 的
+     `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
    - 2026-12-16 file-watcher wave-3 plan-d re-measure 1055 lines
      (`editor.py`: `file_watch_flows` 类属性注解 / `_build_file_watch_flows`
      工厂 / 组装顺序注释 / `on_mount` timer 武装 / `on_unmount` teardown /

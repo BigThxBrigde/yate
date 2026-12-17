@@ -464,7 +464,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1275,
     "editor.py": 1060,
-    "commands.py": 889,
+    "commands.py": 897,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
@@ -2272,6 +2272,7 @@ def test_option_definitions_have_single_source() -> None:
     end = loader_src.index("\n\ndef _", start + 1)
     body = loader_src[start:end]
     assert "OPTION_SPECS" in body
+    assert "spec.dedicated" in body
     assert "3 <= terminal_height" not in body
     assert "isinstance(tab_width" not in body
     assert "must be an integer between" not in body
@@ -2282,6 +2283,8 @@ def test_option_definitions_have_single_source() -> None:
     body = commands_src[start:end]
     assert "set_option_value_candidates" in body
     assert "(\"vsc\", \"vim\")" not in body
+    assert "_FILETYPE_KEYS" not in commands_src
+    assert 'invalid_message="' not in config_src
 
 
 #: Frozen registry of the ``Any`` type positions that survive the

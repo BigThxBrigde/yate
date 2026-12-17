@@ -198,7 +198,7 @@ def test_set_support_mouse_invalid_value_reports() -> None:
 
     entry.func("support_mouse=maybe")
     assert any(
-        "support_mouse must be on|off" in text for text, _ in editor.notes
+        "support_mouse must be True or False" in text for text, _ in editor.notes
     )
     assert editor.config.support_mouse is True
 
@@ -232,7 +232,7 @@ def test_set_which_key_invalid_value_reports() -> None:
 
     entry.func("which_key=maybe")
     assert any(
-        "which_key must be on|off" in text for text, _ in editor.notes
+        "which_key must be True or False" in text for text, _ in editor.notes
     )
     assert editor.config.which_key is True
     assert editor.whichkey.clears == 0
@@ -268,7 +268,7 @@ def test_set_which_key_auto_invalid_value_reports() -> None:
 
     entry.func("which_key_auto=maybe")
     assert any(
-        "which_key_auto must be on|off" in text for text, _ in editor.notes
+        "which_key_auto must be True or False" in text for text, _ in editor.notes
     )
     assert editor.config.which_key_auto is True
     assert editor.refresh_calls == 0
@@ -301,7 +301,7 @@ def test_set_wrap_invalid_value_reports() -> None:
     assert entry is not None
 
     entry.func("wrap=maybe")
-    assert any("wrap must be on|off" in text for text, _ in editor.notes)
+    assert any("wrap must be True or False" in text for text, _ in editor.notes)
     assert editor.config.wrap is False
     assert editor.soft_wrap_calls == []
 
@@ -376,7 +376,7 @@ def test_set_session_persist_invalid_value_warns() -> None:
     assert entry is not None
 
     entry.func("session_persist=maybe")
-    assert any("must be on|off" in text for text, _ in editor.notes)
+    assert any("session_persist must be True or False" in text for text, _ in editor.notes)
     assert editor.config.session_persist is True
 
 
