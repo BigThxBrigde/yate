@@ -157,3 +157,60 @@ def test_teardown_emits_no_pending_worker_or_contextvar_error(
     stderr = capsys.readouterr().err
     assert "Task was destroyed but it is pending" not in stderr
     assert "was created in a different Context" not in stderr
+
+
+def test_run_worker_never_starts_after_shutdown_begins() -> None:
+    """A worker spawned once teardown began is registered but never started.
+
+    The spawn gate (``YateApp.run_worker`` flipping to ``start=False``) is
+    what keeps a late debounced spawn from creating a task that would be
+    missed by the drain snapshot and die pending at loop close.
+    """
+
+    async def pending_work() -> None:
+        await asyncio.Event().wait()
+
+    async def scenario() -> None:
+        app = YateApp()
+        async with app.run_test(size=(100, 30)) as pilot:
+            live = app.run_worker(
+                pending_work, group="lsp-sync", exit_on_error=False,
+            )
+            await pilot.pause()
+            live_task = cast(asyncio.Task[None] | None, getattr(live, "_task"))
+            assert live_task is not None
+            app._shutdown_started = True
+            frozen = app.run_worker(
+                pending_work, group="lsp-sync", exit_on_error=False,
+            )
+            assert getattr(frozen, "_task") is None
+
+    asyncio.run(scenario())
+
+
+def test_on_unmount_flags_shutdown_before_editor_teardown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Both teardown flags flip before the editor teardown chain begins.
+
+    ``YateApp.on_unmount`` sets ``_shutdown_started`` and the editor flips
+    ``_mounted`` before any teardown step runs, so every flow-side gate
+    (git repaints, completion queries, LSP spawn sites) is already inert.
+    """
+
+    async def scenario() -> None:
+        app = YateApp()
+        async with app.run_test(size=(100, 30)) as pilot:
+            await pilot.pause()
+            editor = app.editor
+            observed: list[tuple[bool, bool]] = []
+
+            async def spy_shutdown() -> None:
+                observed.append((app._shutdown_started, editor.mounted))
+
+            monkeypatch.setattr(editor.lsp, "shutdown_all", spy_shutdown)
+            await app.on_unmount()
+            assert observed
+            assert all(entry == (True, False) for entry in observed)
+
+    asyncio.run(scenario())

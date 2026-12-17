@@ -430,7 +430,11 @@ MAX_SOURCE_LINES: int = 800
 #: commands plus two ``:set`` appliers pushed it past the threshold; the
 #: built-in ``:`` command registry is one duty -- closures + ``reg``
 #: declarations, and splitting the table would break the R7 single-table
-#: shape).
+#: shape).  2026-12-16 fix-smoke-worker-teardown re-measure:
+#: ``editor_lsp/manager.py`` 1275 lines (teardown spawn gates: early
+#: returns in ``ensure_client`` / ``on_document_shown`` / ``notify_edit``),
+#: ``editor.py`` 1013 lines (``on_unmount`` flips ``_mounted`` first so
+#: every flow-side gate is live during teardown).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -452,8 +456,8 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_components/view.py": 977,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
-    "editor_lsp/manager.py": 1259,
-    "editor.py": 1008,
+    "editor_lsp/manager.py": 1275,
+    "editor.py": 1013,
     "commands.py": 870,
 }
 
