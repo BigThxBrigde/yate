@@ -20,7 +20,7 @@ from yate.editor_components.panes import PaneManager
 from yate.editor_core import Document
 from yate.editor_core.buffer import Pos
 from yate.editor_lsp.manager import LspManager
-from yate.flows import SpawnFn, arm_debounce, cancel_debounce
+from yate.flows import SpawnFn, StaleToken, arm_debounce, cancel_debounce
 from yate.logs import tracing
 from yate.session import EditorSession
 
@@ -51,7 +51,7 @@ class HoverFlows:
         self._has_modal_screen = has_modal_screen
         self._timer: asyncio.TimerHandle | None = None
         # Invalidates every in-flight result issued before it (plan g D6).
-        self._token: int = 0
+        self._stale_token: StaleToken = StaleToken()
         self._source: str = ""
         self._target: Pos | None = None
         self._doc_path: str | None = None
@@ -89,7 +89,7 @@ class HoverFlows:
             # Snapshot the new target and bump the token right away: an
             # in-flight reply for the old position must not pass _stale()
             # while the debounce timer for the new one is still armed.
-            self._token += 1
+            self._stale_token.bump()
             self._target = pos
         if self._popup.is_open:
             # No stale card while the new debounce runs; a card that is
@@ -108,7 +108,7 @@ class HoverFlows:
         """
         cancel_debounce(self._timer)
         self._timer = None
-        self._token += 1
+        self._stale_token.bump()
         if self._popup.is_open:
             self._popup.close()
 
@@ -139,8 +139,7 @@ class HoverFlows:
         self._doc_path = str(doc.path) if doc.path is not None else None
         self._source = source
         self._target = pos
-        self._token += 1
-        token = self._token
+        token = self._stale_token.bump()
         self._spawn(
             # the coroutine *function*: an eager coroutine would leak if the
             # worker never starts
@@ -185,7 +184,7 @@ class HoverFlows:
         """
         path_now = str(doc.path) if doc.path is not None else None
         if (
-            token != self._token
+            self._stale_token.is_stale(token)
             or self._session.doc is not doc
             or path_now != self._doc_path
             or not self._popup.is_mounted
