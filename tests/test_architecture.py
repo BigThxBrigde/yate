@@ -118,9 +118,6 @@ from pathlib import Path
 
 import pytest
 
-from yate.keymaps.base import Keymap
-from yate.keymaps.keys import parse_key
-
 PROJECT: Path = Path(__file__).resolve().parent.parent
 YATE: Path = PROJECT / "yate"
 RULES: Path = PROJECT / ".trae" / "rules" / "architecture-boundaries.md"
@@ -294,22 +291,26 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
 #: ``git_flows.py`` / ``file_watch_flows.py`` never entered either list).
 UI_FROZEN_REPAYMENT: dict[str, str] = {
     "flows/window_flows.py": (
-        "repay with plan-h seams: PaneManager/PromptBar appear only as "
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): PaneManager/PromptBar appear only as "
         "injected-collaborator annotations; replace them with the callable "
         "verbs editor.py already passes in and drop both widget imports"
     ),
     "flows/completion_flows.py": (
         "by design the completion UI orchestrator, but repay partially: "
         "buffer_completions is a pure text helper that moves to L0/L1, and "
-        "popup/view handles become injected verbs (plan-h follow-up)"
+        "popup/view handles become injected verbs in a follow-up wave "
+        "(plan-h landed without touching this key)"
     ),
     "flows/hover_flows.py": (
-        "repay with plan-h seams: HoverPopup arrives as an injected "
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): HoverPopup arrives as an injected "
         "annotation only; show/hide/position verbs injected by editor.py "
         "replace the widget import"
     ),
     "flows/lsp_sync.py": (
-        "repay with plan-h seams: status_bar/prompt/panes are annotation-only "
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): status_bar/prompt/panes are annotation-only "
         "injected collaborators; route the updates through the callable "
         "verbs editor.py owns and drop the three widget imports"
     ),
@@ -328,12 +329,14 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "its domain); exit = none, reviewed per wave"
     ),
     "flows/navigation_flows.py": (
-        "repay with plan-h seams: marks/jumps row widgets are constructed "
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): marks/jumps row widgets are constructed "
         "here; move the row models to L1 session data and the screens "
         "behind an injected factory verb, keeping only data imports"
     ),
     "flows/prompt_flows.py": (
-        "repay with plan-h seams: PromptBar/PaneManager are annotation-only "
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): PromptBar/PaneManager are annotation-only "
         "injected collaborators; the prompt verbs already flow through "
         "editor.py, so the widget imports can be dropped"
     ),
@@ -1973,13 +1976,18 @@ def _keymap_binding_literals(fn: ast.FunctionDef) -> tuple[set[str], set[str]]:
     return names, literals
 
 
-def _load_keymap_class(file_name: str, class_name: str) -> type[Keymap]:
+def _load_keymap_class(file_name: str, class_name: str):
     """Execute ``keymaps/<file_name>`` from the located root, return its class.
 
     Loading through the module-level ``YATE`` instead of the import cache
     keeps the whole skeleton path-rooted, so the negative drill can point
-    ``YATE`` at a stub tree and still exercise the runtime leg (M2).
+    ``YATE`` at a stub tree and still exercise the runtime leg (M2).  The
+    return type is inferred from the ``issubclass`` narrowing below: the
+    ``Keymap`` import stays function-local so this module keeps zero
+    module-level yate imports (import isolation).
     """
+    from yate.keymaps.base import Keymap
+
     path = YATE / "keymaps" / file_name
     spec = importlib.util.spec_from_file_location(f"_keyguard_{path.stem}", path)
     assert spec is not None and spec.loader is not None, str(path)
@@ -2009,6 +2017,9 @@ def _assert_shared_key_bindings(
     ``keys.py``.  A one-sided edit fails the AST leg; a table that binds
     the shared constant to a different action fails the runtime leg.
     """
+    from yate.keymaps.base import Keymap
+    from yate.keymaps.keys import parse_key
+
     for name, constants in required.items():
         tree = ast.parse((YATE / "keymaps" / name).read_text(encoding="utf-8"))
         fn = next(

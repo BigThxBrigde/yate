@@ -107,7 +107,7 @@ def _to_buffer_edit(buf: TextBuffer, edit: LspTextEdit) -> LspTextEdit:
     UTF-16 columns only for documents already open at request time, so a
     just-opened target still carries raw UTF-16 ranges.  Rows clamp to
     the buffer, columns convert via ``_from_utf16`` and clamp to the
-    line -- mirroring ``manager._clamp_range`` against the real buffer.
+    line -- mirroring ``requests._clamp_range`` against the real buffer.
     """
     last = buf.line_count - 1
     r0 = max(0, min(edit.start_row, last))

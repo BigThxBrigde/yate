@@ -100,6 +100,11 @@ R11 条款正文（flows 枚举与禁线）留在规则；以下为逐波登记�
   `UI_FROZEN_FILES` 与 `UI_FROZEN_REPAYMENT` 同批删去三键（15 → 12），
   兑现 plan-d 限期偿还退出条款；上方三段登记叙事按退出条款保留至下一个
   年度归档窗口。
+- plan-h 波次偿还 3/9 目标键（上段三模块），其余 6 键（window_flows /
+  completion_flows / hover_flows / lsp_sync / navigation_flows / prompt_flows）
+  的偿还载体转入后续波次；`tests/test_architecture.py` 的
+  `UI_FROZEN_REPAYMENT` 六值文案已同步改指 follow-up wave（2026-12-18
+  评审迭代波）。
 
 - **何时可删**：对应 flows 模块解耦出 `UI_FROZEN_FILES` 后，其登记段落保留至
   下一个年度归档窗口即可删（解耦事实已由守卫与 git 历史承载）。
@@ -238,11 +243,12 @@ R11 条款正文（flows 枚举与禁线）留在规则；以下为逐波登记�
   > 破坏 R7 钉死的单表形态，故按本节「单一职责长文件可登记豁免」登记，并与
   > `tests/test_architecture.py` 的 `SIZE_EXEMPT_FILES` 两处同步）
 
-### 3b. Current measured line counts 表与 re-measure 注记（原 :463-543，逐字）
+### 3b. 历史快照：measured line counts 表与 re-measure 注记（原 :463-543，逐字；表头与 manager.py 行于 2026-12-18 评审迭代降级为过去时/快照原值）
 
-> **Current measured line counts (2026-11-30, `splitlines()` guard口径)**:
-> 此表由 `tests/test_architecture.py::test_size_exemption_line_counts_match_rule`
-> 逐项比对；任何豁免文件改动后必须同步本表与 `SIZE_EXEMPT_LINE_COUNTS`。
+> **Measured line counts as of the 2026-11-30 snapshot (`splitlines()` guard 口径)**:
+> 本表为迁移当时的历史快照，只读、不再回填维护；现势行数的唯一事实源是
+> `tests/test_architecture.py::SIZE_EXEMPT_LINE_COUNTS`（守卫
+> `test_size_exemption_line_counts_match_source` 只比对守卫表与源码实测，不读本表）。
 
 | Exempt file | Lines |
 |---|---|
@@ -251,9 +257,12 @@ R11 条款正文（flows 枚举与禁线）留在规则；以下为逐波登记�
 | `editor_components/view.py` | 977 |
 | `editor_core/buffer.py` | 1565 |
 | `editor_syntax/langdefs.py` | 841 |
-| `editor_lsp/manager.py` | 1008 |
+| `editor_lsp/manager.py` | 1275 |
 | `editor.py` | 1060 |
 | `commands.py` | 897 |
+
+> 注：`editor_lsp/manager.py` 1275 为快照原值；2026-12-18 plan-i 迁出请求编排后的
+> 现势行数见 `SIZE_EXEMPT_LINE_COUNTS`（下方 2026-12-18 re-measure 注记即该次记录）。
 
 > - 2026-12-18 arch-audit plan-i re-measure 1008 splitlines
 >   (`editor_lsp/manager.py`: the textDocument request orchestration --

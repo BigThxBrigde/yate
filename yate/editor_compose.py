@@ -68,17 +68,7 @@ from yate.services.git import GitService
 from yate.services.workspace import Workspace
 from yate.session import EditorSession, QuickFixList
 
-__all__ = [
-    "_build_file_watch_flows",
-    "_build_git_flows",
-    "_build_key_ui",
-    "_build_macro_flows",
-    "_build_models",
-    "_build_pane_stack",
-    "_build_session_flows",
-    "_build_widgets",
-    "_open_startup_target",
-]
+__all__ = ["compose_editor"]
 
 
 def _build_models(ed: yate.editor.Editor, keymap: str | None) -> None:
@@ -275,7 +265,7 @@ def _build_widgets(ed: yate.editor.Editor) -> None:
     # (tab clicks activate documents), so it is built right after them.
     # The pane stack does not exist yet -- the first pane leaf seeds from
     # the startup document -- so those collaborators arrive via
-    # ``attach_pane_stack`` in ``_build_pane_stack``.
+    # ``attach_pane_stack`` in ``_build_shell_flows_and_late_bindings``.
     def _activate_prompt(
         mode: str,
         initial: str,
@@ -315,7 +305,7 @@ def _build_widgets(ed: yate.editor.Editor) -> None:
         mounted=lambda: ed.mounted,
         reveal_explorer=ed.reveal_explorer,
         startup_readonly=ed.startup_readonly,
-        open_hex_view=None,  # Bound late in _build_pane_stack (overlays not yet built)
+        open_hex_view=None,  # Bound late in _build_pane_flows (overlays not yet built)
     )
     ed.tabbar = TabBar(ed.session, ed.document_flows.activate_doc, id="tabbar")
     # The explorer is built before the flows; its open callback (fire only
@@ -722,7 +712,9 @@ def _build_key_ui(ed: yate.editor.Editor) -> None:
 #: Ordered assembly steps (audit IL3XKW M1): the tuple *is* the order;
 #: per-step dependency notes live in each factory's docstring (m8).  The
 #: guard ``test_assembly_order_matches_steps`` pins this sequence against
-#: the call order inside :func:`compose_editor`.
+#: the call order inside :func:`compose_editor`.  This tuple is pinned
+#: mirror data (guard #56), not the executor: :func:`compose_editor` calls
+#: the factories directly.
 @dataclass(frozen=True)
 class AssemblyStep:
     """One named entry of the editor assembly sequence (order is data)."""

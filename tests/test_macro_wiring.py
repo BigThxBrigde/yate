@@ -89,9 +89,16 @@ def test_statusbar_receives_recording_label_from_session_macro(
     assert label() is None
 
 
-def test_editor_compose_all_exports_macro_flows_factory() -> None:
-    """The private factory is exported through __all__ for editor.py."""
-    assert "_build_macro_flows" in compose.__all__
+def test_editor_compose_all_is_the_single_entry_surface() -> None:
+    """``__all__`` names only the public entry (review n-1, 2026-12-18).
+
+    editor.py imports exactly ``compose_editor`` (the single compose entry
+    since plan-g; ``test_editor_composes_via_single_entry`` pins that), so
+    the nine private factory names in ``__all__`` were a dead roster -- no
+    importer used them.  The factories stay reachable as module attributes
+    for the test surface, which the second leg keeps asserting.
+    """
+    assert compose.__all__ == ["compose_editor"]
     assert callable(compose._build_macro_flows)
 
 
