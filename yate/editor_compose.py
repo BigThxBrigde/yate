@@ -1,19 +1,21 @@
 """Assembly factories for the Editor widget tree.
 
-Module-level factories (review 20260926 #5): keeps ``Editor.__init__``
-a readable sequence of build steps. Callbacks are bound methods of the
-not-yet-fully-initialized editor; they only fire after construction, so
-the half-built state is never observed.
+Module-level factories (review 20260926 #5) run by the single entry
+:func:`compose_editor` (audit IL3XKW M1): ``Editor.__init__`` stays one
+call and the build order is data (:data:`ASSEMBLY_STEPS`).  Callbacks are
+bound methods of the not-yet-fully-initialized editor; they only fire
+after construction, so the half-built state is never observed.
 
-The factories are editor-private (consumed only by :mod:`yate.editor`);
-they are listed in ``__all__`` so importing them from editor.py reads as
-deliberate to pyright (parsing.py ``__all__`` precedent), not as
-``reportPrivateUsage`` violations.
+The factories are editor-private (consumed by this module's entry point);
+they are listed in ``__all__`` so the test seam imports them deliberately
+(parsing.py ``__all__`` precedent), not as ``reportPrivateUsage``
+violations.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Literal
@@ -32,6 +34,7 @@ from yate.editor_components.statusbar import StatusBar
 from yate.editor_components.terminal import TerminalPanel
 from yate.editor_components.whichkey import EditorColumn, WhichKeyPanel
 from yate.editor_lsp.manager import LspManager
+from yate.flows import ScreenStackUi
 from yate.flows.chunked_flows import ChunkedFlows
 from yate.flows.completion_flows import CompletionFlows
 from yate.flows.document_flows import DocumentFlows
@@ -45,7 +48,7 @@ from yate.flows.lsp_sync import LspSync
 from yate.flows.macro_flows import MacroFlows
 from yate.flows.mouse_flows import MouseFlows
 from yate.flows.navigation_flows import NavigationFlows
-from yate.flows.overlay_flows import OverlayFlows
+from yate.flows.overlay_flows import OverlayFlows, OverlayVerbs
 from yate.flows.prompt_flows import PromptFlows
 from yate.flows.quickfix_flows import QuickFixFlows
 from yate.flows.session_flows import SessionFlows
@@ -138,7 +141,12 @@ def _build_models(ed: yate.editor.Editor, keymap: str | None) -> None:
 
 
 def _build_macro_flows(ed: yate.editor.Editor) -> None:
-    """Build the macro recorder/replayer with editor capabilities injected."""
+    """Build the macro recorder/replayer with editor capabilities injected.
+
+    Built after the models (it reads ``session.macro``) and before the
+    widgets (StatusBar takes the recording-label callback); ``key_ui``
+    actions reach it later through the editor attribute (m8).
+    """
     ed.macro_flows = MacroFlows(
         ed.session,
         dispatch_raw=ed.handle_raw_key,
@@ -151,7 +159,9 @@ def _build_git_flows(ed: yate.editor.Editor) -> None:
 
     The repaint callbacks are lambdas that dereference the widgets lazily:
     the flows are built before ``_build_widgets``, and the callbacks only
-    fire after mount (chunked_flows injection shape, lines 88-94).
+    fire after mount (chunked_flows injection shape in :func:`_build_models`).
+    The poll timer arms in ``on_mount`` and stops first in the ``on_unmount``
+    teardown chain (m8).
     """
     git = GitService(workspace_root=lambda: ed.workspace.root)
     ed.git_flows = GitFlows(
@@ -182,6 +192,9 @@ def _build_file_watch_flows(ed: yate.editor.Editor) -> None:
 
     The message / refresh callbacks are editor-owned callables; the spawn
     verb is the bound ``App.run_worker`` (no App handle is held here).
+    Built right after the git flows (same L3 shape); the poll timer arms in
+    ``on_mount`` and stops right after the git timer in the ``on_unmount``
+    teardown chain (m8).
     """
     ed.file_watch_flows = FileWatchFlows(
         ed.config,
@@ -303,19 +316,12 @@ def _open_startup_target(ed: yate.editor.Editor, target: str | Path | None) -> N
         ed.session.new_buffer()
 
 
-def _build_pane_stack(ed: yate.editor.Editor) -> None:
-    """Build the pane tree, its host widget and the flow controllers.
+def _build_pane_tree(ed: yate.editor.Editor) -> None:
+    """Build the pane tree and its host widget (pane-stack segment 1, M1).
 
-    The controllers (:class:`LspSync` / :class:`OverlayFlows` /
-    :class:`ShellFlows` / :class:`CompletionFlows` / :class:`HoverFlows` /
-    :class:`MouseFlows`)
-    own the multi-step flows; callers invoke them directly.  DocumentFlows
-    (built earlier, without the pane stack) receives its pane-stack
-    collaborators here, and WindowFlows is constructed once the stack
-    exists.
+    The pane tree owns editor windows; it starts with one leaf on the
+    startup document and grows with :split / :vsplit.
     """
-    # The pane tree owns editor windows; it starts with one leaf on the
-    # startup document and grows with :split / :vsplit.
     ed.panes = PaneManager(
         ed.session,
         ed.session.doc,
@@ -324,6 +330,17 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
         focus_explorer=ed.focus_explorer,
     )
     ed.pane_host = PaneHost(ed.panes, ed.make_view)
+
+
+def _build_pane_flows(ed: yate.editor.Editor) -> None:
+    """Build the pane-coupled flows (pane-stack segment 2, M1 split).
+
+    Hover flows come first: MouseFlows receives their ``on_mouse_move``
+    callback (plan h).  Overlays precede their consumers -- the late
+    ``bind_hex_opener`` and the shared push verb ride into NavigationFlows
+    (built right after overlays) and LspNavigationFlows (right after
+    navigation_flows, quickfix provider ready from the block above).
+    """
     ed.hover = HoverFlows(
         spawn=ed.app.run_worker,
         lsp=ed.lsp,
@@ -352,9 +369,22 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
     # Overlays is built before its consumers: LspSync / ShellFlows receive
     # ``push_overlay`` (the shared pre-clear-prompt-then-push verb).
     ed.overlays = OverlayFlows(
-        push_screen=ed.app.push_screen,
-        pop_screen=ed.app.pop_screen,
-        current_screen=ed.current_screen,
+        stack=ScreenStackUi(
+            push=ed.app.push_screen,
+            pop=ed.app.pop_screen,
+            current=ed.current_screen,
+        ),
+        verbs=OverlayVerbs(
+            message=ed.message,
+            mounted=lambda: ed.mounted,
+            refresh=ed.refresh_ui,
+            readonly_notice=ed.readonly_notice,
+            focus_editor=ed.focus_editor,
+            open_path=ed.document_flows.open_path_later,
+            reveal_match=ed.reveal_match,
+            execute_action=ed.execute_action,
+            run_command=ed.run_command,
+        ),
         config=ed.config,
         keymaps=ed.keymaps,
         commands=ed.commands,
@@ -362,15 +392,6 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
         session=ed.session,
         workspace=ed.workspace,
         prompt=ed.prompt_bar,
-        message=ed.message,
-        mounted=lambda: ed.mounted,
-        open_path=ed.document_flows.open_path_later,
-        reveal_match=ed.reveal_match,
-        readonly_notice=ed.readonly_notice,
-        focus_editor=ed.focus_editor,
-        execute_action=ed.execute_action,
-        run_command=ed.run_command,
-        refresh=ed.refresh_ui,
         # Find & replace results mirror into the quickfix list (wave d):
         # ``ed.quickfix_flows`` is built further down, so the callback
         # resolves the flow lazily (same shape as the panel callbacks).
@@ -423,13 +444,26 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
         # publisher as LspSync below.
         set_quickfix=ed.quickfix_flows.set_results,
     )
+
+
+def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
+    """Build the shell-level flows and wire the late-bound hooks (segment 3).
+
+    Session flows run inside, right after ``attach_pane_stack`` made the
+    pane collaborators live; WhichKeyFlows needs keymaps / window_flows /
+    the which-key panel ready, and the window chord observer binds right
+    after the flow exists (m8).
+    """
     # The file manager flows: overlay/fullscreen open points plus the
     # workspace-switch orchestration.  Its fullscreen exit verb is bound
     # later by the app shell (Editor.bind_file_manager_exit -> flows.bind_exit,
     # on_mount): the editor itself never holds App.exit (App handle boundary).
     ed.file_manager_flows = FileManagerFlows(
-        push_screen=ed.app.push_screen,
-        pop_screen=ed.app.pop_screen,
+        stack=ScreenStackUi(
+            push=ed.app.push_screen,
+            pop=ed.app.pop_screen,
+            current=ed.current_screen,
+        ),
         session=ed.session,
         workspace=ed.workspace,
         explorer_tree=ed.explorer_tree,
@@ -520,6 +554,23 @@ def _build_pane_stack(ed: yate.editor.Editor) -> None:
     ed.window_flows.on_chord_change = ed.whichkey.refresh
 
 
+def _build_pane_stack(ed: yate.editor.Editor) -> None:
+    """Build the pane tree, its host widget and the flow controllers.
+
+    Three sub-factories in the original strict statement order (audit
+    IL3XKW M1): the pane tree, the pane-coupled flows, then the shell
+    flows and the late-bound hooks.  The controllers (:class:`LspSync` /
+    :class:`OverlayFlows` / :class:`ShellFlows` / :class:`CompletionFlows` /
+    :class:`HoverFlows` / :class:`MouseFlows`) own the multi-step flows;
+    callers invoke them directly.  DocumentFlows (built earlier, without
+    the pane stack) receives its pane-stack collaborators in the last
+    segment, and WindowFlows is constructed once the stack exists.
+    """
+    _build_pane_tree(ed)
+    _build_pane_flows(ed)
+    _build_shell_flows_and_late_bindings(ed)
+
+
 def _build_session_flows(ed: yate.editor.Editor) -> None:
     """Build the session persistence flows and subscribe the MRU hook."""
     ed.session_flows = SessionFlows(
@@ -561,9 +612,56 @@ def _build_key_ui(ed: yate.editor.Editor) -> None:
     )
 
 
-# Placed after the factories on purpose: editor.py imports these names at
+#: Ordered assembly steps (audit IL3XKW M1): the tuple *is* the order;
+#: per-step dependency notes live in each factory's docstring (m8).  The
+#: guard ``test_assembly_order_matches_steps`` pins this sequence against
+#: the call order inside :func:`compose_editor`.
+@dataclass(frozen=True)
+class AssemblyStep:
+    """One named entry of the editor assembly sequence (order is data)."""
+
+    name: str
+    build: Callable[..., None]
+
+
+ASSEMBLY_STEPS: tuple[AssemblyStep, ...] = (
+    AssemblyStep("models", _build_models),
+    AssemblyStep("git-flows", _build_git_flows),
+    AssemblyStep("file-watch-flows", _build_file_watch_flows),
+    AssemblyStep("macro-flows", _build_macro_flows),
+    AssemblyStep("widgets", _build_widgets),
+    AssemblyStep("startup-target", _open_startup_target),
+    AssemblyStep("pane-stack", _build_pane_stack),
+    AssemblyStep("key-ui", _build_key_ui),
+)
+
+
+def compose_editor(
+    ed: yate.editor.Editor,
+    keymap: str | None,
+    target: str | Path | None,
+) -> None:
+    """Run the ordered assembly steps against a bare editor (single entry).
+
+    The call sequence below is pinned against :data:`ASSEMBLY_STEPS` by
+    ``test_assembly_order_matches_steps``: a new flow module adds one
+    factory here and one tuple entry (rules section 3.8).  ``_open_startup_target``
+    keeps its explicit slot between the widgets and the pane stack (the
+    startup document must exist before the pane tree seeds its first leaf).
+    """
+    _build_models(ed, keymap)
+    _build_git_flows(ed)
+    _build_file_watch_flows(ed)
+    _build_macro_flows(ed)
+    _build_widgets(ed)
+    _open_startup_target(ed, target)
+    _build_pane_stack(ed)
+    _build_key_ui(ed)
+
+
+# Placed after the factories on purpose: editor.py imports this module at
 # its top, so a direct `import yate.editor_compose` must not re-enter
-# editor.py before they exist (import-cycle order safety).  The
-# annotation references are lazy strings, so no earlier runtime binding
-# is needed.
+# editor.py before the compose entry and its step table exist (import-
+# cycle order safety).  The annotation references are lazy strings, so no
+# earlier runtime binding is needed.
 import yate.editor

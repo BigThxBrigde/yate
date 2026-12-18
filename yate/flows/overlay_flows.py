@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import os
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from textual.screen import Screen
@@ -32,7 +33,7 @@ from yate.editor_components.manual import MarkdownDocScreen
 from yate.editor_components.modals import HelpScreen, OutputScreen
 from yate.editor_components.palette import PaletteScreen
 from yate.editor_components.screensaver import ScreensaverScreen
-from yate.flows import MessageFn, StateQuery
+from yate.flows import MessageFn, ScreenStackUi, StateQuery
 from yate.keymaps.base import ActionRunner
 from yate.keymaps.registry import KeymapSet
 from yate.registries import ActionRegistry, CommandRegistry
@@ -40,14 +41,28 @@ from yate.services.workspace import Workspace
 from yate.session import EditorSession
 
 
+@dataclass(frozen=True)
+class OverlayVerbs:
+    """Editor-owned verbs the overlay flow reaches back through (M1)."""
+
+    message: MessageFn
+    mounted: StateQuery
+    refresh: Callable[[], None]
+    readonly_notice: Callable[[], None]
+    focus_editor: Callable[[], None]
+    open_path: Callable[[Path], None]
+    reveal_match: RevealFn
+    execute_action: ActionRunner
+    run_command: Callable[[str], None]
+
+
 class OverlayFlows:
     """Pushes the editor's full-screen overlays and keeps them consistent."""
 
     def __init__(
         self,
-        push_screen: Callable[..., object],
-        pop_screen: Callable[[], object],
-        current_screen: Callable[[], Screen[None]],
+        stack: ScreenStackUi,
+        verbs: OverlayVerbs,
         config: YateConfig,
         keymaps: KeymapSet,
         commands: CommandRegistry,
@@ -55,22 +70,13 @@ class OverlayFlows:
         session: EditorSession,
         workspace: Workspace,
         prompt: PromptBar,
-        message: MessageFn,
-        mounted: StateQuery,
-        open_path: Callable[[Path], None],
-        reveal_match: RevealFn,
-        readonly_notice: Callable[[], None],
-        focus_editor: Callable[[], None],
-        execute_action: ActionRunner,
-        run_command: Callable[[str], None],
-        refresh: Callable[[], None],
         on_search_results: SearchResultsFn | None = None,
     ) -> None:
         # Screen-stack verbs and the top-screen query, injected as bound
         # methods / callables by the editor (no App handle is held here).
-        self._push_screen = push_screen
-        self._pop_screen = pop_screen
-        self._current_screen = current_screen
+        self._push_screen = stack.push
+        self._pop_screen = stack.pop
+        self._current_screen = stack.current
         self.config = config
         self.keymaps = keymaps
         self.commands = commands
@@ -78,15 +84,17 @@ class OverlayFlows:
         self.session = session
         self.workspace = workspace
         self.prompt = prompt
-        self._message = message
-        self._mounted = mounted
-        self._open_path = open_path
-        self._reveal_match = reveal_match
-        self._readonly_notice = readonly_notice
-        self._focus_editor = focus_editor
-        self._execute_action = execute_action
-        self._run_command = run_command
-        self._refresh = refresh
+        # Editor-owned verbs, unpacked from the frozen record (M1); the
+        # attribute names are unchanged, so every method body stays verbatim.
+        self._message = verbs.message
+        self._mounted = verbs.mounted
+        self._refresh = verbs.refresh
+        self._readonly_notice = verbs.readonly_notice
+        self._focus_editor = verbs.focus_editor
+        self._open_path = verbs.open_path
+        self._reveal_match = verbs.reveal_match
+        self._execute_action = verbs.execute_action
+        self._run_command = verbs.run_command
         # Quickfix mirror hook for the find & replace overlay (wave d):
         # fired with the flat result list on every successful scan/clear.
         self._on_search_results = on_search_results

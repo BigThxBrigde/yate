@@ -262,18 +262,26 @@ flowchart TD
    - `editor.py` 硬约束（IL3XKW M1.3）：组装瘦身（arch-audit plan-g）完成后
      其豁免行数冻结为当次实测值；后续 wave 再触发增长须先拆分（新工厂/新子模块），
      不得以续豁免吸收。
+   - 观察注记（IL3XKW m9，plan-g 评估登记）：`session.py` 双职责（文档模型属主 +
+     窗格树模型属主）**不拆**——拆 `DocSession`/`PaneTree` 触及全部 flows 与
+     editor_components 的 `session` 注入面，风险收益失衡；plan-h 若需只读窗格树
+     模型，用其内既有 `Leaf/Split/ViewState` 类型即可。触发再评估条件：该文件
+     越过 800 行阈值，或出现第三个属主域。
    （已出名单史见 ledger §4。）
-8. **新增 L3 流程模块接入清单（评审 A18）**：保持构造显式注入，**不建共享 context 类型**
+8. **新增 L3 流程模块接入清单（评审 A18，plan-g 瘦身）**：保持构造显式注入，**不建共享 context 类型**
    （§三.1 红线）：
    1. 模块命名 `*_flows.py`、类名 `*Flows`（同步适配器按动词命名如 `LspSync`，见 §五命名守卫）；
    2. 在 `editor.py` 声明类属性（纯类型注解，由 `_build_*` 工厂在首次使用前赋值；
-      全仓实践不写 `None` 初值，评审 G2 措辞订正）；
-   3. 在对应 `_build_*` 工厂内构造，注入具体协作者与回调（不得持有 App 句柄，
-      守卫 `test_flow_modules_hold_no_app_handle`）；
-   4. 更新 `Editor.__init__` 组装顺序注释；
-   5. 如需 `editor_components` 导入，先登记 `tests/test_architecture.py` 的
+      全仓实践不写 `None` 初值，评审 G2 措辞订正），并在 `editor_compose.py` 新增一个
+      `_build_*` 工厂、在 `ASSEMBLY_STEPS` 登记一项（顺序即数据，守卫
+      `test_assembly_order_matches_steps` 钉死；依赖约束写进工厂 docstring，
+      不再维护 `Editor.__init__` 注释流水账——审计 IL3XKW m8）；
+   3. 在工厂内构造，注入具体协作者与回调（不得持有 App 句柄，
+      守卫 `test_flow_modules_hold_no_app_handle`；注入参数超预算时按主题打包为
+      frozen `*Ui` 记录，守卫 `test_flow_constructors_within_param_budget`）；
+   4. 如需 `editor_components` 导入，先登记 `tests/test_architecture.py` 的
       `UI_FROZEN_FILES` 并在 `UI_FROZEN_REPAYMENT` 同批写明偿还路径（R11）；
-   6. 同步 §一 L3 清单与本清单。
+      同步 §一 L3 清单与本清单。
    （逐波接入记录见 ledger §5。）
 
 ## 四、跨模块交互
@@ -385,6 +393,8 @@ flowchart TD
 | 52 | `test_ui_frozen_files_carry_repayment_paths` | R11 限期偿还登记（`UI_FROZEN_REPAYMENT` 与 `UI_FROZEN_FILES` 键集双向镜像；每值非空、纯 ASCII、≥20 字符，防空串占位） |
 | 53 | `test_keyguard_helper_discriminates_one_sided_drift` | 键位守卫共享骨架负向演练（arch-audit plan-a：stub 键表树对单侧字面量、缺共享常量、动作漂移三类回归逐条判红，合规 stub 放行） |
 | 54 | `test_rule_size_exemption_carries_no_line_count_table` | §三.7 行数表防回潮（M5 红线自动化：豁免名单区段不得出现「反引号 `.py` 路径 + 纯数字」的表格计数行，行数只活在 `SIZE_EXEMPT_LINE_COUNTS`） |
+| 55 | `test_flow_constructors_within_param_budget` | M1 构造参数预算（AST 扫 `yate/flows/*.py` 全部 `*Flows`/`LspSync` 的 `__init__`，除 self 参数 ≤ 14；越线须先按主题打包 frozen `*Ui` 记录或拆分注入面） |
+| 56 | `test_assembly_order_matches_steps` | M1/m8 组装顺序即数据（AST 比对 `compose_editor` 体内调用序与 `ASSEMBLY_STEPS` 逐项一致并钉工厂身份，`name` 标签唯一） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 

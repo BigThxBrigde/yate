@@ -30,17 +30,7 @@ from textual.screen import Screen
 from textual.timer import Timer
 
 from yate import __version__
-from yate.editor_compose import (
-    _build_file_watch_flows as _build_file_watch_flows,
-    _build_git_flows as _build_git_flows,
-    _build_key_ui as _build_key_ui,
-    _build_macro_flows as _build_macro_flows,
-    _build_models as _build_models,
-    _build_pane_stack as _build_pane_stack,
-    _build_session_flows as _build_session_flows,
-    _build_widgets as _build_widgets,
-    _open_startup_target as _open_startup_target,
-)
+from yate.editor_compose import compose_editor
 from yate.editor_dispatch import (
     _cancel_mouse_state as _cancel_mouse_state,
     _execute_action as _execute_action,
@@ -199,43 +189,9 @@ class Editor:
         self._ext_messages: list[str] = [
             f"yaterc: {err}" for err in self.config.errors
         ]
-        # Assembly order: chunked_flows is built with the models (the session's
-        # on_opened attach hook fires for the startup document in
-        # _open_startup_target); whichkey needs keymaps / window_flows /
-        # which_key_panel ready; the window chord observer is bound right after
-        # WhichKeyFlows exists (see _build_pane_stack).  The file manager flows
-        # are built with the pane stack (overlays precedent); their fullscreen
-        # exit verb is bound by the app shell on mount (bind_file_manager_exit).
-        # Hover flows: built after panes, before mouse_flows (which receives
-        # their on_mouse_move callback, plan h).
-        # LSP navigation flows: built with the pane stack, right after
-        # navigation_flows (shared overlay push verb + hover popup).
-        # Macro flows: built after the models (it reads session.macro) and
-        # before the widgets (StatusBar takes the recording label callback);
-        # key_ui actions reach it later through the editor attribute.
-        # Navigation flows: built in _build_pane_stack, right after overlays
-        # (it needs the shared push verb and the document flows' activate).
-        # Quickfix flows: built in _build_pane_stack after navigation_flows;
-        # they share the QuickFixList created with the widgets (the panel
-        # is built first, its callbacks resolve the flow lazily).
-        # Git flows: built right after the models (they subscribe the
-        # DOCUMENT_SAVED / DOCUMENT_ACTIVATED events and read the workspace
-        # root through a provider); the repaint callbacks dereference the
-        # widgets lazily, they only fire once mounted.
-        # Session flows: built inside _build_pane_stack, right after panes /
-        # document_flows / pane_host are ready (attach_pane_stack tail); they
-        # own the default-slot save/restore and the MRU orchestration, and
-        # subscribe DOCUMENT_ACTIVATED themselves.
-        # File-watch flows: built right after the git flows (same L3 shape);
-        # the poll timer arms in on_mount and stops first in on_unmount.
-        _build_models(self, keymap)
-        _build_git_flows(self)
-        _build_file_watch_flows(self)
-        _build_macro_flows(self)
-        _build_widgets(self)
-        _open_startup_target(self, target)
-        _build_pane_stack(self)
-        _build_key_ui(self)
+        # Assembly order is data: the ASSEMBLY_STEPS tuple in
+        # yate.editor_compose is the single source (audit IL3XKW M1/m8).
+        compose_editor(self, keymap, target)
 
     # ================================================================ wiring
 

@@ -15,10 +15,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import cast
 
+from textual.screen import Screen
+
 from yate.config import YateConfig
 from yate.editor_components.commandline import PromptBar
 from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.file_manager.screen import FileManagerScreen
+from yate.flows import ScreenStackUi
 from yate.flows.document_flows import DocumentFlows
 from yate.flows.file_manager_flows import FileManagerFlows
 from yate.services.workspace import Workspace
@@ -134,8 +137,11 @@ class _FlowsFixture:
         self.mounted_state: dict[str, bool] = {"value": True}
         self.explorer = _StubExplorerTree()
         self.flows = FileManagerFlows(
-            push_screen=self.push,
-            pop_screen=lambda: self.pops.append(1),
+            stack=ScreenStackUi(
+                push=self.push,
+                pop=lambda: self.pops.append(1),
+                current=lambda: cast(Screen[None], None),
+            ),
             session=cast(EditorSession, self.session),
             workspace=cast(Workspace, self.workspace),
             explorer_tree=cast(ExplorerTree, self.explorer),

@@ -61,6 +61,21 @@ type OpenSelectedFn = Callable[[list[Path]], None]
 type SetQuickFixFn = Callable[[str, list[QuickFixEntry], str], None]
 
 
+@dataclass(frozen=True)
+class ScreenStackUi:
+    """The screen-stack verbs an overlay-driving flow receives (no App handle).
+
+    Bundles what :class:`OverlayFlows` and :class:`FileManagerFlows` used to
+    take as three separate ``push_screen`` / ``pop_screen`` / ``current_screen``
+    parameters (audit IL3XKW M1); the editor injects bound methods, so the
+    record holds callables, never the App itself (R11 / capability injection).
+    """
+
+    push: Callable[..., object]
+    pop: Callable[[], object]
+    current: Callable[[], Screen[None]]
+
+
 def arm_debounce(
     pending: asyncio.TimerHandle | None,
     delay: float,

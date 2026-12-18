@@ -33,7 +33,8 @@ from yate.editor_components.hexview import (
     parse_hex_address,
 )
 from yate.editor_components.scrollbars import SlimScrollBarRender
-from yate.flows.overlay_flows import OverlayFlows
+from yate.flows import ScreenStackUi
+from yate.flows.overlay_flows import OverlayFlows, OverlayVerbs
 
 # "Hello, hex view!" -- exactly 16 bytes, so line 0 is a full row.
 _FULL_LINE_DATA = b"Hello, hex view!"
@@ -477,9 +478,22 @@ def _make_flows(
     collaborators untouched by these tests are stubbed out.
     """
     return OverlayFlows(
-        push_screen=_noop_push_screen,
-        pop_screen=lambda: None,
-        current_screen=lambda: cast(Screen[None], None),
+        stack=ScreenStackUi(
+            push=_noop_push_screen,
+            pop=lambda: None,
+            current=lambda: cast(Screen[None], None),
+        ),
+        verbs=OverlayVerbs(
+            message=lambda text, kind: messages.append((text, kind)),
+            mounted=lambda: True,
+            refresh=lambda: None,
+            readonly_notice=lambda: None,
+            focus_editor=lambda: None,
+            open_path=lambda path: None,
+            reveal_match=lambda path, row, col: True,
+            execute_action=lambda name: True,
+            run_command=lambda text: None,
+        ),
         config=cast(Any, None),
         keymaps=cast(Any, None),
         commands=cast(Any, None),
@@ -487,15 +501,6 @@ def _make_flows(
         session=cast(Any, session),
         workspace=cast(Any, None),
         prompt=cast(Any, None),
-        message=lambda text, kind: messages.append((text, kind)),
-        mounted=lambda: True,
-        open_path=lambda path: None,
-        reveal_match=lambda path, row, col: True,
-        readonly_notice=lambda: None,
-        focus_editor=lambda: None,
-        execute_action=lambda name: True,
-        run_command=lambda text: None,
-        refresh=lambda: None,
     )
 
 

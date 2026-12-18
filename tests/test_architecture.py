@@ -553,7 +553,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1275,
-    "editor.py": 1060,
+    "editor.py": 1016,
     "commands.py": 897,
 }
 
@@ -1578,6 +1578,79 @@ def test_flow_modules_hold_no_app_handle() -> None:
             continue
         lines = _self_app_accesses(path)
         assert lines == [], (path, lines)
+
+
+#: Constructor parameter budget for flow classes (audit IL3XKW M1): the
+#: live maximum is ``DocumentFlows`` at 14 (its convergence belongs to
+#: plan-h's decoupling scope); any flow crossing the budget must split its
+#: injection surface (frozen ``*Ui`` records) before growing further.
+FLOW_CTOR_PARAM_BUDGET = 14
+
+
+def test_flow_constructors_within_param_budget() -> None:
+    """Every ``*Flows`` / ``LspSync`` constructor stays within the M1 budget.
+
+    Guards the slimming achieved in plan-g: ``OverlayFlows`` came down from
+    20 parameters to 10 by bundling the screen-stack verbs and the
+    editor-owned verbs into frozen records; a new flow (or a re-inflated
+    one) beyond :data:`FLOW_CTOR_PARAM_BUDGET` fails here instead of
+    silently repeating the god-constructor shape.
+    """
+    offenders: list[str] = []
+    for path in sorted((YATE / "flows").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            if not (node.name.endswith("Flows") or node.name == "LspSync"):
+                continue
+            init = next(
+                (
+                    item
+                    for item in node.body
+                    if isinstance(item, ast.FunctionDef) and item.name == "__init__"
+                ),
+                None,
+            )
+            if init is None:
+                continue
+            args = init.args
+            count = len(args.posonlyargs) + len(args.args) + len(args.kwonlyargs)
+            if args.posonlyargs or args.args:
+                count -= 1  # ``self`` is not an injected collaborator
+            if count > FLOW_CTOR_PARAM_BUDGET:
+                offenders.append(f"{path.name}::{node.name} = {count}")
+    assert offenders == [], offenders
+
+
+def test_assembly_order_matches_steps() -> None:
+    """``compose_editor`` call order equals the ``ASSEMBLY_STEPS`` sequence.
+
+    plan-g (audit IL3XKW M1/m8): the tuple is the single source for the
+    assembly order (the old 29-line ``__init__`` comment ledger is gone),
+    so reordering either side alone must fail here.  The comparison pins
+    factory identity via ``build.__name__``; ``name`` stays the readable
+    step label and must be unique.
+    """
+    import yate.editor_compose as compose
+
+    tree = ast.parse((YATE / "editor_compose.py").read_text(encoding="utf-8"))
+    fn = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "compose_editor"
+    )
+    calls = [
+        stmt.value.func.id
+        for stmt in fn.body
+        if isinstance(stmt, ast.Expr)
+        and isinstance(stmt.value, ast.Call)
+        and isinstance(stmt.value.func, ast.Name)
+    ]
+    expected = [step.build.__name__ for step in compose.ASSEMBLY_STEPS]
+    assert calls == expected, (calls, expected)
+    names = [step.name for step in compose.ASSEMBLY_STEPS]
+    assert len(names) == len(set(names)), names
 
 
 def test_editor_lsp_package_root_is_light() -> None:
