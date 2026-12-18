@@ -20,8 +20,7 @@ import pytest
 
 import yate.commands
 from yate.commands import register_commands
-from yate.editor_components.explorer import ExplorerTree
-from yate.flows.document_flows import DocumentFlows
+from yate.flows.document_flows import DocumentFlows, ExplorerUi
 from yate.registries import CommandRegistry
 from yate.services.workspace import Entry, Workspace
 
@@ -93,8 +92,11 @@ class _CdFixture:
             session=cast(Any, object()),
             workspace=cast(Workspace, self.workspace),
             lsp=cast(Any, object()),
-            explorer_tree=cast(ExplorerTree, self.explorer),
-            prompt_bar=cast(Any, object()),
+            explorer=ExplorerUi(
+                refresh=self.explorer.refresh_tree,
+                focus=self.explorer.focus,
+            ),
+            activate_prompt=lambda mode, initial, placeholder, on_submit: None,
             events=cast(Any, object()),
             message=self._message,
             report=self._report,

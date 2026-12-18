@@ -18,11 +18,11 @@ from __future__ import annotations
 
 import json
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NamedTuple, cast
 
 from yate.config import YateConfig
-from yate.editor_components.panes import PaneManager
 from yate.editor_core.document import Document
 from yate.flows import MessageFn
 from yate.logs import tracing
@@ -44,6 +44,34 @@ from yate.session_snapshot import (
 )
 
 log = tracing.get_logger(__name__)
+
+#: Pane-tree snapshot verb: takes the caller-owned doc-index resolver and
+#: returns ``(spec, active ordinal)``, or ``None`` when a leaf prunes the
+#: save.  ``NodeSpec`` is the L1 :mod:`yate.session_snapshot` record, so the
+#: signature leaks no widget type (arch-audit plan-h verb injection).
+type PaneSnapshotFn = Callable[[Callable[[Document], int | None]], tuple[NodeSpec, int] | None]
+
+#: Pane-tree restore verb: swaps the model tree onto the resolved documents;
+#: ``False`` (a doc the resolver cannot supply) leaves the tree untouched.
+type PaneRestoreFn = Callable[[NodeSpec, int, Callable[[int], Document | None]], bool]
+
+
+@dataclass(frozen=True)
+class PaneVerbs:
+    """The five pane-tree capabilities the session flows drive (no L2 handle).
+
+    Bundled as a frozen record because the plain five parameters would push
+    the constructor past the M1 budget (guard
+    ``test_flow_constructors_within_param_budget``); the editor factory
+    injects ``PaneManager`` bound methods / lambdas (OverlayVerbs precedent,
+    arch-audit plan-h).
+    """
+
+    active_leaf: Callable[[], Leaf]
+    apply_doc: Callable[[Leaf], None]
+    capture: Callable[[], None]
+    snapshot: PaneSnapshotFn
+    restore: PaneRestoreFn
 
 
 class _PreparedRestore(NamedTuple):
@@ -156,7 +184,7 @@ class SessionFlows:
         workspace: Workspace,
         events: EventHub,
         open_for_restore: Callable[[Path], Document | None],
-        panes: PaneManager,
+        pane_verbs: PaneVerbs,
         reconcile: Callable[[Leaf], Awaitable[None]],
         close_documents: Callable[[list[Document]], None],
         refresh_explorer: Callable[[], None],
@@ -169,7 +197,7 @@ class SessionFlows:
         self.workspace = workspace
         self._events = events
         self._open_for_restore = open_for_restore
-        self._panes = panes
+        self._pane_verbs = pane_verbs
         self._reconcile = reconcile
         self._close_documents = close_documents
         self._refresh_explorer = refresh_explorer
@@ -324,8 +352,8 @@ class SessionFlows:
         if prepared.explorer_visible is not True:
             prepared = prepared._replace(explorer_visible=None)
         if self._apply_restore(prepared):
-            await self._reconcile(self._panes.active)
-            self._panes.apply_doc(self._panes.active)
+            await self._reconcile(self._pane_verbs.active_leaf())
+            self._pane_verbs.apply_doc(self._pane_verbs.active_leaf())
             self._message(f"session loaded: {name}", "ok")
         else:
             self._message(f"cannot load session: {name}", "warn")
@@ -392,7 +420,7 @@ class SessionFlows:
         written -- a partial session would restore into a shape the user
         never saw.
         """
-        self._panes.capture_active()
+        self._pane_verbs.capture()
         saved: list[str] = []
         remap: dict[int, int] = {}
         for position, doc in enumerate(self.session.docs):
@@ -412,7 +440,7 @@ class SessionFlows:
             """
             return remap.get(self.session.docs.index(doc)) if doc in self.session.docs else None
 
-        captured = self._panes.snapshot(saved_index)
+        captured = self._pane_verbs.snapshot(saved_index)
         if captured is None:
             return None
         spec, active_leaf = captured
@@ -512,7 +540,9 @@ class SessionFlows:
             """Map a pruned-tree doc index onto the opened documents."""
             return prepared.opened[index]
 
-        if not self._panes.restore(prepared.tree, prepared.active_leaf, resolve_doc):
+        if not self._pane_verbs.restore(
+            prepared.tree, prepared.active_leaf, resolve_doc
+        ):
             return False
         # The seed startup buffer never reached didOpen (no LSP server yet),
         # so swapping the doc list needs no didClose round trip; on the named

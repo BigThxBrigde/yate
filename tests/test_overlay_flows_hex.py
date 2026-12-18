@@ -28,7 +28,7 @@ from yate.config import YateConfig
 from yate.editor_core.chunked import ChunkedBinaryFile
 from yate.editor_components.hexview import HexScreen, HexView
 from yate.flows import ScreenStackUi
-from yate.flows.document_flows import DocumentFlows
+from yate.flows.document_flows import DocumentFlows, ExplorerUi
 from yate.flows.overlay_flows import OverlayFlows, OverlayVerbs
 from yate.session import EditorSession
 
@@ -411,8 +411,8 @@ def _make_doc_flows(
         session=session,
         workspace=cast(Any, None),
         lsp=cast(Any, None),
-        explorer_tree=cast(Any, None),
-        prompt_bar=cast(Any, None),
+        explorer=ExplorerUi(refresh=lambda: None, focus=lambda: None),
+        activate_prompt=lambda mode, initial, placeholder, on_submit: None,
         events=cast(Any, None),
         message=lambda text, kind: messages.append((text, kind)),
         report=lambda text, kind: messages.append((text, kind)),

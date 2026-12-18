@@ -10,14 +10,16 @@ editor-owned state (mount flag, sidebar visibility, message buffering) is
 reached through injected callables.
 
 The pane stack is assembled *after* the startup document opens (the first
-pane leaf seeds from it), so :class:`PaneManager` and
+pane leaf seeds from it), so the pane verbs (show / active / rebind) and
 :class:`~yate.flows.completion_flows.CompletionFlows` arrive in a second phase via
-:meth:`attach_pane_stack` -- mirroring ``PaneManager.attach``.
+:meth:`attach_pane_stack` -- verb injection per arch-audit plan-h: no
+L2 widget type crosses this module's boundary.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
@@ -25,9 +27,6 @@ from yate.flows import MessageFn, SpawnFn, StateQuery
 from yate.flows.completion_flows import CompletionFlows
 from yate.editor_core import Document
 from yate.editor_lsp.manager import LspManager
-from yate.editor_components.commandline import PromptBar
-from yate.editor_components.explorer import ExplorerTree
-from yate.editor_components.panes import PaneManager
 from yate.logs import tracing
 from yate.services.events import (
     DocumentActivated,
@@ -40,6 +39,35 @@ from yate.services.workspace import Workspace
 from yate.session import EditorSession, Leaf
 
 log = tracing.get_logger(__name__)
+
+#: Prompt-activation verb ``activate_prompt(mode, initial, placeholder,
+#: on_submit)`` -- exactly the arguments the two prompt seams of this module
+#: pass to ``PromptBar.activate`` (arch-audit plan-h verb injection; the
+#: remaining keyword parameters have no call site here).
+type ActivatePromptFn = Callable[[str, str, str, Callable[[str], None]], None]
+
+#: Bind *doc* into the pane leaf (file open / tab cycle / new buffer).
+type ShowDocFn = Callable[[Leaf, Document], None]
+
+#: The currently active pane leaf.
+type ActiveLeafFn = Callable[[], Leaf]
+
+#: Rebind every leaf showing the closed document to the fallback (``:bd``).
+type DocumentClosedFn = Callable[[Document, Document], None]
+
+
+@dataclass(frozen=True)
+class ExplorerUi:
+    """The two explorer verbs this flow drives (no L2 handle).
+
+    Bundled because the flat replacement parameters would push the
+    constructor past the M1 budget (guard
+    ``test_flow_constructors_within_param_budget``); the editor factory
+    injects the ``ExplorerTree`` bound methods (arch-audit plan-h).
+    """
+
+    refresh: Callable[[], None]
+    focus: Callable[[], None]
 
 
 def _probe_is_dir(path: Path) -> bool:
@@ -61,7 +89,9 @@ class DocumentFlows:
     #: Bound only in :meth:`attach_pane_stack` (the pane tree seeds its
     #: first leaf from the startup document, so neither collaborator can
     #: exist at construction time); every use happens post-mount.
-    panes: PaneManager
+    show_doc: ShowDocFn
+    active_leaf: ActiveLeafFn
+    document_closed: DocumentClosedFn
     completion: CompletionFlows
 
     def __init__(
@@ -70,8 +100,8 @@ class DocumentFlows:
         session: EditorSession,
         workspace: Workspace,
         lsp: LspManager,
-        explorer_tree: ExplorerTree,
-        prompt_bar: PromptBar,
+        explorer: ExplorerUi,
+        activate_prompt: ActivatePromptFn,
         events: EventHub,
         message: MessageFn,
         report: MessageFn,
@@ -85,8 +115,8 @@ class DocumentFlows:
         self.session = session
         self.workspace = workspace
         self.lsp = lsp
-        self.explorer_tree = explorer_tree
-        self.prompt_bar = prompt_bar
+        self._explorer = explorer
+        self._activate_prompt = activate_prompt
         self._events = events
         self._message = message
         self._report = report
@@ -113,16 +143,24 @@ class DocumentFlows:
         return pending
 
     def attach_pane_stack(
-        self, panes: PaneManager, completion: CompletionFlows
+        self,
+        show_doc: ShowDocFn,
+        active_leaf: ActiveLeafFn,
+        document_closed: DocumentClosedFn,
+        completion: CompletionFlows,
     ) -> None:
         """Bind the collaborators built with the pane stack.
 
         The pane tree seeds its first leaf from the startup document, so it
         cannot exist when this module is constructed (see the module
         docstring); every use of either collaborator happens post-mount,
-        which is always after the editor finished assembling.
+        which is always after the editor finished assembling.  The pane
+        handle arrives as verbs, never as the widget manager itself
+        (arch-audit plan-h).
         """
-        self.panes = panes
+        self.show_doc = show_doc
+        self.active_leaf = active_leaf
+        self.document_closed = document_closed
         self.completion = completion
 
     # ================================================================ target
@@ -179,8 +217,8 @@ class DocumentFlows:
                 EditorEvent.DOCUMENT_ACTIVATED, DocumentActivated(doc)
             )
             return
-        leaf = target_leaf if target_leaf is not None else self.panes.active
-        self.panes.show_doc(leaf, doc)
+        leaf = target_leaf if target_leaf is not None else self.active_leaf()
+        self.show_doc(leaf, doc)
         self._events.emit(EditorEvent.DOCUMENT_ACTIVATED, DocumentActivated(doc))
         self._after_activate()
 
@@ -289,7 +327,7 @@ class DocumentFlows:
         any future open side effect belongs here so the two entry points
         cannot drift apart.
         """
-        self.explorer_tree.refresh_tree()
+        self._explorer.refresh()
         self.session.reset_search()
         self.completion.close()
         self._message(f"opened {self.session.doc.name}", "info")
@@ -303,10 +341,10 @@ class DocumentFlows:
             # OSError past the probe surfaces to the caller (fail loudly)
             # instead of masquerading below as a failed file open
             self.workspace.set_root(path)
-            self.explorer_tree.refresh_tree()
+            self._explorer.refresh()
             self._reveal_explorer()
             # focus the tree so keyboard nav works immediately
-            self.explorer_tree.focus()
+            self._explorer.focus()
             self._message(f"opened folder {path}", "info")
             return
         if self._open_document(path) is None:
@@ -370,7 +408,7 @@ class DocumentFlows:
         """
         doc = self.session.new_buffer()
         if self._mounted():
-            self.panes.show_doc(self.panes.active, doc)
+            self.show_doc(self.active_leaf(), doc)
         self.session.reset_search()
         self.completion.close()
         if show:
@@ -415,7 +453,7 @@ class DocumentFlows:
         if self._mounted():
             # Every pane showing the closed document rebinds to the fallback;
             # other panes keep their documents and independent view states.
-            self.panes.document_closed(closed, fallback)
+            self.document_closed(closed, fallback)
         self.session.reset_search()
         self.completion.close()
         self._message("closed tab", "info")
@@ -432,7 +470,7 @@ class DocumentFlows:
             return
         self.session.cycle(delta)
         if self._mounted():
-            self.panes.show_doc(self.panes.active, self.session.doc)
+            self.show_doc(self.active_leaf(), self.session.doc)
         # The previous tab's matches are (row, start, end) spans of *its*
         # buffer: keeping them would paint stale highlights on the new
         # document and send ``n`` to out-of-range coordinates.
@@ -461,7 +499,7 @@ class DocumentFlows:
             return
         try:
             doc.save()
-            self.explorer_tree.refresh_tree()
+            self._explorer.refresh()
             self._spawn(
                 partial(self.lsp.notify_saved, doc),
                 group="lsp-sync", exclusive=False, exit_on_error=False,
@@ -477,9 +515,7 @@ class DocumentFlows:
     def prompt_save_as(self) -> None:
         """Prompt for the path of an unnamed buffer."""
         current = str(self.session.doc.path) if self.session.doc.path else ""
-        self.prompt_bar.activate(
-            "save", initial=current, on_submit=self._submit_save_as
-        )
+        self._activate_prompt("save", current, "", self._submit_save_as)
 
     def save_as(self, path: str | None = None) -> None:
         """``:saveas``: persist the buffer to *path* (prompt without one).
@@ -540,7 +576,7 @@ class DocumentFlows:
                 # would re-lock a document the user deliberately unlocked.
                 doc.read_only_pinned = False
             self.workspace.set_root(path.parent)
-            self.explorer_tree.refresh_tree()
+            self._explorer.refresh()
             self._message(f"saved {path}", "ok")
             self._events.emit(
                 EditorEvent.DOCUMENT_SAVED, DocumentSaved(self.session.doc)
@@ -560,10 +596,8 @@ class DocumentFlows:
 
     def prompt_open(self) -> None:
         """``:e`` (no argument): ask for a path."""
-        self.prompt_bar.activate(
-            "open",
-            placeholder="path to a file or directory",
-            on_submit=self._submit_open,
+        self._activate_prompt(
+            "open", "", "path to a file or directory", self._submit_open
         )
 
     def _submit_open(self, text: str) -> None:

@@ -211,12 +211,6 @@ UI_FREE_FILES: tuple[str, ...] = (
 #: still may not depend upward, and their ``editor_components`` coupling is frozen
 #: here, so a new widget import fails until it is justified (R11).
 UI_FROZEN_FILES: dict[str, set[str]] = {
-    "flows/document_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.commandline",
-        "yate.editor_components.explorer",
-        "yate.editor_components.panes",
-    },
     "flows/window_flows.py": {
         "yate.editor_components",
         "yate.editor_components.commandline",
@@ -288,22 +282,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.find_replace",
         "yate.editor_components.quickfix_panel",
     },
-    # lsp-navigation wave-4: registered (R11) after the fact -- the flow was
-    # wired first, this whitelist entry retro-records its editor_components
-    # coupling (commandline / hover_popup / lsp_chooser / panes).
-    "flows/lsp_navigation_flows.py": {
-        "yate.editor_components.commandline",
-        "yate.editor_components.hover_popup",
-        "yate.editor_components.lsp_chooser",
-        "yate.editor_components.panes",
-    },
-    # session-persist wave-2 plan-b: registered (R11) BEFORE the flow gained
-    # its editor_components import -- the PaneManager coupling (snapshot /
-    # restore of the pane tree) is frozen up front.
-    "flows/session_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.panes",
-    },
 }
 
 #: Repayment paths for every frozen UI-coupling key (R11 time-boxed
@@ -315,9 +293,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
 #: sets both ways; a decoupled module leaves BOTH lists at once (precedent:
 #: ``git_flows.py`` / ``file_watch_flows.py`` never entered either list).
 UI_FROZEN_REPAYMENT: dict[str, str] = {
-    "flows/document_flows.py": (
-        "repay in arch-audit plan-h: pane/explorer/prompt verbs injected"
-    ),
     "flows/window_flows.py": (
         "repay with plan-h seams: PaneManager/PromptBar appear only as "
         "injected-collaborator annotations; replace them with the callable "
@@ -376,13 +351,6 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "repay by relocating the RevealFn type alias (a plain Callable, not "
         "a widget) into the flows package and injecting the panel handle as "
         "verbs; both editor_components imports then drop"
-    ),
-    "flows/lsp_navigation_flows.py": (
-        "repay in arch-audit plan-h: prompt/popup/views verbs injected"
-    ),
-    "flows/session_flows.py": (
-        "repay in arch-audit plan-h: pane verbs injected as callables, "
-        "drop the panes import"
     ),
 }
 

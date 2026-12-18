@@ -9,6 +9,7 @@ still uses the ``notify_saved`` path.
 from __future__ import annotations
 
 import functools
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
 
@@ -16,7 +17,7 @@ import pytest
 
 from yate.config import YateConfig
 from yate.editor_core.document import Document
-from yate.flows.document_flows import DocumentFlows
+from yate.flows.document_flows import DocumentFlows, ExplorerUi
 from yate.session import EditorSession
 
 
@@ -116,8 +117,11 @@ class _Fixture:
             session=self.session,
             workspace=cast(Any, self.workspace),
             lsp=cast(Any, self.lsp),
-            explorer_tree=cast(Any, self.explorer),
-            prompt_bar=cast(Any, self.prompt_bar),
+            explorer=ExplorerUi(
+                refresh=self.explorer.refresh_tree,
+                focus=lambda: None,
+            ),
+            activate_prompt=self._activate_prompt,
             events=cast(Any, self.events),
             message=lambda text, kind: self.messages.append((text, kind)),
             report=lambda text, kind: self.messages.append((text, kind)),
@@ -125,6 +129,18 @@ class _Fixture:
             mounted=lambda: True,
             reveal_explorer=lambda: None,
             startup_readonly=False,
+        )
+
+    def _activate_prompt(
+        self,
+        mode: str,
+        initial: str,
+        placeholder: str,
+        on_submit: Callable[[str], None],
+    ) -> None:
+        """Forward the prompt verb to the recording stub (plan-h seam)."""
+        self.prompt_bar.activate(
+            mode, initial=initial, placeholder=placeholder, on_submit=on_submit
         )
 
     def has_message(self, needle: str, kind: str) -> bool:

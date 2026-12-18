@@ -92,6 +92,15 @@ R11 条款正文（flows 枚举与禁线）留在规则；以下为逐波登记�
   > （`editor_components` / `editor_components.panes`——pane 树 snapshot /
   > restore 耦合）先落盘，flow 才引入 `PaneManager` import。
 
+- 已解耦（2026-12-18，arch-audit plan-h）：`session_flows.py` /
+  `document_flows.py` / `lsp_navigation_flows.py` 三模块的 `editor_components`
+  耦合以动词注入偿还（pane 树五动词入 frozen `PaneVerbs` 记录；explorer 两动词入
+  frozen `ExplorerUi` 记录；prompt / popup / chooser / views 以 `Callable` 动词
+  注入，L2 构造与几何转换全部收口在 `editor_compose.py` 工厂闭包），
+  `UI_FROZEN_FILES` 与 `UI_FROZEN_REPAYMENT` 同批删去三键（15 → 12），
+  兑现 plan-d 限期偿还退出条款；上方三段登记叙事按退出条款保留至下一个
+  年度归档窗口。
+
 - **何时可删**：对应 flows 模块解耦出 `UI_FROZEN_FILES` 后，其登记段落保留至
   下一个年度归档窗口即可删（解耦事实已由守卫与 git 历史承载）。
 

@@ -28,22 +28,24 @@ from yate.editor_components.commandline import PromptBar
 from yate.editor_components.completion import CompletionPopup
 from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.hover_popup import HoverPopup
+from yate.editor_components.lsp_chooser import LspChooserScreen, LspRow
 from yate.editor_components.panes import PaneHost, PaneManager
 from yate.editor_components.quickfix_panel import QuickFixPanel
 from yate.editor_components.statusbar import StatusBar
 from yate.editor_components.terminal import TerminalPanel
 from yate.editor_components.whichkey import EditorColumn, WhichKeyPanel
+from yate.editor_core import Document
 from yate.editor_lsp.manager import LspManager
 from yate.flows import ScreenStackUi
 from yate.flows.chunked_flows import ChunkedFlows
 from yate.flows.completion_flows import CompletionFlows
-from yate.flows.document_flows import DocumentFlows
+from yate.flows.document_flows import DocumentFlows, ExplorerUi
 from yate.flows.extension_flows import ExtensionFlows
 from yate.flows.file_manager_flows import FileManagerFlows
 from yate.flows.file_watch_flows import FileWatchFlows
 from yate.flows.git_flows import GitFlows
 from yate.flows.hover_flows import HoverFlows
-from yate.flows.lsp_navigation_flows import LspNavigationFlows
+from yate.flows.lsp_navigation_flows import LspNavigationFlows, NavRow
 from yate.flows.lsp_sync import LspSync
 from yate.flows.macro_flows import MacroFlows
 from yate.flows.mouse_flows import MouseFlows
@@ -51,7 +53,7 @@ from yate.flows.navigation_flows import NavigationFlows
 from yate.flows.overlay_flows import OverlayFlows, OverlayVerbs
 from yate.flows.prompt_flows import PromptFlows
 from yate.flows.quickfix_flows import QuickFixFlows
-from yate.flows.session_flows import SessionFlows
+from yate.flows.session_flows import PaneVerbs, SessionFlows
 from yate.flows.shell_flows import ShellFlows
 from yate.flows.whichkey_flows import WhichKeyFlows
 from yate.flows.window_flows import WindowFlows
@@ -274,13 +276,38 @@ def _build_widgets(ed: yate.editor.Editor) -> None:
     # The pane stack does not exist yet -- the first pane leaf seeds from
     # the startup document -- so those collaborators arrive via
     # ``attach_pane_stack`` in ``_build_pane_stack``.
+    def _activate_prompt(
+        mode: str,
+        initial: str,
+        placeholder: str,
+        on_submit: Callable[[str], None],
+    ) -> None:
+        """Bridge the flows' prompt verb onto the mounted prompt bar.
+
+        The keyword-only seam of ``PromptBar.activate`` collapses to
+        positional primitives here, so the flow module keeps no widget
+        import (arch-audit plan-h verb injection).
+        """
+        ed.prompt_bar.activate(
+            mode, initial=initial, placeholder=placeholder, on_submit=on_submit
+        )
+
+    def _focus_explorer() -> None:
+        # Textual's focus returns the widget (or an awaitable when
+        # deferred); the flow verb is fire-and-forget, hence the
+        # discarding wrapper.
+        ed.explorer_tree.focus()
+
     ed.document_flows = DocumentFlows(
         spawn=ed.app.run_worker,
         session=ed.session,
         workspace=ed.workspace,
         lsp=ed.lsp,
-        explorer_tree=ed.explorer_tree,
-        prompt_bar=ed.prompt_bar,
+        explorer=ExplorerUi(
+            refresh=ed.explorer_tree.refresh_tree,
+            focus=_focus_explorer,
+        ),
+        activate_prompt=_activate_prompt,
         events=ed.events,
         message=ed.message,
         report=ed.report,
@@ -426,19 +453,88 @@ def _build_pane_flows(ed: yate.editor.Editor) -> None:
         message=ed.message,
         refresh=ed.refresh_ui,
     )
-    # LSP navigation flows: same shared push verb (NavigationFlows model),
-    # hover popup geometry and PromptBar.activate prompt seam (rename).
+    # LSP navigation flows: the pane / popup / prompt / chooser seams all
+    # arrive as verbs (arch-audit plan-h); the geometry and the chooser
+    # screen construction live in the closures below, so the flow module
+    # imports no editor_components type.
+    def _reveal_doc_views(doc: Document) -> None:
+        """Reveal the cursor in every mounted view showing *doc*."""
+        for view in ed.panes.views_for(doc):
+            view.reveal_cursor()
+
+    def _popup_show(text: str, row: int, col: int) -> None:
+        """Show the hover popup at the logical position of the active view.
+
+        The active-view geometry (anchor, inner size, gutter, origin row)
+        is an L2 concern: a missing view degrades to a silent no-op, the
+        same branch the flow used to inline.
+        """
+        view = ed.panes.active_view
+        if view is None:
+            return
+        ed.hover_popup.show(
+            text,
+            view.screen_anchor(row, col),
+            (view.size.width or 80, view.size.height or 20),
+            view.gutter_width(),
+            origin_y=2,
+        )
+
+    def _show_chooser(
+        rows: list[NavRow], title: str, on_pick: Callable[[NavRow], None]
+    ) -> None:
+        """Map the flow's primitive rows onto the chooser screen.
+
+        The pick callback receives the original flow row back by identity
+        (the code-action path keys its action map by ``id``; value-equal
+        rows must stay individually addressable).
+        """
+        chooser_rows = [
+            LspRow(
+                label=row.label,
+                detail=row.detail,
+                uri=row.uri,
+                row=row.row,
+                col=row.col,
+                end_row=row.end_row,
+                end_col=row.end_col,
+                kind=row.kind,
+            )
+            for row in rows
+        ]
+        flow_row_for = {id(chooser): row for chooser, row in zip(chooser_rows, rows)}
+        ed.overlays.push(
+            LspChooserScreen(
+                chooser_rows,
+                title,
+                lambda picked: on_pick(flow_row_for[id(picked)]),
+            )
+        )
+
+    def _activate_prompt(
+        mode: str,
+        initial: str,
+        placeholder: str,
+        on_submit: Callable[[str], None],
+    ) -> None:
+        """Bridge the flow's prompt verb onto the mounted prompt bar."""
+        ed.prompt_bar.activate(
+            mode, initial=initial, placeholder=placeholder, on_submit=on_submit
+        )
+
     ed.lsp_navigation = LspNavigationFlows(
         spawn=ed.app.run_worker,
         lsp=ed.lsp,
         session=ed.session,
-        panes=ed.panes,
-        popup=ed.hover_popup,
+        reveal_doc_views=_reveal_doc_views,
+        popup_open=lambda: ed.hover_popup.is_open,
+        popup_close=ed.hover_popup.close,
+        popup_show=_popup_show,
         open_path=ed.document_flows.open_path,
-        push_overlay=ed.overlays.push,
+        show_chooser=_show_chooser,
         message=ed.message,
         refresh=ed.refresh_ui,
-        prompt=ed.prompt_bar,
+        activate_prompt=_activate_prompt,
         has_modal_screen=ed.has_modal_screen,
         # References mirror into the quickfix list (wave d): same concrete
         # publisher as LspSync below.
@@ -515,7 +611,12 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         readonly_notice=ed.readonly_notice,
         has_modal_screen=ed.has_modal_screen,
     )
-    ed.document_flows.attach_pane_stack(ed.panes, ed.completion)
+    ed.document_flows.attach_pane_stack(
+        ed.panes.show_doc,
+        lambda: ed.panes.active,
+        ed.panes.document_closed,
+        ed.completion,
+    )
     # Session persistence flows: document_flows / panes / pane_host are all
     # ready from the line above (it opens documents through the flows' side
     # door and reconciles through the pane host).  Subscribing the MRU hook
@@ -579,7 +680,13 @@ def _build_session_flows(ed: yate.editor.Editor) -> None:
         ed.workspace,
         ed.events,
         open_for_restore=ed.document_flows.open_for_restore,
-        panes=ed.panes,
+        pane_verbs=PaneVerbs(
+            active_leaf=lambda: ed.panes.active,
+            apply_doc=ed.panes.apply_doc,
+            capture=ed.panes.capture_active,
+            snapshot=ed.panes.snapshot,
+            restore=ed.panes.restore,
+        ),
         reconcile=ed.pane_host.reconcile,
         close_documents=ed.documents_closed,
         refresh_explorer=ed.refresh_explorer_chrome,
