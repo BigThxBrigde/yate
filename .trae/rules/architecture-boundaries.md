@@ -247,7 +247,7 @@ flowchart TD
      - `editor_components/file_manager/screen.py` —— 文件管理器三栏屏单一职责（布局/_reload 管线/预览接线/键位/prompt/盘符状态机均围绕同一屏状态，无互不引用职责块）；
      - `editor_core/buffer.py` —— 文本模型/撤销/多点原语单一职责；
      - `editor_syntax/langdefs.py` —— 语言注册表声明式数据单一职责（拆分会触碰 big-module-split plan-a 钉死的原地 patch 语义，零行为收益）；
-     - `editor_lsp/manager.py` —— server 生命周期/文档同步/补全/诊断/hover 同属 LSP 请求编排单一职责（迁出新模块会破坏 manager 对 `_clients` / `_open` 的封装）；
+     - `editor_lsp/manager.py` —— 请求编排已迁 editor_lsp/requests.py 模块（arch-audit plan-i），余为 server 生命周期与状态编排单一职责（`_clients` / `_open` 封装与 teardown 门控留在本文件，迁出即破坏封装）；
      - `editor.py` —— L3 单一职责薄委托（组装 + 跨协作者操作），拆分无行为收益；
      - `editor_components/view.py` —— 单一职责渲染器（render_line/虚拟尺寸/鼠标映射/光标曝光/显示行移动均围绕同一视图渲染状态）；
      - `commands.py` —— 内置 `:` 命令注册表单一职责（闭包 + `reg` 声明式数据，拆表会破坏 R7 钉死的单表形态）。

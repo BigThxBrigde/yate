@@ -16,11 +16,13 @@ and calls :meth:`request_completion` for the popup.  Incoming
 
 Wire-format parsing (UTF-16 <-> buffer coordinates, completion item and
 diagnostics payload decoding) lives in :mod:`yate.editor_lsp.parsing`,
-and the didChange send orchestration (Full / incremental wire paths,
+the didChange send orchestration (Full / incremental wire paths,
 per-uri serialization locks, post-notify state advance) lives in
-:mod:`yate.editor_lsp.document_sync`; this module keeps the state orchestration
-and the test-pinned seams (``_unwrap_completion`` / ``_parse_diagnostics``
-forward to it).
+:mod:`yate.editor_lsp.document_sync`, and the ``textDocument/*`` request
+round-trips / payload post-processing live in
+:mod:`yate.editor_lsp.requests`; this module keeps the state orchestration
+(server lifecycle, sync gates, diagnostics storage) and the test-pinned
+seams (``_unwrap_completion`` / ``_parse_diagnostics`` forward to it).
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ from pathlib import Path
 from yate.editor_core.document import Document
 from yate.logs import tracing
 
-from yate.editor_lsp import navigation, parsing, protocol
+from yate.editor_lsp import navigation, parsing, protocol, requests
 from yate.editor_lsp.client import (
     Completion,
     Diagnostic,
@@ -48,12 +50,6 @@ from yate.editor_lsp.navigation import (
     LspSignature,
     LspSymbol,
     WorkspaceEdit,
-    parse_code_actions,
-    parse_locations,
-    parse_signature_help,
-    parse_symbols,
-    parse_workspace_edit,
-    request as navigation_request,
 )
 from yate.editor_lsp.parsing import _from_utf16 as _from_utf16
 from yate.editor_lsp.parsing import _to_utf16 as _to_utf16
@@ -661,147 +657,42 @@ class LspManager:
                     client, uri, state, new_lines,
                     doc.buffer.content_version,
                 )
-        context: dict[str, object] = {"triggerKind": trigger_kind}
-        if trigger_character is not None:
-            context["triggerCharacter"] = trigger_character
-        cursor_line = (
-            doc.buffer.lines[row] if row < doc.buffer.line_count else ""
+        return await requests.request_completion(
+            client, doc, uri, row, col, prefix_start_col,
+            trigger_kind, trigger_character, self._unwrap_completion,
         )
-        params: dict[str, object] = {
-            "textDocument": {"uri": uri},
-            "position": {"line": row, "character": _to_utf16(cursor_line, col)},
-            "context": context,
-        }
-        try:
-            request_id, future = await client.start_request(
-                "textDocument/completion", params
-            )
-            try:
-                raw = await future
-            finally:
-                # Mirror ``LspClient.request``: drop the pending entry once
-                # the future settles (success, error or cancellation) so the
-                # response payload does not stay referenced until teardown.
-                client.settle_request(request_id)
-        except asyncio.CancelledError:
-            # Cancellation is control flow, not "no completions": the
-            # awaiting caller (Task.cancel / wait_for) must observe it.
-            raise
-        except (LspError, OSError) as exc:
-            log.debug("completion request failed: %s", exc)
-            return []
-        # A malformed server response must not kill the completion worker:
-        # it runs with exit_on_error=False, so an exception here would be
-        # swallowed silently.  Degrade to "no completions" instead, like a
-        # failed request does above.
-        try:
-            items, item_defaults = self._unwrap_completion(raw)
-            completions: list[Completion] = []
-            for item in items:
-                parsed = parsing._parse_completion_item(
-                    item, item_defaults, doc, row, col, prefix_start_col
-                )
-                if parsed is not None:
-                    completions.append(parsed)
-            completions.sort(key=lambda c: (c.sort_text or c.label.lower(), c.label))
-        except Exception:  # noqa: BLE001 - rationale in the comment above
-            log.exception("failed to parse completion response for %s", uri)
-            return []
-        return completions
 
     async def request_hover(self, doc: Document, row: int, col: int) -> str:
         """Fetch normalized hover Markdown; "" when unavailable or empty.
 
-        Unlike :meth:`request_completion` this is a strictly passive lookup:
-        it never starts a server (no ``ensure_client``), never sends didOpen
-        (no ``on_document_shown``) and never flushes a debounced didChange
-        (no ``dispatch_change``).  It only consults clients that are already
-        READY with *doc* open, so it is safe to call from UI paths that must
-        not trigger LSP traffic.  Failures -- no ready server, request error,
-        timeout, malformed payload -- degrade to ``""`` without surfacing to
-        the UI; :class:`asyncio.CancelledError` is re-raised as control flow.
+        Strictly passive lookup (see :func:`yate.editor_lsp.requests.request_hover`):
+        it only consults clients already READY with *doc* open, so it is safe
+        from UI paths that must not trigger LSP traffic.
         """
         client = self._ready_client_for(doc)
         if client is None:
             log.debug("hover skipped: no ready server for %s", doc.path)
             return ""
-        uri = self._uri(doc)
-        cursor_line = (
-            doc.buffer.lines[row] if row < doc.buffer.line_count else ""
+        return await requests.request_hover(
+            client, doc, self._uri(doc), row, col, HOVER_TIMEOUT_S
         )
-        params: dict[str, object] = {
-            "textDocument": {"uri": uri},
-            "position": {"line": row, "character": _to_utf16(cursor_line, col)},
-        }
-        try:
-            request_id, future = await client.start_request(
-                "textDocument/hover", params
-            )
-            try:
-                raw = await asyncio.wait_for(future, HOVER_TIMEOUT_S)
-            finally:
-                # Mirror ``request_completion``: drop the pending entry once
-                # the future settles (success, error, timeout or
-                # cancellation) so the payload does not stay referenced.
-                client.settle_request(request_id)
-        except asyncio.CancelledError:
-            # Cancellation is control flow, not "no hover": the awaiting
-            # caller must observe it.
-            raise
-        except (LspError, OSError, TimeoutError):
-            log.debug("hover request failed for %s", uri)
-            return ""
-        # A hostile server payload must not reach the UI worker: degrade to
-        # "no hover" like a failed request does above.
-        try:
-            return parsing.parse_hover_contents(raw)
-        except Exception:  # noqa: BLE001 - rationale in the comment above
-            log.debug("failed to parse hover response for %s", uri)
-            return ""
 
     # ----------------------------------------------------- navigation layer
 
-    def _request_positions(
-        self, doc: Document, row: int, col: int
-    ) -> tuple[str, dict[str, object]]:
-        """Canonical URI + LSP ``textDocument``/``position`` params for *doc*.
+    def _ready_client_or_raise(self, doc: Document, feature: str) -> LspClient:
+        """Already-READY client serving *doc*, for the navigation requests.
 
-        Columns are converted to UTF-16 code units via the shared
-        ``_to_utf16`` helper, like every other outgoing request.
-        """
-        uri = self._uri(doc)
-        cursor_line = (
-            doc.buffer.lines[row] if row < doc.buffer.line_count else ""
-        )
-        params: dict[str, object] = {
-            "textDocument": {"uri": uri},
-            "position": {"line": row, "character": _to_utf16(cursor_line, col)},
-        }
-        return uri, params
-
-    async def _request(
-        self,
-        doc: Document,
-        feature: str,
-        method: str,
-        params_builder: Callable[[str], dict[str, object]],
-    ) -> object:
-        """Shared request path: ready client -> capability gate -> request.
-
-        Raises :class:`LspFeatureUnavailable` when no READY client serves
-        *doc* (``reason="no-ready-server"``) or its capabilities do not
-        declare *feature* (``reason="unsupported"``); request failures
-        propagate as :class:`navigation.LspFeatureFailed`.
+        The "no ready server" early exit stays a manager-side gate:
+        :meth:`_ready_client_for` never starts a server, and the
+        capability gate / round-trip live in
+        :mod:`yate.editor_lsp.requests`.
         """
         client = self._ready_client_for(doc)
         if client is None:
             raise LspFeatureUnavailable(
                 feature, reason=navigation.REASON_NO_READY_SERVER
             )
-        if not navigation.supports_feature(client.server_capabilities, feature):
-            raise LspFeatureUnavailable(feature)
-        uri = self._uri(doc)
-        return await navigation_request(client, method, params_builder(uri))
+        return client
 
     def supports_feature(self, doc: Document, feature: str) -> bool:
         """Whether a READY client for *doc* declares *feature* usable."""
@@ -810,156 +701,41 @@ class LspManager:
             client.server_capabilities, feature
         )
 
-    def _clamp_range_for(
-        self, uri: str, rng: tuple[int, int, int, int]
-    ) -> tuple[int, int, int, int]:
-        """Clamp a UTF-16 range onto the document *uri* belongs to (M4 m2).
-
-        The clamp target is ``_open[uri].doc`` -- the document the server
-        is actually editing -- never the requesting (source) document:
-        a location in another file must not be clamped against the
-        source buffer's bounds.  URIs that are not open pass through
-        with only the 0-floor applied (no source document is available
-        to translate or bound the UTF-16 columns).
-        """
-        state = self._open.get(uri)
-        if state is None:
-            r0, c0, r1, c1 = rng
-            return (max(0, r0), max(0, c0), max(0, r1), max(0, c1))
-        return self._clamp_range(state.doc, rng)
-
-    def _clamp_range(
-        self, doc: Document, rng: tuple[int, int, int, int]
-    ) -> tuple[int, int, int, int]:
-        """Clamp a server UTF-16 range onto the buffer (rows and columns).
-
-        Rows outside the document clamp to the nearest real line and
-        columns clamp to the line length, mirroring
-        ``parsing._range_to_buffer_cols`` without needing a Document
-        subclass seam.
-        """
-        r0, c0, r1, c1 = rng
-        lines = doc.buffer.lines
-        last = len(lines) - 1
-        r0 = max(0, min(r0, last))
-        r1 = max(0, min(r1, last))
-        line0 = lines[r0]
-        line1 = lines[r1]
-        return (
-            r0,
-            min(max(0, _from_utf16(line0, c0)), len(line0)),
-            r1,
-            min(max(0, _from_utf16(line1, c1)), len(line1)),
-        )
-
-    def _location_rows(self, raw: object) -> list[LspLocation]:
-        """Convert parsed server locations into buffer-row LspLocations."""
-        locations: list[LspLocation] = []
-        for loc in parse_locations(raw):
-            r0, c0, r1, c1 = self._clamp_range_for(
-                loc.uri, (loc.row, loc.col, loc.end_row, loc.end_col)
-            )
-            locations.append(LspLocation(
-                uri=loc.uri, row=r0, col=c0, end_row=r1, end_col=c1,
-            ))
-        return locations
-
     async def request_definition(
         self, doc: Document, row: int, col: int
     ) -> list[LspLocation]:
         """Jump targets of textDocument/definition at the cursor."""
-        raw = await self._request(
-            doc, "definitionProvider", "textDocument/definition",
-            lambda uri: self._request_positions(doc, row, col)[1],
+        client = self._ready_client_or_raise(doc, "definitionProvider")
+        return await requests.request_definition(
+            client, self._open, doc, self._uri(doc), row, col
         )
-        return self._location_rows(raw)
 
     async def request_references(
         self, doc: Document, row: int, col: int
     ) -> list[LspLocation]:
         """Jump targets of textDocument/references (declarations included)."""
-        def _params(uri: str) -> dict[str, object]:
-            _, position_params = self._request_positions(doc, row, col)
-            return {
-                "textDocument": {"uri": uri},
-                "position": position_params["position"],
-                "context": {"includeDeclaration": True},
-            }
-
-        raw = await self._request(
-            doc, "referencesProvider", "textDocument/references", _params
+        client = self._ready_client_or_raise(doc, "referencesProvider")
+        return await requests.request_references(
+            client, self._open, doc, self._uri(doc), row, col
         )
-        return self._location_rows(raw)
 
     async def request_document_symbols(
         self, doc: Document
     ) -> list[LspSymbol]:
         """Flattened document outline of *doc*."""
-        def _params(uri: str) -> dict[str, object]:
-            return {"textDocument": {"uri": uri}}
-
-        raw = await self._request(
-            doc, "documentSymbolProvider",
-            "textDocument/documentSymbol", _params,
+        client = self._ready_client_or_raise(doc, "documentSymbolProvider")
+        return await requests.request_document_symbols(
+            client, self._open, self._uri(doc)
         )
-        doc_uri = self._uri(doc)
-        result: list[LspSymbol] = []
-        for sym in parse_symbols(raw):
-            # Hierarchical DocumentSymbol entries belong to the requested
-            # document (LSP spec) and carry no ``location``, so the parser
-            # leaves their uri empty -- default them here or every outline
-            # row would be unjumpable (uri_to_path("") -> Path("")).
-            uri = sym.uri if sym.uri else doc_uri
-            r0, c0, r1, c1 = self._clamp_range_for(
-                uri, (sym.row, sym.col, sym.end_row, sym.end_col)
-            )
-            result.append(LspSymbol(
-                name=sym.name,
-                kind=sym.kind,
-                detail=sym.detail,
-                uri=uri,
-                row=r0,
-                col=c0,
-                end_row=r1,
-                end_col=c1,
-                depth=sym.depth,
-            ))
-        return result
 
     async def request_rename(
         self, doc: Document, row: int, col: int, new_name: str
     ) -> WorkspaceEdit:
         """WorkspaceEdit of a rename to *new_name* at the cursor."""
-        def _params(uri: str) -> dict[str, object]:
-            _, position_params = self._request_positions(doc, row, col)
-            return {
-                "textDocument": {"uri": uri},
-                "position": position_params["position"],
-                "newName": new_name,
-            }
-
-        raw = await self._request(
-            doc, "renameProvider", "textDocument/rename", _params
+        client = self._ready_client_or_raise(doc, "renameProvider")
+        return await requests.request_rename(
+            client, self._open, doc, self._uri(doc), row, col, new_name
         )
-        edit = parse_workspace_edit(raw)
-        if edit.unsupported:
-            return edit
-        # Convert UTF-16 columns to buffer columns for this document's
-        # ranges (the same document the cursor sits in).
-        changes: dict[str, tuple[navigation.LspTextEdit, ...]] = {}
-        for uri, edits in edit.changes.items():
-            converted: list[navigation.LspTextEdit] = []
-            for text_edit in edits:
-                r0, c0, r1, c1 = self._clamp_range_for(uri, (
-                    text_edit.start_row, text_edit.start_col,
-                    text_edit.end_row, text_edit.end_col,
-                ))
-                converted.append(navigation.LspTextEdit(
-                    start_row=r0, start_col=c0, end_row=r1, end_col=c1,
-                    text=text_edit.text,
-                ))
-            changes[uri] = tuple(converted)
-        return WorkspaceEdit(changes=changes, unsupported=False)
 
     async def request_code_actions(
         self,
@@ -969,65 +745,19 @@ class LspManager:
         diagnostics: list[Diagnostic],
     ) -> list[LspCodeAction]:
         """Quickfix / refactor / source actions for the cursor's diagnostic."""
-        def _utf16_diag(d: Diagnostic) -> dict[str, object]:
-            line_start = (
-                doc.buffer.lines[d.start_row]
-                if d.start_row < doc.buffer.line_count else ""
-            )
-            line_end = (
-                doc.buffer.lines[d.end_row]
-                if d.end_row < doc.buffer.line_count else ""
-            )
-            return {
-                "range": {
-                    "start": {
-                        "line": d.start_row,
-                        "character": _to_utf16(line_start, d.start_col),
-                    },
-                    "end": {
-                        "line": d.end_row,
-                        "character": _to_utf16(line_end, d.end_col),
-                    },
-                },
-                "severity": d.severity,
-                "message": d.message,
-                "source": d.source,
-            }
-
-        def _params(uri: str) -> dict[str, object]:
-            _, position_params = self._request_positions(doc, row, col)
-            return {
-                "textDocument": {"uri": uri},
-                "range": {
-                    "start": position_params["position"],
-                    "end": position_params["position"],
-                },
-                "context": {
-                    "diagnostics": [_utf16_diag(d) for d in diagnostics],
-                    "only": ["quickfix", "refactor", "source"],
-                },
-            }
-
-        raw = await self._request(
-            doc, "codeActionProvider", "textDocument/codeAction", _params
+        client = self._ready_client_or_raise(doc, "codeActionProvider")
+        return await requests.request_code_actions(
+            client, doc, self._uri(doc), row, col, diagnostics
         )
-        return parse_code_actions(raw)
 
     async def request_signature_help(
         self, doc: Document, row: int, col: int
     ) -> LspSignature | None:
         """Signature help card at the cursor (``None`` when unavailable)."""
-        def _params(uri: str) -> dict[str, object]:
-            _, position_params = self._request_positions(doc, row, col)
-            return {
-                "textDocument": {"uri": uri},
-                "position": position_params["position"],
-            }
-
-        raw = await self._request(
-            doc, "signatureHelpProvider", "textDocument/signatureHelp", _params
+        client = self._ready_client_or_raise(doc, "signatureHelpProvider")
+        return await requests.request_signature_help(
+            client, doc, self._uri(doc), row, col
         )
-        return parse_signature_help(raw)
 
     async def execute_command(
         self, client: LspClient, name: str, arguments: list[object]
@@ -1043,7 +773,7 @@ class LspManager:
             "command": name,
             "arguments": arguments,
         }
-        await navigation_request(client, "workspace/executeCommand", params)
+        await navigation.request(client, "workspace/executeCommand", params)
 
     @staticmethod
     def _unwrap_completion(
@@ -1052,8 +782,11 @@ class LspManager:
         """Forward to :func:`parsing._unwrap_completion`.
 
         Thin delegate kept on the class (main plan section 4, "keep thin
-        delegates"): :mod:`tests.test_lsp` monkeypatches this seam and
-        expects :meth:`request_completion` to observe the patch.
+        delegates"): :mod:`tests.test_lsp_manager_lifecycle` monkeypatches
+        this seam and expects :meth:`request_completion` to observe the
+        patch -- the delegation passes the bound class attribute into
+        :func:`yate.editor_lsp.requests.request_completion` for exactly
+        that reason.
         """
         return parsing._unwrap_completion(raw)
 

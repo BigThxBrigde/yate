@@ -186,7 +186,11 @@ R11 条款正文（flows 枚举与禁线）留在规则；以下为逐波登记�
   > `_unwrap_completion` 悬挂式签名改为规范多行，复测 1259 行，维持豁免；
   > 2026-12-16 fix-smoke-worker-teardown 在 `ensure_client` /
   > `on_document_shown` / `notify_edit` 增加 `_shutting_down` 早退门控
-  > （拆解后拒绝新客户端裸任务与去抖句柄），复测 1275 行，维持豁免）
+  > （拆解后拒绝新客户端裸任务与去抖句柄），复测 1275 行，维持豁免；
+  > 2026-12-18 arch-audit plan-i（IL3XKW M4）把 textDocument 请求编排
+  > 逐字迁出为 `editor_lsp/requests.py`（同 `document_sync.py` 先例；状态
+  > 门控与 `_unwrap_completion` 测试缝留在 manager），复测 1008 行，
+  > 维持豁免，增量预算条款生效）
 
 - `editor.py`：
 
@@ -247,10 +251,20 @@ R11 条款正文（flows 枚举与禁线）留在规则；以下为逐波登记�
 | `editor_components/view.py` | 977 |
 | `editor_core/buffer.py` | 1565 |
 | `editor_syntax/langdefs.py` | 841 |
-| `editor_lsp/manager.py` | 1275 |
+| `editor_lsp/manager.py` | 1008 |
 | `editor.py` | 1060 |
 | `commands.py` | 897 |
 
+> - 2026-12-18 arch-audit plan-i re-measure 1008 splitlines
+>   (`editor_lsp/manager.py`: the textDocument request orchestration --
+>   completion / hover / navigation round-trips and payload
+>   post-processing -- moved verbatim to `editor_lsp/requests.py`
+>   (IL3XKW M4, same precedent as `document_sync.py`); the state gates
+>   (`ensure_client` / `_ready_client_for` / pending-didChange flush /
+>   `_shutting_down` / per-uri locks) stay in the manager and the
+>   test-pinned `_unwrap_completion` seam is injected through the
+>   delegation; 与 `tests/test_architecture.py` 的
+>   `SIZE_EXEMPT_LINE_COUNTS` 同步回填)。
 > - 2026-12-18 arch-audit wave-1 plan-b re-measure 897 lines
 >   (`commands.py`: `_FILETYPE_KEYS` removed, `_set_value_source` table
 >   lookup added, `:set` completer dynamic branches now dispatch through

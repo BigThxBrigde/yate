@@ -499,6 +499,9 @@ MAX_SOURCE_LINES: int = 800
 #: 2026-12-16 master merge re-measure after both features landed:
 #: ``editor.py`` 1060 lines, ``editor_lsp/manager.py`` 1275 lines,
 #: ``commands.py`` 889 lines.
+#: 2026-12-18 arch-audit plan-i (IL3XKW M4): ``editor_lsp/manager.py``
+#: re-measured after the textDocument request orchestration moved to
+#: ``editor_lsp/requests.py`` (same precedent as ``document_sync.py``).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -520,7 +523,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_components/view.py": 977,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
-    "editor_lsp/manager.py": 1275,
+    "editor_lsp/manager.py": 1008,
     "editor.py": 1016,
     "commands.py": 897,
 }
