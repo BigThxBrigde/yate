@@ -6,10 +6,10 @@ call and the build order is data (:data:`ASSEMBLY_STEPS`).  Callbacks are
 bound methods of the not-yet-fully-initialized editor; they only fire
 after construction, so the half-built state is never observed.
 
-The factories are editor-private (consumed by this module's entry point);
-they are listed in ``__all__`` so the test seam imports them deliberately
-(parsing.py ``__all__`` precedent), not as ``reportPrivateUsage``
-violations.
+The factories are editor-private: ``__all__`` names only the public entry
+:func:`compose_editor`, and the assembly order is pinned through the public
+:data:`ASSEMBLY_STEPS` surface (guard #56) rather than factory imports, so
+tests never reach for the private names across the module boundary.
 """
 
 from __future__ import annotations

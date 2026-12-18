@@ -95,11 +95,13 @@ def test_editor_compose_all_is_the_single_entry_surface() -> None:
     editor.py imports exactly ``compose_editor`` (the single compose entry
     since plan-g; ``test_editor_composes_via_single_entry`` pins that), so
     the nine private factory names in ``__all__`` were a dead roster -- no
-    importer used them.  The factories stay reachable as module attributes
-    for the test surface, which the second leg keeps asserting.
+    importer used them.  The macro factory's wiring is pinned through the
+    public ``ASSEMBLY_STEPS`` surface instead of a private attribute access
+    (closure review r2 B-1: the shrunk ``__all__`` made the old leg a
+    ``reportPrivateUsage`` violation).
     """
     assert compose.__all__ == ["compose_editor"]
-    assert callable(compose._build_macro_flows)
+    assert "macro-flows" in [step.name for step in compose.ASSEMBLY_STEPS]
 
 
 def _load_architecture_guard() -> ModuleType:
