@@ -1,6 +1,6 @@
 # Tasks：合并后评审遗留项「全部修复」
 
-按序执行；[spec.md](spec.md) 为唯一规范来源。状态：`[ ]` 待办 / `[x]` 完成。
+按序执行；[post-merge-followup-fixes-plan.md](post-merge-followup-fixes-plan.md) 为唯一规范来源。状态：`[ ]` 待办 / `[x]` 完成。
 
 ## W1 取证（主代理，临时脚本用后即删）
 
@@ -37,4 +37,4 @@
 
 ## 门禁口径
 
-同 spec.md §三；任何门禁红 → 修复后重跑，禁止改断言掩盖；flake 用 `-n 1` / `--jobs 1` 复核。
+同 post-merge-followup-fixes-plan.md §三；任何门禁红 → 修复后重跑，禁止改断言掩盖；flake 用 `-n 1` / `--jobs 1` 复核。

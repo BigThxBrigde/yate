@@ -1,8 +1,8 @@
 # Spec：合并后评审遗留项「全部修复」（2026-11-30）
 
 - 基线：worktree `yate-full-repo-review`、分支 `feature/enh-full-repo-review`、HEAD `8da5ef11`。
-- 来源：[post-merge 评审记录](../../reviews/2026-11-30-post-merge-review.md) §③（S1–S4）、
-  §③b（G1–G13）；[修复方案](../../documents/full-repo-review-fixes-plan.md) §七 D-11。
+- 来源：[post-merge 评审记录](../reviews/2026-11-30-post-merge-review.md) §③（S1–S4）、
+  §③b（G1–G13）；[修复方案](full-repo-review-fixes-plan.md) §七 D-11。
 - 用户授权：「全部修复」＋全程无人值守；D-11 由「待用户裁决」转为按最小安全语义定案。
 - 纪律：产品源码 `yate/**` 由主代理修改；英文注释；pyright strict 零诊断；行长 ≤100；
   修复带判别用例（回滚判红）；`vim.py` 行数变动须三方同步（`SIZE_EXEMPT_LINE_COUNTS` =

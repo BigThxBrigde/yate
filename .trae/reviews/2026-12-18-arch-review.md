@@ -275,8 +275,8 @@ assert set(parsed) == SIZE_EXEMPT_FILES
 
 #### C4【P1】`post-merge-followup-fixes` 账本 21 项全未销，而对应工作已合入
 
-`.trae/specs/post-merge-followup-fixes/tasks.md` 实测：`- [ ]` **21 条**、`- [x]` **0 条**。
-`spec.md` 头部状态仍写"待执行"，基线记为 `feature/enh-full-repo-review` @ `8da5ef11`，用户授权写的是"全部修复"。
+`../documents/post-merge-followup-fixes-tasks.md` 实测：`- [ ]` **21 条**、`- [x]` **0 条**。
+`post-merge-followup-fixes-plan.md` 头部状态仍写"待执行"，基线记为 `feature/enh-full-repo-review` @ `8da5ef11`，用户授权写的是"全部修复"。
 
 ⚠️ 但 `.trae/reviews/2026-11-30-post-merge-review.md:63-84` 已逐条标注 S1/S2 定案、S3/G1–G13 已修、D-11 定案；对应实现提交（`6dc894e3` / `c96bd5f8` / `e016f197`）⚠️ 据称为 HEAD 祖先。
 
