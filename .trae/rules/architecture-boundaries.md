@@ -38,6 +38,9 @@ L1 会话与模型：session.py（EditorSession + 窗格树模型：Leaf / Split
          actions/commands/editor 之下）/
          cmdline_completions.py（根级 L1 纯函数，直接消费 L1 registries/session 与
          L0 services/workspace；层秩登记见 tests/test_architecture.py 的 `_LAYER_RANKS`）/
+         session_snapshot.py（L1 会话持久化模型，session-persist 波次产物；
+         直接消费 yate.session 同层；UI-free 单文件面见 R4 的 `UI_FREE_FILES`；
+         本条为 2026-12-20 arch-review P1-2 补登，修复"守卫登记、规则正文 0 提及"的漏登漂移）/
          keymaps/（`keys.py` 属 **L0**（键位记法，零上层依赖）；`base.py` / `vim.py` /
          `vsc.py` / `registry.py` / `__init__.py` 属 **L1**）
 L0 叶子：editor_core / editor_lsp / editor_syntax / editor_term / keyproto /

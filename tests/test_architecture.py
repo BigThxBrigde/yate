@@ -1152,6 +1152,20 @@ def test_rule_size_exemption_carries_no_line_count_table() -> None:
     assert not re.findall(r"\|\s*`[^`]+\.py`\s*\|\s*\d+\s*\|", text[start:end])
 
 
+def test_layer_ranks_keys_appear_in_rule_text() -> None:
+    """Every ``_LAYER_RANKS`` key is named in the rule text (arch-review P1-2).
+
+    ``session_snapshot.py`` was registered in the guard tables in December
+    2026 yet appeared zero times in the 900-line rule -- the exact
+    "guard registered, rule silent" one-way drift the repo already fixed
+    once for ``file_manager_flows.py``.  A new layer-rank key without a
+    rule-text presence now fails here, which ends that drift class.
+    """
+    text = RULES.read_text(encoding="utf-8")
+    missing = [key for key, _ in _LAYER_RANKS if key not in text]
+    assert missing == [], f"layer-rank keys absent from architecture-boundaries.md: {missing}"
+
+
 def test_pane_model_lives_in_l1_session() -> None:
     """The pane tree model is L1 state, not a widget-package type layer:
     ``session.py`` owns it; ``editor_components`` imports it, never re-exports it."""
