@@ -94,3 +94,27 @@ Fix: 加一行注释指向 IL3XKW m2 裁决（Textual widget timer，非 asyncio
 
 - 4 MINOR + 1 nit 不阻塞合并：MINOR-1/-2/-3 建议随合并后首个触碰对应文件的 wave 顺路偿还；MINOR-4 与 nit 为一行级清理，可并入任意后续提交。
 - 观察项与分支遗留观察项（`2026-12-18-arch-audit-fixes.md` §七）一并跟踪：UI_FROZEN 余 12 键的偿还波次排期、M6 存量文档归档批次。
+
+## 六、修复波（当轮闭环，2026-12-20）
+
+用户指令"继续修复"：4 MINOR + 1 nit 全部当轮修复，5 笔提交，观察项维持设计边界登记不修。
+
+| Finding | 修复提交 | 内容 |
+|---|---|---|
+| MINOR-1 compose docstring 失真 | `b8553433` | docstring 如实改写（scoped exception 表述），公开面钉序表述不变 |
+| nit highlighting 缺注记 | `31a334ea` | 补英文机制注记（Textual widget timer，非 asyncio），对齐 manager.py 先例 |
+| MINOR-3 `:set` 文案无断言 | `36712d8c` | keymap/theme 参数化 invalid 断言（`OptionSpec.invalid_message` 派生面）+ shell 专项钉住 `set_text_any` 接受空值行为与防御性文案属性（shell 空值在 `:set` 面可接受，不触发 warn——option-spec-unify ⑤ 行为等价性教训的再确认） |
+| MINOR-2 #55 预算绕过面 | `df20e7b7` | 扫面放宽至 `flows/` 全部类 + `**kwargs` 计入；负向演练红绿实证（非 Flows 探针 14 显式 + `**kwargs` = 15 判红、14 边界放行） |
+| MINOR-4 theme 允许键遗留 | `996db33b` | 收缩 completion_flows 允许集合成成员 + 偿还文案与 ledger §2 同步补记，恢复 12 键↔12 导入模块严格镜像 |
+
+修复波后五道门禁复跑（HEAD `996db33b`，全部 EXIT=0）：
+
+| 门禁 | 结果 |
+|---|---|
+| `pyright yate/ tests/ tools/ pack/` | 0 errors / 0 warnings |
+| `pytest tests/ -q -n auto` | 4504 tests / 0 failures / 0 errors / 10 skipped（+3 新用例） |
+| `pytest tests/test_architecture.py -q` | 56 passed |
+| `pytest tests/ --cov=yate --cov-branch -n auto` | 92.87% ≥ 75%（较评审时点 92.79% 微升：新增断言覆盖了 `:set` warn 路径） |
+| `python -m tools.smoke_test run --jobs 4` | 129/129 scenarios、1579/1579 checks |
+
+结论更新：**APPROVE 维持，全部 findings 当轮闭环，分支合并就绪**。
