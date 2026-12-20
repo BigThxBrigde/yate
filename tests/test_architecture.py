@@ -1730,7 +1730,7 @@ def test_key_dispatch_stops_after_handling() -> None:
     ``event.stop()`` and the ``event.prevent_default()`` calls in its body.
     """
     tree = _parsed_tree(YATE / "editor_components" / "view.py")
-    method: ast.FunctionDef | None = None
+    method: ast.FunctionDef | ast.AsyncFunctionDef | None = None
     for node in ast.walk(tree):
         if (
             isinstance(node, ast.ClassDef)
