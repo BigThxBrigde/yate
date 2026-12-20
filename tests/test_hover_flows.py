@@ -21,7 +21,7 @@ from yate.editor_components.hover_popup import HoverPopup
 from yate.editor_components.panes import PaneManager
 from yate.editor_core import Document
 from yate.editor_lsp.manager import LspManager
-from yate.flows import SpawnFn
+from yate.flows import SpawnFn, StaleToken
 from yate.flows import hover_flows
 from yate.flows.hover_flows import HoverFlows
 from yate.session import EditorSession
@@ -452,10 +452,11 @@ def test_mouse_move_to_none_dismisses_and_cancels_timer(
         flows = _make_flows(lsp, _session(), popup)
         flows.on_mouse_move((0, 2))
         assert await wait_until(lambda: len(popup.shows) == 1)
-        token_before = cast(int, getattr(flows, "_token"))
+        stale = cast(StaleToken, getattr(flows, "_stale_token"))
+        token_before = stale.value
         flows.on_mouse_move(None)
         assert popup.closes == 1
-        assert cast(int, getattr(flows, "_token")) == token_before + 1
+        assert stale.value == token_before + 1
         await wait_until(lambda: False, timeout=0.05)
         assert lsp.calls == 1
         assert len(popup.shows) == 1

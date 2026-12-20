@@ -36,7 +36,7 @@ from yate.editor_lsp.navigation import (
 from urllib.parse import urlparse
 
 from yate.editor_lsp.protocol import canonical_uri
-from yate.editor_lsp.sync import OpenDocState
+from yate.editor_lsp.document_sync import OpenDocState
 
 PY_CONFIG: ServerConfig = ServerConfig(
     name="python",

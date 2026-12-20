@@ -35,7 +35,7 @@ from yate.editor_components.highlighting import HighlightMixin
 from yate.editor_components.scrollbars import apply_scrollbar_theme, apply_slim_scrollbars
 from yate.editor_components.welcome import (
     WelcomeData,
-    _WelcomeRow,
+    WelcomeRow,
     render_welcome_row,
     welcome_rows,
 )
@@ -166,7 +166,7 @@ class EditorView(ScrollView, HighlightMixin):
         # rebuild. The welcome page re-renders every frame while visible,
         # which used to rebuild the rows each time.
         self._welcome_cache: dict[
-            tuple[str, bool, WelcomeData | None], list[_WelcomeRow]
+            tuple[str, bool, WelcomeData | None], list[WelcomeRow]
         ] = {}
         # Expanded logical-line cells/offsets cached for the current frame's
         # line.  With soft wrap one logical line paints many display rows in
@@ -812,7 +812,7 @@ class EditorView(ScrollView, HighlightMixin):
 
     def _welcome_lines(
         self, t: theme.Theme, *, vim_keys: bool = False
-    ) -> list[_WelcomeRow]:
+    ) -> list[WelcomeRow]:
         """Thin delegate to :func:`yate.editor_components.welcome.welcome_rows`.
 
         Kept as a method so the frozen test surface

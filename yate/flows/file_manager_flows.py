@@ -19,7 +19,7 @@ from yate.config import YateConfig
 from yate.editor_components.commandline import PromptBar
 from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.file_manager.screen import FileManagerScreen
-from yate.flows import MessageFn, OpenSelectedFn, StateQuery
+from yate.flows import MessageFn, OpenSelectedFn, ScreenStackUi, StateQuery
 from yate.flows.document_flows import DocumentFlows
 from yate.logs import tracing
 from yate.services.git import GitFileKind
@@ -35,8 +35,7 @@ class FileManagerFlows:
     def __init__(
         self,
         *,
-        push_screen: Callable[..., object],
-        pop_screen: Callable[[], object],
+        stack: ScreenStackUi,
         session: EditorSession,
         workspace: Workspace,
         explorer_tree: ExplorerTree,
@@ -51,11 +50,11 @@ class FileManagerFlows:
         git_kind: Callable[[Path], GitFileKind | None] | None = None,
     ) -> None:
         # Screen-stack verbs and the mount query, injected as bound methods
-        # / callables by the editor (no App handle is held here); the types
-        # follow the OverlayFlows precedent (App.push_screen / pop_screen
-        # return awaitables, so a ``-> None`` shape would not fit).
-        self._push_screen = push_screen
-        self._pop_screen = pop_screen
+        # / callables by the editor (no App handle is held here); the record
+        # is shared with OverlayFlows (M1), so its ``current`` field exists
+        # unused here -- this flow never queries the top screen.
+        self._push_screen = stack.push
+        self._pop_screen = stack.pop
         self._session = session
         self._workspace = workspace
         self._explorer_tree = explorer_tree

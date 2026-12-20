@@ -27,6 +27,14 @@ current directory, ``--force`` overwrites an existing archive.
 ``--verify FILE`` reads an existing ``.yxp`` with the same validator yate
 uses at install time and prints the package summary; a tampered or
 malformed archive fails with exit code 1.
+
+Division of labour (audit IL3XKW m6): this CLI is the authoring surface
+(create / pack / verify) for extension developers; installing, uninstalling
+and listing finished packages is the product surface,
+``yate --install-extension`` / ``--uninstall-extension`` /
+``--list-extensions`` (:func:`yate.cli._manage_extensions`).  Both sides
+share the :mod:`yate.services.yxp` primitives, so the validation semantics
+must never fork between the two CLIs.
 """
 
 from __future__ import annotations

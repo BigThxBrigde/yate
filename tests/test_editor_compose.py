@@ -26,8 +26,13 @@ def test_editor_compose_has_no_self_app() -> None:
                 )
 
 
-def test_editor_compose_exports_nine_factories() -> None:
-    """The module must define exactly the nine assembly factories."""
+def test_editor_compose_exports_assembly_functions() -> None:
+    """The module defines exactly the assembly factories plus the entry.
+
+    plan-g (audit IL3XKW M1): ``compose_editor`` is the single entry, the
+    nine original factories stay, and ``_build_pane_stack`` delegates to
+    three named sub-factories.
+    """
     src = Path("yate/editor_compose.py").read_text(encoding="utf-8")
     tree = ast.parse(src)
     funcs = {
@@ -39,20 +44,29 @@ def test_editor_compose_exports_nine_factories() -> None:
         "_build_models",
         "_build_widgets",
         "_open_startup_target",
+        "_build_pane_tree",
+        "_build_pane_flows",
+        "_build_shell_flows_and_late_bindings",
         "_build_pane_stack",
         "_build_key_ui",
         "_build_macro_flows",
         "_build_git_flows",
         "_build_file_watch_flows",
         "_build_session_flows",
+        "compose_editor",
     }
     assert funcs == expected, f"expected {expected}, got {funcs}"
 
 
-def test_editor_imports_factories_from_compose() -> None:
-    """editor.py must import the nine factories from editor_compose."""
+def test_editor_composes_via_single_entry() -> None:
+    """editor.py imports only ``compose_editor`` (assembly is not inlined).
+
+    plan-g (audit IL3XKW M1): the eight factory calls collapsed into the
+    single compose entry; the order lives in ``ASSEMBLY_STEPS`` instead.
+    """
     src = Path("yate/editor.py").read_text(encoding="utf-8")
-    assert "from yate.editor_compose import" in src
+    assert "from yate.editor_compose import compose_editor" in src
+    assert "compose_editor(self, keymap, target)" in src
     for name in [
         "_build_models",
         "_build_widgets",
@@ -64,7 +78,7 @@ def test_editor_imports_factories_from_compose() -> None:
         "_build_file_watch_flows",
         "_build_session_flows",
     ]:
-        assert name in src, f"missing import: {name}"
+        assert name not in src, f"stale factory reference: {name}"
 
 
 def test_editor_compose_no_actions_no_commands_import() -> None:

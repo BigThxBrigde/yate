@@ -22,7 +22,7 @@ from yate.editor_lsp.client import (
     ServerState,
 )
 from yate.editor_lsp.parsing import _to_utf16
-from yate.editor_lsp.sync import OpenDocState
+from yate.editor_lsp.document_sync import OpenDocState
 
 PY_CONFIG: ServerConfig = ServerConfig(
     name="python",

@@ -8,29 +8,37 @@ differences between the two input forms are preserved.
 
 from __future__ import annotations
 
+import ast
 import dataclasses
+from pathlib import Path
+from typing import Any, cast
 
 import pytest
 
+from yate.commands import register_commands
 from yate.config import (
     KNOWN_OPTIONS,
     OPTION_SPECS,
     SET_OPTION_SPECS,
     VALID_KEYMAPS,
     VALID_TRACE_LEVELS,
+    OptionSpec,
     YateConfig,
     set_option_names,
     set_option_value_candidates,
 )
 from yate.logs import LEVEL_NAMES
+from yate.registries import ArgCompleter, CommandRegistry
+from yate.session import EditorSession
 
 _CONFIG_FIELDS = frozenset(f.name for f in dataclasses.fields(YateConfig))
+_REPO_ROOT = Path(__file__).parents[1]
 
 
 def test_option_specs_cover_all_known_scalar_options() -> None:
     """Every rc-visible spec is a KNOWN_OPTIONS entry, in fixed order."""
     spec_names = tuple(s.name for s in OPTION_SPECS if s.rc_visible)
-    assert spec_names + ("large_file",) == KNOWN_OPTIONS
+    assert spec_names == KNOWN_OPTIONS
     assert len(set(KNOWN_OPTIONS)) == len(KNOWN_OPTIONS)
 
 
@@ -110,7 +118,7 @@ def test_rc_visible_spec_names_are_yateconfig_fields() -> None:
     """setattr in the loader can never hit a non-existent config field."""
     rc_names = {s.name for s in OPTION_SPECS if s.rc_visible}
     assert rc_names <= _CONFIG_FIELDS
-    assert len(rc_names) == 21
+    assert len(rc_names) == 22
     assert "large_file" in _CONFIG_FIELDS
     assert "filetype" not in rc_names
     assert "readonly" not in rc_names
@@ -139,7 +147,7 @@ def test_option_specs_preserve_master_usage_and_error_order() -> None:
         "which_key", "which_key_auto", "wrap", "git_enable",
         "git_poll_interval", "file_watch", "file_watch_interval",
         "session_persist", "session_restore",
-        "mru_size", "yate_trace", "yate_trace_level",
+        "mru_size", "yate_trace", "yate_trace_level", "large_file",
     )
 
 
@@ -198,3 +206,77 @@ def test_bool_value_candidates_stay_within_the_shared_spellings() -> None:
     }
     for values in candidates.values():
         assert all(parse_bool(value) is not None for value in values)
+
+
+# --- table-internal integration (arch-audit IL3XKW m1) ------------------------
+
+
+class _CompleterEditor:
+    """Editor stand-in: ``register_commands`` only closes over this object."""
+
+    def __init__(self) -> None:
+        self.config = YateConfig()
+        self.session = EditorSession(self.config)
+
+    def message(self, text: str, kind: str = "") -> None:
+        """Record nothing; the completer path never messages."""
+
+
+def _set_completer() -> ArgCompleter:
+    """The ``:set`` arg completer registered against a stand-in editor."""
+    registry = CommandRegistry()
+    register_commands(registry, cast(Any, _CompleterEditor()))
+    entry = registry.get("set")
+    assert entry is not None
+    assert entry.arg_completer is not None
+    return entry.arg_completer
+
+
+def test_known_options_purely_derived_from_specs() -> None:
+    """The rc name list is the table's rc-visible column, no manual tail."""
+    config_src = (_REPO_ROOT / "yate" / "config.py").read_text(encoding="utf-8")
+    assert "large_file" in KNOWN_OPTIONS
+    assert '+ ("large_file",)' not in config_src
+    assert KNOWN_OPTIONS == tuple(s.name for s in OPTION_SPECS if s.rc_visible)
+
+
+def test_filetype_alias_candidates_follow_spec_value_source() -> None:
+    """``ft=`` completes through the declared value_source, not a key set."""
+    commands_src = (_REPO_ROOT / "yate" / "commands.py").read_text(encoding="utf-8")
+    bound_names = {
+        node.id for node in ast.walk(ast.parse(commands_src))
+        if isinstance(node, ast.Name)
+    }
+    assert "_FILETYPE_KEYS" not in bound_names
+
+    completer = _set_completer()
+    assert "ft=python" in completer("ft=py")
+
+
+def test_large_file_dedicated_spec_skips_generic_loop(tmp_path: Path) -> None:
+    """The collected name still validates through its dedicated extractor."""
+    from yate import yaterc
+
+    rc = tmp_path / "yaterc"
+    rc.write_text('large_file = {"threshold": 1048576}\n', encoding="utf-8")
+    config = yaterc.load_config([rc])
+    assert config.large_file.threshold == 1048576
+    assert config.errors == []
+
+
+def test_large_file_rejects_non_dict_via_dedicated_error(tmp_path: Path) -> None:
+    """Table collection does not move the dedicated extractor's error text."""
+    from yate import yaterc
+
+    rc = tmp_path / "yaterc"
+    rc.write_text("large_file = 5\n", encoding="utf-8")
+    config = yaterc.load_config([rc])
+    assert "large_file must be a dict, got 5" in config.errors
+
+
+def test_set_invalid_message_derived_from_fmt() -> None:
+    """The ``:set`` warning is the yaterc template minus its ``got`` tail."""
+    field_names = {f.name for f in dataclasses.fields(OptionSpec)}
+    assert "invalid_message" not in field_names
+    spec = next(s for s in OPTION_SPECS if s.name == "tab_width")
+    assert spec.invalid_message == "tab_width must be an integer between 1 and 16"

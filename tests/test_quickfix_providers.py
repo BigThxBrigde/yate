@@ -252,6 +252,7 @@ class _RefHarness:
         self.lsp = _FakeLsp()
         self.view = _FakeView()
         self.prompt = _FakePrompt()
+        self.popup = _FakePopup()
         self.session = EditorSession(YateConfig())
         self.session.new_buffer()
         source = tmp_path / "mod.py"
@@ -261,21 +262,19 @@ class _RefHarness:
         self.pushes: list[Any] = []
         self.messages: list[tuple[str, str]] = []
         self.quickfix: list[tuple[str, list[QuickFixEntry], str]] = []
+        self.panes = _FakePanes(self.view)
         self.flows = LspNavigationFlows(
             spawn=cast(Any, _spawn_shim),
             lsp=cast(Any, self.lsp),
             session=self.session,
-            panes=cast(Any, _FakePanes(self.view)),
-            popup=cast(Any, _FakePopup()),
             open_path=self._open_path,
-            push_overlay=self.pushes.append,
             message=lambda text, kind: self.messages.append((text, kind)),
             refresh=lambda: None,
-            prompt=cast(Any, self.prompt),
             has_modal_screen=lambda: False,
             set_quickfix=lambda provider, entries, label: self.quickfix.append(
                 (provider, entries, label)
             ),
+            **base.wire_verbs(self.panes, self.popup, self.prompt, self.pushes),
         )
 
     def _open_path(self, path: Path) -> None:
@@ -331,9 +330,9 @@ def test_references_empty_publishes_empty_and_warns(tmp_path: Path) -> None:
 def test_chooser_jump_records_jump_once(tmp_path: Path) -> None:
     """One _jump_to_row call grows the back stack exactly once."""
     h = _RefHarness(tmp_path)
-    from yate.editor_components.lsp_chooser import LspRow
+    from yate.flows.lsp_navigation_flows import NavRow
 
-    row = LspRow(
+    row = NavRow(
         label="mod.py", detail="line 2", uri=str(tmp_path / "mod.py"),
         row=1, col=2, end_row=1, end_col=5, kind="location",
     )

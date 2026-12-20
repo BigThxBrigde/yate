@@ -19,10 +19,7 @@ from typing import Any, cast
 from textual.screen import Screen
 
 from yate.config import YateConfig
-from yate.editor_components.commandline import PromptBar
-from yate.editor_components.hover_popup import HoverPopup
-from yate.editor_components.lsp_chooser import LspChooserScreen
-from yate.editor_components.panes import PaneManager
+from yate.editor_components.lsp_chooser import LspChooserScreen, LspRow
 from yate.editor_core import Document
 from yate.editor_lsp.manager import LspManager
 from yate.editor_lsp.navigation import (
@@ -38,7 +35,7 @@ from yate.editor_lsp.navigation import (
 )
 from yate.editor_lsp.protocol import uri_to_path
 from yate.flows import SpawnFn
-from yate.flows.lsp_navigation_flows import LspNavigationFlows
+from yate.flows.lsp_navigation_flows import LspNavigationFlows, NavRow
 from yate.session import EditorSession, QuickFixEntry
 
 _TEXT = "abc def\nghi jkl\n"
@@ -224,6 +221,82 @@ class _FakePrompt:
         callback(text)
 
 
+def wire_verbs(
+    panes: _FakePanes,
+    popup: _FakePopup,
+    prompt: _FakePrompt,
+    pushes: list[Any],
+) -> dict[str, Any]:
+    """The injected verb bundle the harnesses hand to the flow (plan-h).
+
+    Mirrors the production closures in :mod:`yate.editor_compose`: the
+    geometry reads, the prompt keyword seam and the ``NavRow`` -> ``LspRow``
+    chooser mapping all live here, on the assembly side of the boundary.
+    """
+
+    def reveal_doc_views(doc: Document) -> None:
+        for view in panes.views_for(doc):
+            view.reveal_cursor()
+
+    def popup_show(text: str, row: int, col: int) -> None:
+        view = panes.active_view
+        if view is None:
+            return
+        popup.show(
+            text,
+            view.screen_anchor(row, col),
+            (view.size.width or 80, view.size.height or 20),
+            view.gutter_width(),
+            origin_y=2,
+        )
+
+    def activate_prompt(
+        mode: str,
+        initial: str,
+        placeholder: str,
+        on_submit: Callable[[str], None],
+    ) -> None:
+        prompt.activate(
+            mode, initial=initial, placeholder=placeholder, on_submit=on_submit
+        )
+
+    def show_chooser(
+        rows: list[NavRow], title: str, on_pick: Callable[[NavRow], None]
+    ) -> None:
+        chooser_rows = [
+            LspRow(
+                label=row.label,
+                detail=row.detail,
+                uri=row.uri,
+                row=row.row,
+                col=row.col,
+                end_row=row.end_row,
+                end_col=row.end_col,
+                kind=row.kind,
+            )
+            for row in rows
+        ]
+        flow_row_for = {
+            id(chooser): row for chooser, row in zip(chooser_rows, rows)
+        }
+        pushes.append(
+            LspChooserScreen(
+                chooser_rows,
+                title,
+                lambda picked: on_pick(flow_row_for[id(picked)]),
+            )
+        )
+
+    return {
+        "reveal_doc_views": reveal_doc_views,
+        "popup_open": lambda: popup.is_open,
+        "popup_close": popup.close,
+        "popup_show": popup_show,
+        "activate_prompt": activate_prompt,
+        "show_chooser": show_chooser,
+    }
+
+
 def _noop(*args: object) -> None:
     """Dismiss stub: keep the chooser screen alive without an App."""
 
@@ -269,19 +342,17 @@ class _Harness:
         self.messages: list[tuple[str, str]] = []
         self.quickfix: list[tuple[str, list[QuickFixEntry], str]] = []
         self.refreshes = 0
+        self.panes = _FakePanes(self.view)
         self.flows = LspNavigationFlows(
             spawn=cast(SpawnFn, _spawn_shim),
             lsp=cast(LspManager, self.lsp),
             session=self.session,
-            panes=cast(PaneManager, _FakePanes(self.view)),
-            popup=cast(HoverPopup, self.popup),
             open_path=self._open_path,
-            push_overlay=self.pushes.append,
             message=lambda text, kind: self.messages.append((text, kind)),
             refresh=self._refresh,
-            prompt=cast(PromptBar, self.prompt),
             has_modal_screen=lambda: False,
             set_quickfix=self._set_quickfix,
+            **wire_verbs(self.panes, self.popup, self.prompt, self.pushes),
         )
 
     def _set_quickfix(self, provider: str, entries: list[QuickFixEntry], label: str) -> None:

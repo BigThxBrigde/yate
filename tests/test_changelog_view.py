@@ -22,7 +22,8 @@ from yate.editor_components.manual import (
     load_doc_markdown,
     load_manual_markdown,
 )
-from yate.flows.overlay_flows import OverlayFlows
+from yate.flows import ScreenStackUi
+from yate.flows.overlay_flows import OverlayFlows, OverlayVerbs
 from yate.registries import CommandRegistry
 
 
@@ -65,9 +66,22 @@ def _make_editor(app: _FakeApp, *, mounted: bool = True) -> Editor:
     editor._mounted = mounted
     editor.prompt_bar = cast(Any, _FakePromptBar())
     editor.overlays = OverlayFlows(
-        push_screen=app.push_screen,
-        pop_screen=lambda: None,
-        current_screen=lambda: cast(Screen[None], app.screen),
+        stack=ScreenStackUi(
+            push=app.push_screen,
+            pop=lambda: None,
+            current=lambda: cast(Screen[None], app.screen),
+        ),
+        verbs=OverlayVerbs(
+            message=lambda text, kind: None,
+            mounted=lambda: mounted,
+            refresh=lambda: None,
+            readonly_notice=lambda: None,
+            focus_editor=lambda: None,
+            open_path=lambda path: None,
+            reveal_match=lambda path, row, col: True,
+            execute_action=lambda name: True,
+            run_command=lambda text: None,
+        ),
         config=cast(Any, None),  # config: only the screensaver flow reads it
         keymaps=cast(Any, None),  # keymaps / commands / actions / workspace
         commands=cast(Any, None),
@@ -75,15 +89,6 @@ def _make_editor(app: _FakeApp, *, mounted: bool = True) -> Editor:
         session=cast(Any, None),  # session: only project replace reads it
         workspace=cast(Any, None),
         prompt=cast(Any, _FakePromptBar()),
-        message=lambda text, kind: None,
-        mounted=lambda: mounted,
-        open_path=lambda path: None,
-        reveal_match=lambda path, row, col: True,
-        readonly_notice=lambda: None,
-        focus_editor=lambda: None,
-        execute_action=lambda name: True,
-        run_command=lambda text: None,
-        refresh=lambda: None,
     )
     return editor
 

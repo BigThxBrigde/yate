@@ -55,8 +55,7 @@ scene: python_coding
 登记例外（内部私有，不属开放 API，保留下划线）：
 `_TsPoint` / `_TsNode`（`editor_syntax/ts_backend/backend.py`，R2 冻结白名单
 私有结构化类型）、`_from_utf16` / `_to_utf16`（`editor_lsp/parsing.py` 包内
-解析辅助）、`_shared`（`editor_sprites/chars/` 包内私有数据模块）、
-`_WelcomeRow`（`editor_components/welcome.py`，L2 组件内部）。
+解析辅助）、`_shared`（`editor_sprites/chars/` 包内私有数据模块）。
 
 ### 1.3 导入
 

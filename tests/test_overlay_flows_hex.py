@@ -27,8 +27,9 @@ from yate.app import YateApp
 from yate.config import YateConfig
 from yate.editor_core.chunked import ChunkedBinaryFile
 from yate.editor_components.hexview import HexScreen, HexView
-from yate.flows.document_flows import DocumentFlows
-from yate.flows.overlay_flows import OverlayFlows
+from yate.flows import ScreenStackUi
+from yate.flows.document_flows import DocumentFlows, ExplorerUi
+from yate.flows.overlay_flows import OverlayFlows, OverlayVerbs
 from yate.session import EditorSession
 
 _BINARY_BYTES = b"MZ\x90\x00\x01\x02binary!\x00\x00"
@@ -70,9 +71,22 @@ def _make_flows(
     """An OverlayFlows wired to *app* with recorded messages (changelog
     precedent: collaborators untouched on the hex path are stubbed)."""
     return OverlayFlows(
-        push_screen=app.push_screen,
-        pop_screen=app.pop_screen,
-        current_screen=lambda: cast(Screen[None], app.screen),
+        stack=ScreenStackUi(
+            push=app.push_screen,
+            pop=app.pop_screen,
+            current=lambda: cast(Screen[None], app.screen),
+        ),
+        verbs=OverlayVerbs(
+            message=lambda text, kind: messages.append((text, kind)),
+            mounted=lambda: mounted,
+            refresh=lambda: None,
+            readonly_notice=lambda: None,
+            focus_editor=lambda: None,
+            open_path=lambda path: None,
+            reveal_match=lambda path, row, col: True,
+            execute_action=lambda name: True,
+            run_command=lambda text: None,
+        ),
         config=cast(Any, None),
         keymaps=cast(Any, None),
         commands=cast(Any, None),
@@ -80,15 +94,6 @@ def _make_flows(
         session=cast(Any, session),
         workspace=cast(Any, None),
         prompt=cast(Any, _FakePromptBar()),
-        message=lambda text, kind: messages.append((text, kind)),
-        mounted=lambda: mounted,
-        open_path=lambda path: None,
-        reveal_match=lambda path, row, col: True,
-        readonly_notice=lambda: None,
-        focus_editor=lambda: None,
-        execute_action=lambda name: True,
-        run_command=lambda text: None,
-        refresh=lambda: None,
     )
 
 
@@ -406,8 +411,8 @@ def _make_doc_flows(
         session=session,
         workspace=cast(Any, None),
         lsp=cast(Any, None),
-        explorer_tree=cast(Any, None),
-        prompt_bar=cast(Any, None),
+        explorer=ExplorerUi(refresh=lambda: None, focus=lambda: None),
+        activate_prompt=lambda mode, initial, placeholder, on_submit: None,
         events=cast(Any, None),
         message=lambda text, kind: messages.append((text, kind)),
         report=lambda text, kind: messages.append((text, kind)),

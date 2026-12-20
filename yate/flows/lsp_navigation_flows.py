@@ -1,13 +1,13 @@
 """LSP navigation orchestration: definition / references / outline / rename.
 
-The editor owns the concrete collaborators (session, panes, hover popup,
-prompt bar) and injects them here; this module only sequences the verbs:
-snapshot the cursor, run the bounded LSP request in a worker, discard
-stale replies (AC7) and drive the chooser screen / popup / workspace
-edit.  No App handle is held (capability injection, issue IKJB0Q); the
-prompt seam is :meth:`PromptBar.activate` (``PromptFlows`` has no
-``prompt_text`` method) and the open seam is the sync
-``DocumentFlows.open_path`` (returns ``None``).
+The editor owns the concrete collaborators (panes, hover popup, prompt bar,
+chooser screen) and injects their capabilities as verbs here (arch-audit
+plan-h): no L2 widget type crosses this module's boundary.  The
+module only sequences the verbs: snapshot the cursor, run the bounded LSP
+request in a worker, discard stale replies (AC7) and drive the chooser /
+popup / workspace edit.  No App handle is held (capability injection, issue
+IKJB0Q); the prompt seam is the injected ``activate_prompt`` verb and the
+open seam is the sync ``DocumentFlows.open_path`` (returns ``None``).
 """
 
 from __future__ import annotations
@@ -15,13 +15,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
+from typing import NamedTuple
 
-from textual.screen import Screen
-
-from yate.editor_components.commandline import PromptBar
-from yate.editor_components.hover_popup import HoverPopup
-from yate.editor_components.lsp_chooser import LspChooserScreen, LspRow
-from yate.editor_components.panes import PaneManager
 from yate.editor_core import Document
 from yate.editor_core.buffer import Pos, TextBuffer
 from yate.editor_lsp.manager import LspManager
@@ -35,7 +30,7 @@ from yate.editor_lsp.navigation import (
 )
 from yate.editor_lsp.parsing import _from_utf16
 from yate.editor_lsp.protocol import uri_file_name, uri_to_path
-from yate.flows import MessageFn, SetQuickFixFn, SpawnFn
+from yate.flows import MessageFn, SetQuickFixFn, SpawnFn, StaleToken, StateQuery
 from yate.logs import tracing
 from yate.session import EditorSession, QuickFixEntry
 
@@ -46,6 +41,36 @@ NAV_JUMP_KIND: str = "info"
 
 #: Text shown when no READY server serves the document at all.
 NO_READY_SERVER_TEXT: str = "language server is not ready"
+
+
+class NavRow(NamedTuple):
+    """One chooser row in pure primitives (mirrors the L2 display row).
+
+    The flows build these from L0 result data; the editor factory maps them
+    onto the chooser screen's row record, so no L2 widget type crosses this
+    module's boundary (arch-audit plan-h verb injection).
+    Positions are 0-based.
+    """
+
+    label: str
+    detail: str
+    uri: str
+    row: int
+    col: int
+    end_row: int
+    end_col: int
+    kind: str
+
+
+#: Prompt-activation verb ``activate_prompt(mode, initial, placeholder,
+#: on_submit)``; defined per module on purpose -- no cross-flows shared
+#: context record (rules section 3.8 red line).
+type ActivatePromptFn = Callable[[str, str, str, Callable[[str], None]], None]
+
+#: Present one chooser overlay: the primitive rows, the title and the pick
+#: callback the flow owns (jump by default, code-action apply for that
+#: flow's rows).
+type ShowChooserFn = Callable[[list[NavRow], str, Callable[[NavRow], None]], None]
 
 
 def _check_edit_range(buf: TextBuffer, edit: LspTextEdit) -> None:
@@ -82,7 +107,7 @@ def _to_buffer_edit(buf: TextBuffer, edit: LspTextEdit) -> LspTextEdit:
     UTF-16 columns only for documents already open at request time, so a
     just-opened target still carries raw UTF-16 ranges.  Rows clamp to
     the buffer, columns convert via ``_from_utf16`` and clamp to the
-    line -- mirroring ``manager._clamp_range`` against the real buffer.
+    line -- mirroring ``requests._clamp_range`` against the real buffer.
     """
     last = buf.line_count - 1
     r0 = max(0, min(edit.start_row, last))
@@ -102,7 +127,7 @@ class LspNavigationFlows:
     """Own the LSP navigation verbs: jump, outline, rename and code actions.
 
     Every user-visible outcome goes through the injected ``message`` /
-    ``push_overlay`` / ``refresh`` callables; a stale worker result is
+    ``show_chooser`` / ``refresh`` callables; a stale worker result is
     dropped without messages or UI changes (AC7).
     """
 
@@ -112,31 +137,33 @@ class LspNavigationFlows:
         spawn: SpawnFn,
         lsp: LspManager,
         session: EditorSession,
-        panes: PaneManager,
-        popup: HoverPopup,
+        reveal_doc_views: Callable[[Document], None],
+        popup_open: StateQuery,
+        popup_close: Callable[[], None],
+        popup_show: Callable[[str, int, int], None],
         open_path: Callable[[Path], None],
-        push_overlay: Callable[[Screen[None]], None],
+        show_chooser: ShowChooserFn,
         message: MessageFn,
         refresh: Callable[[], None],
-        prompt: PromptBar,
+        activate_prompt: ActivatePromptFn,
         has_modal_screen: Callable[[], bool],
         set_quickfix: SetQuickFixFn,
     ) -> None:
-        # Bound ``App.run_worker``: the background-work verb injected by the
-        # editor (this module never holds the App handle itself).
         self._spawn = spawn
         self._lsp = lsp
         self._session = session
-        self._panes = panes
-        self._popup = popup
+        self._reveal_doc_views = reveal_doc_views
+        self._popup_open = popup_open
+        self._popup_close = popup_close
+        self._popup_show = popup_show
         self._open_path = open_path
-        self._push_overlay = push_overlay
+        self._show_chooser = show_chooser
         self._message = message
         self._refresh = refresh
-        self._prompt = prompt
+        self._activate_prompt = activate_prompt
         self._has_modal_screen = has_modal_screen
         # Invalidates every in-flight result issued before it.
-        self._token: int = 0
+        self._stale_token: StaleToken = StaleToken()
         self._doc_path: str | None = None
         # Quickfix publisher (quickfix-nav wave d): receives
         # (provider, entries, label) batches for the ``references`` slice.
@@ -178,10 +205,8 @@ class LspNavigationFlows:
         """Open the rename prompt; ESC-cancel is a no-op (never calls submit)."""
         if self._has_modal_screen():
             return
-        self._prompt.activate(
-            "lsp_rename",
-            placeholder="New symbol name",
-            on_submit=self._on_rename,
+        self._activate_prompt(
+            "lsp_rename", "", "New symbol name", self._on_rename
         )
 
     def show_code_actions(self) -> None:
@@ -283,7 +308,7 @@ class LspNavigationFlows:
             self._message("No symbols available", "info")
             return
         rows = [
-            LspRow(
+            NavRow(
                 label="  " * sym.depth + sym.name,
                 detail=sym.detail,
                 uri=sym.uri,
@@ -318,12 +343,12 @@ class LspNavigationFlows:
             return
         # Keyed by identity, not equality: two actions may share the same
         # title and kind (the server may legitimately offer duplicates), and
-        # LspRow is a frozen value-equal dataclass -- an equality-keyed dict
+        # NavRow is a value-equal named tuple -- an equality-keyed dict
         # would collapse those rows and always run the last action.
         row_for: dict[int, LspCodeAction] = {}
-        rows: list[LspRow] = []
+        rows: list[NavRow] = []
         for action in actions:
-            row = LspRow(
+            row = NavRow(
                 label=action.title,
                 detail=action.kind,
                 uri=str(doc.path),
@@ -360,22 +385,15 @@ class LspNavigationFlows:
             return
         if self._stale(doc, pos, token):
             # A stale result never drives the popup; drop any visible card.
-            if self._popup.is_open:
-                self._popup.close()
+            if self._popup_open():
+                self._popup_close()
             return
         if signature is None or not signature.text.strip():
             self._message("No signature help available", "info")
             return
-        view = self._panes.active_view
-        if view is None:
-            return
-        self._popup.show(
-            signature.text,
-            view.screen_anchor(pos[0], pos[1]),
-            (view.size.width or 80, view.size.height or 20),
-            view.gutter_width(),
-            origin_y=2,
-        )
+        # The injected verb absorbs the active-view geometry (and its
+        # missing-view no-op); the flow only names the text and position.
+        self._popup_show(signature.text, pos[0], pos[1])
 
     async def _worker_rename(
         self, doc: Document, pos: Pos, token: int, new_name: str
@@ -435,8 +453,7 @@ class LspNavigationFlows:
         doc = self._session.doc
         buf = doc.buffer
         self._doc_path = str(doc.path) if doc.path is not None else None
-        self._token += 1
-        return doc, (buf.row, buf.col), self._token
+        return doc, (buf.row, buf.col), self._stale_token.bump()
 
     def _stale(self, doc: Document, pos: Pos, token: int) -> bool:
         """True when the reply no longer matches what the user sees.
@@ -447,7 +464,7 @@ class LspNavigationFlows:
         """
         path_now = str(doc.path) if doc.path is not None else None
         if (
-            token != self._token
+            self._stale_token.is_stale(token)
             or self._session.doc is not doc
             or path_now != self._doc_path
         ):
@@ -463,9 +480,9 @@ class LspNavigationFlows:
             return f"{feature} unavailable: server does not support {exc.feature}"
         return f"{feature} failed: {exc}"
 
-    def _location_row(self, loc: LspLocation) -> LspRow:
+    def _location_row(self, loc: LspLocation) -> NavRow:
         """Build one chooser row from an LSP location."""
-        return LspRow(
+        return NavRow(
             label=uri_file_name(loc.uri),
             detail=f"line {loc.row + 1}",
             uri=loc.uri,
@@ -478,18 +495,16 @@ class LspNavigationFlows:
 
     def _chooser(
         self,
-        rows: list[LspRow],
+        rows: list[NavRow],
         title: str,
-        on_pick: Callable[[LspRow], None] | None = None,
+        on_pick: Callable[[NavRow], None] | None = None,
     ) -> None:
-        """Push the chooser overlay; the default pick verb is the jump."""
-        self._push_overlay(
-            LspChooserScreen(
-                rows, title, on_pick if on_pick is not None else self._jump_to_row
-            )
+        """Hand rows to the chooser verb; the default pick verb is the jump."""
+        self._show_chooser(
+            rows, title, on_pick if on_pick is not None else self._jump_to_row
         )
 
-    def _jump_to_row(self, row: LspRow) -> None:
+    def _jump_to_row(self, row: NavRow) -> None:
         """Open the row's target document and land on its position."""
         # Record the jump origin before anything moves the cursor (single
         # push contract) but push only after the open succeeded, so a
@@ -509,8 +524,7 @@ class LspNavigationFlows:
         self._session.push_jump(origin, row=origin.buffer.row, col=origin.buffer.col)
         buf.set_cursor((jump_row, jump_col))
         buf.anchor = None
-        for view in self._panes.views_for(doc):
-            view.reveal_cursor()
+        self._reveal_doc_views(doc)
         self._refresh()
         self._message(f"jumped to {doc.name}:{jump_row + 1}", NAV_JUMP_KIND)
 

@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import cast
 
 from yate.config import (
+    OPTION_SPECS,
     SET_OPTION_SPECS,
     SetOption,
     set_option_names,
@@ -226,8 +227,6 @@ SET_APPLY.update(
     mru_size=_apply_mru_size,
 )
 
-#: ``:set`` keys whose values are filetype spellings (auto + registry).
-_FILETYPE_KEYS: frozenset[str] = frozenset({"filetype", "ft", "language", "lang"})
 #: Language codes accepted by ``:manual``.
 _MANUAL_LANGS: tuple[str, ...] = ("en", "zh")
 
@@ -288,6 +287,14 @@ def _filetype_completer(prefix: str) -> list[str]:
     return [v for v in vals if v.startswith(prefix) and v != prefix]
 
 
+def _set_value_source(key: str) -> str:
+    """The dynamic candidate source declared for a ``:set`` spelling."""
+    for spec in OPTION_SPECS:
+        if key == spec.name or key in spec.aliases:
+            return spec.value_source
+    return ""
+
+
 def _make_set_completer(editor: Editor) -> ArgCompleter:
     """Completer for ``:set``: option names, or ``key=`` value candidates."""
     options: tuple[str, ...] = set_option_names()
@@ -296,13 +303,14 @@ def _make_set_completer(editor: Editor) -> ArgCompleter:
             key, _, value = prefix.partition("=")
             key = key.strip()
             candidates = set_option_value_candidates(key)
+            source = _set_value_source(key)
             if candidates:
                 vals: tuple[str, ...] = candidates
-            elif key == "theme":
+            elif source == "theme":
                 vals = tuple(editor.theme_names())
-            elif key in _FILETYPE_KEYS:
+            elif source == "filetype":
                 vals = ("auto", *available_filetypes())
-            elif key == "readonly":
+            elif source == "bool":
                 vals = ("true", "false")
             elif key == "show_hidden":
                 vals = ("on", "off")

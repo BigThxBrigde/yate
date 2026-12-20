@@ -20,7 +20,7 @@ from yate.editor_components.panes import PaneManager
 from yate.editor_core import Document
 from yate.editor_core.buffer import Pos
 from yate.editor_lsp.manager import LspManager
-from yate.flows import SpawnFn
+from yate.flows import SpawnFn, StaleToken, arm_debounce, cancel_debounce
 from yate.logs import tracing
 from yate.session import EditorSession
 
@@ -43,8 +43,6 @@ class HoverFlows:
         popup: HoverPopup,
         has_modal_screen: Callable[[], bool],
     ) -> None:
-        # Bound ``App.run_worker``: the background-work verb injected by the
-        # editor (this module never holds the App handle itself).
         self._spawn = spawn
         self._lsp = lsp
         self._session = session
@@ -53,7 +51,7 @@ class HoverFlows:
         self._has_modal_screen = has_modal_screen
         self._timer: asyncio.TimerHandle | None = None
         # Invalidates every in-flight result issued before it (plan g D6).
-        self._token: int = 0
+        self._stale_token: StaleToken = StaleToken()
         self._source: str = ""
         self._target: Pos | None = None
         self._doc_path: str | None = None
@@ -91,18 +89,14 @@ class HoverFlows:
             # Snapshot the new target and bump the token right away: an
             # in-flight reply for the old position must not pass _stale()
             # while the debounce timer for the new one is still armed.
-            self._token += 1
+            self._stale_token.bump()
             self._target = pos
         if self._popup.is_open:
             # No stale card while the new debounce runs; a card that is
             # already closed is left untouched (no spurious close/flash).
             self._popup.close()
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
-        loop = asyncio.get_running_loop()
-        self._timer = loop.call_later(
-            HOVER_DEBOUNCE_S, self._schedule_mouse, pos
+        self._timer = arm_debounce(
+            self._timer, HOVER_DEBOUNCE_S, lambda: self._schedule_mouse(pos)
         )
 
     def dismiss(self) -> None:
@@ -112,11 +106,9 @@ class HoverFlows:
         the card is actually open.  Idempotent; never writes to the message
         or status bar (AC5).
         """
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
-            self._timer = None
-        self._token += 1
+        cancel_debounce(self._timer)
+        self._timer = None
+        self._stale_token.bump()
         if self._popup.is_open:
             self._popup.close()
 
@@ -141,16 +133,13 @@ class HoverFlows:
         if not self._lsp.supports(doc):
             self.dismiss()
             return
-        timer = self._timer
-        if timer is not None:
-            timer.cancel()
-            self._timer = None
+        cancel_debounce(self._timer)
+        self._timer = None
         # These four fields are the snapshot _stale() compares against.
         self._doc_path = str(doc.path) if doc.path is not None else None
         self._source = source
         self._target = pos
-        self._token += 1
-        token = self._token
+        token = self._stale_token.bump()
         self._spawn(
             # the coroutine *function*: an eager coroutine would leak if the
             # worker never starts
@@ -195,7 +184,7 @@ class HoverFlows:
         """
         path_now = str(doc.path) if doc.path is not None else None
         if (
-            token != self._token
+            self._stale_token.is_stale(token)
             or self._session.doc is not doc
             or path_now != self._doc_path
             or not self._popup.is_mounted

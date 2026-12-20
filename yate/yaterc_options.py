@@ -478,7 +478,7 @@ def _extract_options(namespace: dict[str, object], config: YateConfig) -> None:
     and list options are handled by the dedicated extractors below.
     """
     for spec in OPTION_SPECS:
-        if not spec.rc_visible:
+        if not spec.rc_visible or spec.dedicated:
             continue
         raw = namespace.get(spec.name)
         if raw is None:

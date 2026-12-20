@@ -12,6 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
+
 from yate.commands import SET_APPLY, SET_OPTION_INDEX, register_commands
 from yate.config import SET_OPTION_SPECS, OptionParser, YateConfig, set_option_names
 from yate.registries import CommandRegistry
@@ -117,6 +119,49 @@ def test_set_dispatch_survives_a_missing_apply(
     assert ("internal error: no handler for keymap", "warn") in notes
 
 
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("keymap=lua", "keymap must be one of ('vsc', 'vim')"),
+        ("theme=", "theme must be a non-empty string"),
+    ],
+)
+def test_set_invalid_value_reports_derived_message(line: str, expected: str) -> None:
+    """The ``:set`` warning text is derived from the shared spec (m1).
+
+    The command layer shows ``OptionSpec.invalid_message`` (the yaterc
+    template minus its ``got`` tail) whenever ``parse`` rejects a value, so
+    the enum and free-text options stay pinned against message drift just
+    like the bool spellings covered by the round-trip tests below.
+    """
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func(line)
+    assert any(expected in text for text, _ in editor.notes)
+
+
+def test_set_shell_empty_value_accepted_and_message_pinned() -> None:
+    """``:set shell=`` accepts the empty spelling by design (m1).
+
+    ``shell`` carries ``set_text_any``: ``parse`` returns the empty string,
+    so its ``invalid_message`` is defensive on the ``:set`` surface (only
+    the yaterc loader fires it, via ``native_strip``).  Pin both the
+    accepted-empty behaviour and the derived text so neither side drifts
+    silently.
+    """
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("shell=")
+    assert editor.config.shell == ""
+    assert not any("shell must be a non-empty string" in text for text, _ in editor.notes)
+    spec = next(s for s in SET_OPTION_SPECS if s.name == "shell")
+    assert spec.invalid_message == "shell must be a non-empty string"
+
+
 # --- support_mouse dispatch -------------------------------------------------
 
 
@@ -198,7 +243,7 @@ def test_set_support_mouse_invalid_value_reports() -> None:
 
     entry.func("support_mouse=maybe")
     assert any(
-        "support_mouse must be on|off" in text for text, _ in editor.notes
+        "support_mouse must be True or False" in text for text, _ in editor.notes
     )
     assert editor.config.support_mouse is True
 
@@ -232,7 +277,7 @@ def test_set_which_key_invalid_value_reports() -> None:
 
     entry.func("which_key=maybe")
     assert any(
-        "which_key must be on|off" in text for text, _ in editor.notes
+        "which_key must be True or False" in text for text, _ in editor.notes
     )
     assert editor.config.which_key is True
     assert editor.whichkey.clears == 0
@@ -268,7 +313,7 @@ def test_set_which_key_auto_invalid_value_reports() -> None:
 
     entry.func("which_key_auto=maybe")
     assert any(
-        "which_key_auto must be on|off" in text for text, _ in editor.notes
+        "which_key_auto must be True or False" in text for text, _ in editor.notes
     )
     assert editor.config.which_key_auto is True
     assert editor.refresh_calls == 0
@@ -301,7 +346,7 @@ def test_set_wrap_invalid_value_reports() -> None:
     assert entry is not None
 
     entry.func("wrap=maybe")
-    assert any("wrap must be on|off" in text for text, _ in editor.notes)
+    assert any("wrap must be True or False" in text for text, _ in editor.notes)
     assert editor.config.wrap is False
     assert editor.soft_wrap_calls == []
 
@@ -376,7 +421,7 @@ def test_set_session_persist_invalid_value_warns() -> None:
     assert entry is not None
 
     entry.func("session_persist=maybe")
-    assert any("must be on|off" in text for text, _ in editor.notes)
+    assert any("session_persist must be True or False" in text for text, _ in editor.notes)
     assert editor.config.session_persist is True
 
 

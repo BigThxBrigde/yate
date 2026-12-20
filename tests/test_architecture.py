@@ -95,6 +95,11 @@ These tests enforce the boundaries documented in
   ``populate(editor.actions, editor)`` / ``register_commands(editor.commands,
   editor)`` and is the only module importing ``actions.py`` / ``commands.py``.
 
+* **Key-drift guards** (audit IL3XKW M2): the seven
+  ``*_keys_are_shared_and_identical`` tests share the
+  ``_assert_shared_key_bindings`` skeleton (AST leg + runtime leg); a new
+  feature key adds data to one of those calls, never a copy of the AST code.
+
 R8 (shared state as concrete objects), R9 (widget ids) and R10 (one dispatch
 per key) are design constraints reviewed by hand and exercised by the Plan F
 smoke checklist; they have no guard here yet.
@@ -104,8 +109,10 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import importlib.util
 import logging
 import re
+import sys
 import tokenize
 from pathlib import Path
 
@@ -201,12 +208,6 @@ UI_FREE_FILES: tuple[str, ...] = (
 #: still may not depend upward, and their ``editor_components`` coupling is frozen
 #: here, so a new widget import fails until it is justified (R11).
 UI_FROZEN_FILES: dict[str, set[str]] = {
-    "flows/document_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.commandline",
-        "yate.editor_components.explorer",
-        "yate.editor_components.panes",
-    },
     "flows/window_flows.py": {
         "yate.editor_components",
         "yate.editor_components.commandline",
@@ -215,7 +216,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
     },
     "flows/completion_flows.py": {
         "yate.editor_components",
-        "yate.editor_components.theme",
         "yate.editor_components.commandline",
         "yate.editor_components.completion",
         "yate.editor_components.view",
@@ -278,22 +278,83 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.find_replace",
         "yate.editor_components.quickfix_panel",
     },
-    # lsp-navigation wave-4: registered (R11) after the fact -- the flow was
-    # wired first, this whitelist entry retro-records its editor_components
-    # coupling (commandline / hover_popup / lsp_chooser / panes).
-    "flows/lsp_navigation_flows.py": {
-        "yate.editor_components.commandline",
-        "yate.editor_components.hover_popup",
-        "yate.editor_components.lsp_chooser",
-        "yate.editor_components.panes",
-    },
-    # session-persist wave-2 plan-b: registered (R11) BEFORE the flow gained
-    # its editor_components import -- the PaneManager coupling (snapshot /
-    # restore of the pane tree) is frozen up front.
-    "flows/session_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.panes",
-    },
+}
+
+#: Repayment paths for every frozen UI-coupling key (R11 time-boxed
+#: repayment, audit IL3XKW M3): registration is not a permanent right, so
+#: each ``UI_FROZEN_FILES`` key must carry, in the same change, a concrete
+#: plan for how the coupling gets paid back (verb injection, constant
+#: relocation, or an explicit "by design" verdict reviewed per wave).
+#: Guard ``test_ui_frozen_files_carry_repayment_paths`` mirrors the two key
+#: sets both ways; a decoupled module leaves BOTH lists at once (precedent:
+#: ``git_flows.py`` / ``file_watch_flows.py`` never entered either list).
+UI_FROZEN_REPAYMENT: dict[str, str] = {
+    "flows/window_flows.py": (
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): PaneManager/PromptBar appear only as "
+        "injected-collaborator annotations; replace them with the callable "
+        "verbs editor.py already passes in and drop both widget imports"
+    ),
+    "flows/completion_flows.py": (
+        "by design the completion UI orchestrator, but repay partially: "
+        "buffer_completions is a pure text helper that moves to L0/L1, and "
+        "popup/view handles become injected verbs in a follow-up wave "
+        "(plan-h landed without touching this key); the stale theme "
+        "allowance was dropped in the 2026-12-20 pr-review fix wave"
+    ),
+    "flows/hover_flows.py": (
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): HoverPopup arrives as an injected "
+        "annotation only; show/hide/position verbs injected by editor.py "
+        "replace the widget import"
+    ),
+    "flows/lsp_sync.py": (
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): status_bar/prompt/panes are annotation-only "
+        "injected collaborators; route the updates through the callable "
+        "verbs editor.py owns and drop the three widget imports"
+    ),
+    "flows/mouse_flows.py": (
+        "repay by relocating LEFT_BUTTON (a plain button-number constant) to "
+        "L0 keyproto and typing the view parameter through the injected "
+        "seam, dropping the view import"
+    ),
+    "flows/shell_flows.py": (
+        "repay by moving OutputScreen construction behind an injected "
+        "screen-factory verb (the push_overlay seam already exists) and "
+        "typing the prompt handle as a callable; both imports then drop"
+    ),
+    "flows/overlay_flows.py": (
+        "by design: this flow IS the overlay UI orchestrator (screens are "
+        "its domain); exit = none, reviewed per wave"
+    ),
+    "flows/navigation_flows.py": (
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): marks/jumps row widgets are constructed "
+        "here; move the row models to L1 session data and the screens "
+        "behind an injected factory verb, keeping only data imports"
+    ),
+    "flows/prompt_flows.py": (
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): PromptBar/PaneManager are annotation-only "
+        "injected collaborators; the prompt verbs already flow through "
+        "editor.py, so the widget imports can be dropped"
+    ),
+    "flows/whichkey_flows.py": (
+        "repay by relocating ChordEntry (a pure display-row dataclass) out "
+        "of the widget package to L1 and injecting the panel update as a "
+        "verb; the whichkey import then disappears"
+    ),
+    "flows/file_manager_flows.py": (
+        "repay by moving FileManagerScreen construction behind an injected "
+        "factory verb and typing the explorer/prompt handles as callables; "
+        "orchestration stays, the widget imports go"
+    ),
+    "flows/quickfix_flows.py": (
+        "repay by relocating the RevealFn type alias (a plain Callable, not "
+        "a widget) into the flows package and injecting the panel handle as "
+        "verbs; both editor_components imports then drop"
+    ),
 }
 
 #: Extension-machinery submodules (R14): yate code enters the extension
@@ -441,6 +502,9 @@ MAX_SOURCE_LINES: int = 800
 #: 2026-12-16 master merge re-measure after both features landed:
 #: ``editor.py`` 1060 lines, ``editor_lsp/manager.py`` 1275 lines,
 #: ``commands.py`` 889 lines.
+#: 2026-12-18 arch-audit plan-i (IL3XKW M4): ``editor_lsp/manager.py``
+#: re-measured after the textDocument request orchestration moved to
+#: ``editor_lsp/requests.py`` (same precedent as ``document_sync.py``).
 SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "keymaps/vim.py",
     "editor_components/file_manager/screen.py",
@@ -452,19 +516,19 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
     "commands.py",
 })
 
-#: Measured ``splitlines()`` counts mirrored from architecture-boundaries.md
-#: section 3.7 (2026-11-30 post-merge re-measure, same values as the note
-#: above).  The rule table is the readable
-#: source; this map is the executable half of the two-way sync guard.
+#: Measured ``splitlines()`` counts -- the SINGLE source of truth for the
+#: exempt files' sizes (audit IL3XKW M5): architecture-boundaries.md
+#: section 3.7 no longer carries any numbers, so a change to an exempt file
+#: backfills only this map (guard ``test_size_exemption_line_counts_match_source``).
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1051,
     "editor_components/view.py": 977,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
-    "editor_lsp/manager.py": 1275,
-    "editor.py": 1060,
-    "commands.py": 889,
+    "editor_lsp/manager.py": 1008,
+    "editor.py": 1016,
+    "commands.py": 897,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
@@ -952,6 +1016,21 @@ def test_collaborators_keep_widget_coupling_frozen() -> None:
                 assert module in allowed, (path, module)
 
 
+def test_ui_frozen_files_carry_repayment_paths() -> None:
+    """Every frozen UI-coupling key carries a repayment path (R11, M3).
+
+    ``UI_FROZEN_REPAYMENT`` mirrors ``UI_FROZEN_FILES`` key for key: a new
+    frozen import without a repayment plan, or a plan left behind for a file
+    that already decoupled, fails here.  Values are non-empty ASCII strings
+    of at least 20 characters so an empty placeholder cannot pass.
+    """
+    assert set(UI_FROZEN_REPAYMENT) == set(UI_FROZEN_FILES)
+    for key, path in UI_FROZEN_REPAYMENT.items():
+        assert len(path) >= 20, key
+        assert path.isascii(), key
+        assert path.strip() == path and path.strip(), key
+
+
 def test_editor_does_not_import_action_tables() -> None:
     """``actions.py`` / ``commands.py`` import the editor, so ``editor.py``
     must not import them back -- that would close an import cycle (R5)."""
@@ -1044,24 +1123,33 @@ def test_source_files_within_size_threshold() -> None:
     assert not violations, violations
 
 
-def test_size_exemption_line_counts_match_rule() -> None:
-    """Every exempt file's measured line count is pinned in the rule table.
+def test_size_exemption_line_counts_match_source() -> None:
+    """``SIZE_EXEMPT_LINE_COUNTS`` is the single source of measured counts.
 
-    The previous guard only checked ``editor.py``, so ``vim.py`` and
-    ``view.py`` drifted unnoticed.  This test reads the 2026-11-20 table in
-    architecture-boundaries.md section 3.7 and compares each row with both
-    the executable map and the actual ``splitlines()`` count.
+    The single-source governance pass (audit IL3XKW M5) removed the rule
+    text table: architecture-boundaries.md section 3.7 carries no numbers
+    anymore, so this map is the only registry.  Checked both ways -- its key
+    set must equal :data:`SIZE_EXEMPT_FILES`, and every value must equal the
+    live ``splitlines()`` count of the file.
     """
-    text = RULES.read_text(encoding="utf-8")
-    start = text.index("Current measured line counts (2026-11-30")
-    end = text.index("2026-10-09 复核口径修正", start)
-    rows = re.findall(r"\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|", text[start:end])
-    parsed = {key: int(count) for key, count in rows}
-    assert parsed == SIZE_EXEMPT_LINE_COUNTS
-    assert set(parsed) == SIZE_EXEMPT_FILES
-    for key, count in parsed.items():
+    assert set(SIZE_EXEMPT_LINE_COUNTS) == set(SIZE_EXEMPT_FILES)
+    for key, count in SIZE_EXEMPT_LINE_COUNTS.items():
         path = YATE / key
         assert len(path.read_text(encoding="utf-8").splitlines()) == count, key
+
+
+def test_rule_size_exemption_carries_no_line_count_table() -> None:
+    """Section 3.7 of the rule keeps no line-count table (M5 anti-regression).
+
+    The measured counts live only in :data:`SIZE_EXEMPT_LINE_COUNTS`; a
+    re-introduced ``| file.py | 1234 |`` row in the rule text would fork the
+    single source of truth, so any table-shaped count inside the exemption
+    section fails here.
+    """
+    text = RULES.read_text(encoding="utf-8")
+    start = text.index("7. **文件体量阈值处置")
+    end = text.index("8. **新增 L3 流程模块接入清单", start)
+    assert not re.findall(r"\|\s*`[^`]+\.py`\s*\|\s*\d+\s*\|", text[start:end])
 
 
 def test_pane_model_lives_in_l1_session() -> None:
@@ -1466,6 +1554,87 @@ def test_flow_modules_hold_no_app_handle() -> None:
         assert lines == [], (path, lines)
 
 
+#: Constructor parameter budget for flow classes (audit IL3XKW M1): the
+#: live maximum is ``DocumentFlows`` at 14 (its convergence belongs to
+#: plan-h's decoupling scope); any flow crossing the budget must split its
+#: injection surface (frozen ``*Ui`` records) before growing further.
+FLOW_CTOR_PARAM_BUDGET = 14
+
+
+def test_flow_constructors_within_param_budget() -> None:
+    """Every ``flows/`` constructor stays within the M1 parameter budget.
+
+    Guards the slimming achieved in plan-g: ``OverlayFlows`` came down from
+    20 parameters to 10 by bundling the screen-stack verbs and the
+    editor-owned verbs into frozen records; a new flow (or a re-inflated
+    one) beyond :data:`FLOW_CTOR_PARAM_BUDGET` fails here instead of
+    silently repeating the god-constructor shape.  The scan covers every
+    class in ``yate/flows/*.py`` and counts ``**kwargs`` as one injected
+    parameter (pr-review MINOR-2): a wider injection surface can neither
+    dodge the budget behind star-args nor behind a non-conventional class
+    name; frozen dataclass/NamedTuple records define no explicit
+    ``__init__`` and are skipped.
+    """
+    offenders: list[str] = []
+    for path in sorted((YATE / "flows").glob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            init = next(
+                (
+                    item
+                    for item in node.body
+                    if isinstance(item, ast.FunctionDef) and item.name == "__init__"
+                ),
+                None,
+            )
+            if init is None:
+                continue
+            args = init.args
+            count = (
+                len(args.posonlyargs)
+                + len(args.args)
+                + len(args.kwonlyargs)
+                + (1 if args.kwarg is not None else 0)
+            )
+            if args.posonlyargs or args.args:
+                count -= 1  # ``self`` is not an injected collaborator
+            if count > FLOW_CTOR_PARAM_BUDGET:
+                offenders.append(f"{path.name}::{node.name} = {count}")
+    assert offenders == [], offenders
+
+
+def test_assembly_order_matches_steps() -> None:
+    """``compose_editor`` call order equals the ``ASSEMBLY_STEPS`` sequence.
+
+    plan-g (audit IL3XKW M1/m8): the tuple is the single source for the
+    assembly order (the old 29-line ``__init__`` comment ledger is gone),
+    so reordering either side alone must fail here.  The comparison pins
+    factory identity via ``build.__name__``; ``name`` stays the readable
+    step label and must be unique.
+    """
+    import yate.editor_compose as compose
+
+    tree = ast.parse((YATE / "editor_compose.py").read_text(encoding="utf-8"))
+    fn = next(
+        node
+        for node in tree.body
+        if isinstance(node, ast.FunctionDef) and node.name == "compose_editor"
+    )
+    calls = [
+        stmt.value.func.id
+        for stmt in fn.body
+        if isinstance(stmt, ast.Expr)
+        and isinstance(stmt.value, ast.Call)
+        and isinstance(stmt.value.func, ast.Name)
+    ]
+    expected = [step.build.__name__ for step in compose.ASSEMBLY_STEPS]
+    assert calls == expected, (calls, expected)
+    names = [step.name for step in compose.ASSEMBLY_STEPS]
+    assert len(names) == len(set(names)), names
+
+
 def test_editor_lsp_package_root_is_light() -> None:
     """The ``editor_lsp`` package root never pulls in the manager (A1).
 
@@ -1804,424 +1973,332 @@ def test_scrollable_widgets_apply_theme_scrollbar_pair() -> None:
     )
 
 
-def test_hover_key_is_shared_and_identical() -> None:
-    """The hover key is named once (keymaps/keys.py) in both keymaps (AC2).
+def _keymap_binding_literals(fn: ast.FunctionDef) -> tuple[set[str], set[str]]:
+    """``(referenced names, string literals)`` inside one ``build_bindings``."""
+    names = {node.id for node in ast.walk(fn) if isinstance(node, ast.Name)}
+    literals = {
+        node.value
+        for node in ast.walk(fn)
+        if isinstance(node, ast.Constant) and isinstance(node.value, str)
+    }
+    return names, literals
 
-    AST part: ``vsc.py`` / ``vim.py`` reference ``HOVER_DOC_KEY`` inside
-    ``build_bindings`` and never spell ``<f7>`` literally, so a one-sided
-    key edit fails here.  Runtime part: both keymaps resolve that key to
-    the ``show_hover_docs`` action.
+
+def _load_keymap_class(file_name: str, class_name: str):
+    """Execute ``keymaps/<file_name>`` from the located root, return its class.
+
+    Loading through the module-level ``YATE`` instead of the import cache
+    keeps the whole skeleton path-rooted, so the negative drill can point
+    ``YATE`` at a stub tree and still exercise the runtime leg (M2).  The
+    return type is inferred from the ``issubclass`` narrowing below: the
+    ``Keymap`` import stays function-local so this module keeps zero
+    module-level yate imports (import isolation).
     """
-    from yate.keymaps.keys import HOVER_DOC_KEY, parse_key
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
+    from yate.keymaps.base import Keymap
 
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+    path = YATE / "keymaps" / file_name
+    spec = importlib.util.spec_from_file_location(f"_keyguard_{path.stem}", path)
+    assert spec is not None and spec.loader is not None, str(path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    cls: object = getattr(module, class_name)
+    assert isinstance(cls, type) and issubclass(cls, Keymap), class_name
+    return cls
+
+
+def _assert_shared_key_bindings(
+    *,
+    required: dict[str, frozenset[str]],
+    forbidden: frozenset[str],
+    runtime: tuple[tuple[str, str, str], ...],
+    labels: tuple[tuple[str, str, str], ...] = (),
+    keys_owned: frozenset[str] = frozenset(),
+) -> None:
+    """Shared skeleton of the key-drift guards (audit IL3XKW M2).
+
+    *required* maps ``"vsc.py"`` / ``"vim.py"`` to the ``keymaps/keys.py``
+    constant names their ``build_bindings`` must reference; *forbidden*
+    lists raw literals neither table may spell; *runtime* is
+    ``(keymap, key spec, action)`` triples resolved through
+    :func:`parse_key`; *labels* optionally pins ``key_label`` per triple;
+    *keys_owned* asserts module-level ``AnnAssign`` constants in
+    ``keys.py``.  A one-sided edit fails the AST leg; a table that binds
+    the shared constant to a different action fails the runtime leg.
+    """
+    from yate.keymaps.base import Keymap
+    from yate.keymaps.keys import parse_key
+
+    for name, constants in required.items():
+        tree = ast.parse((YATE / "keymaps" / name).read_text(encoding="utf-8"))
         fn = next(
             node for node in ast.walk(tree)
             if isinstance(node, ast.FunctionDef)
             and node.name == "build_bindings"
         )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert "HOVER_DOC_KEY" in source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert "<f7>" not in literals, name
+        source_names, literals = _keymap_binding_literals(fn)
+        for const in constants:
+            assert const in source_names, (name, const)
+        for literal in forbidden:
+            assert literal not in literals, (name, literal)
 
-    vsc_binding = VscKeymap().lookup(parse_key(HOVER_DOC_KEY))
-    assert vsc_binding is not None
-    assert vsc_binding.action == "show_hover_docs"
-    vim_binding = VimKeymap().lookup(parse_key(HOVER_DOC_KEY))
-    assert vim_binding is not None
-    assert vim_binding.action == "show_hover_docs"
+    if keys_owned:
+        keys_tree = ast.parse(
+            (YATE / "keymaps" / "keys.py").read_text(encoding="utf-8")
+        )
+        module_names = {
+            node.target.id
+            for node in keys_tree.body
+            if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
+        }
+        for const in keys_owned:
+            assert const in module_names, const
+
+    keymaps: dict[str, Keymap] = {
+        "vsc": _load_keymap_class("vsc.py", "VscKeymap")(),
+        "vim": _load_keymap_class("vim.py", "VimKeymap")(),
+    }
+    for which, spec, action in runtime:
+        binding = keymaps[which].lookup(parse_key(spec))
+        assert binding is not None, (which, spec)
+        assert binding.action == action, (which, spec, action)
+    for which, spec, label in labels:
+        binding = keymaps[which].lookup(parse_key(spec))
+        assert binding is not None, (which, spec)
+        assert binding.key_label == label, (which, spec, label)
+
+
+def test_hover_key_is_shared_and_identical() -> None:
+    """The hover key is named once (keymaps/keys.py) in both keymaps (AC2)."""
+    from yate.keymaps.keys import HOVER_DOC_KEY
+
+    _assert_shared_key_bindings(
+        required={"vsc.py": frozenset({"HOVER_DOC_KEY"}),
+                  "vim.py": frozenset({"HOVER_DOC_KEY"})},
+        forbidden=frozenset({"<f7>"}),
+        runtime=(("vsc", HOVER_DOC_KEY, "show_hover_docs"),
+                 ("vim", HOVER_DOC_KEY, "show_hover_docs")),
+    )
 
 
 def test_lsp_navigation_keys_are_shared_and_identical() -> None:
-    """LSP navigation keys are named once (keymaps/keys.py) in both keymaps.
-
-    AST part: ``vsc.py`` / ``vim.py`` ``build_bindings`` reference their
-    shared constants (vim: ``GOTO_DEF_KEY`` / ``FIND_REFS_KEY`` /
-    ``HOVER_POPUP_KEY``; vsc: ``GOTO_DEF_VSC_KEY`` / ``FIND_REFS_VSC_KEY`` /
-    ``HOVER_POPUP_KEY``) and never spell the raw specs ``"gd"`` / ``"gr"`` /
-    ``"<alt-g>"`` / ``"<alt-r>"`` / ``"<shift-k>"`` literally, so a one-sided
-    key edit fails here.  Runtime part: each keymap resolves its key to the
-    matching navigation / hover action (the vim ``gd`` / ``gr`` rows are
-    help-table entries; the chords dispatch through the ``g`` prefix).
-    """
+    """LSP navigation keys are named once (keymaps/keys.py) in both keymaps."""
     from yate.keymaps.keys import (
-        FIND_REFS_KEY,
-        FIND_REFS_VSC_KEY,
-        GOTO_DEF_KEY,
-        GOTO_DEF_VSC_KEY,
-        HOVER_POPUP_KEY,
-        parse_key,
+        FIND_REFS_KEY, FIND_REFS_VSC_KEY, GOTO_DEF_KEY, GOTO_DEF_VSC_KEY,
+        HOVER_DOC_KEY, HOVER_POPUP_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    required = {
-        "vsc.py": {"GOTO_DEF_VSC_KEY", "FIND_REFS_VSC_KEY", "HOVER_POPUP_KEY"},
-        "vim.py": {"GOTO_DEF_KEY", "FIND_REFS_KEY", "HOVER_POPUP_KEY"},
-    }
-    forbidden = {"gd", "gr", "<alt-g>", "<alt-r>", "<shift-k>"}
-    for name, constants in required.items():
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert constants <= source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert not literals & forbidden, name
-
-    vsc_expect = (
-        (GOTO_DEF_VSC_KEY, "goto_definition"),
-        (FIND_REFS_VSC_KEY, "find_references"),
-        (HOVER_POPUP_KEY, "show_hover_docs"),
+    _assert_shared_key_bindings(
+        required={
+            "vsc.py": frozenset({"GOTO_DEF_VSC_KEY", "FIND_REFS_VSC_KEY", "HOVER_POPUP_KEY"}),
+            "vim.py": frozenset({"GOTO_DEF_KEY", "FIND_REFS_KEY", "HOVER_POPUP_KEY"}),
+        },
+        forbidden=frozenset({"gd", "gr", "<alt-g>", "<alt-r>", "<shift-k>"}),
+        runtime=(
+            ("vsc", GOTO_DEF_VSC_KEY, "goto_definition"),
+            ("vsc", FIND_REFS_VSC_KEY, "find_references"),
+            ("vsc", HOVER_POPUP_KEY, "show_hover_docs"),
+            ("vim", GOTO_DEF_KEY, "goto_definition"),
+            ("vim", FIND_REFS_KEY, "find_references"),
+            ("vim", HOVER_POPUP_KEY, "show_hover_docs"),
+            # Dual-row coexistence: the retained ``<f7>`` and the vim-style
+            # ``K`` each resolve to ``show_hover_docs`` in both tables.
+            ("vsc", HOVER_DOC_KEY, "show_hover_docs"),
+            ("vsc", HOVER_POPUP_KEY, "show_hover_docs"),
+            ("vim", HOVER_DOC_KEY, "show_hover_docs"),
+            ("vim", HOVER_POPUP_KEY, "show_hover_docs"),
+        ),
     )
-    for key, action in vsc_expect:
-        binding = VscKeymap().lookup(parse_key(key))
-        assert binding is not None
-        assert binding.action == action
-    vim_expect = (
-        (GOTO_DEF_KEY, "goto_definition"),
-        (FIND_REFS_KEY, "find_references"),
-        (HOVER_POPUP_KEY, "show_hover_docs"),
-    )
-    for key, action in vim_expect:
-        binding = VimKeymap().lookup(parse_key(key))
-        assert binding is not None
-        assert binding.action == action
-    # Dual-row coexistence: in both keymaps the retained ``<f7>`` and the
-    # vim-style ``K`` each resolve to ``show_hover_docs``.
-    from yate.keymaps.keys import HOVER_DOC_KEY
-
-    for key in (HOVER_DOC_KEY, HOVER_POPUP_KEY):
-        vsc_hover = VscKeymap().lookup(parse_key(key))
-        assert vsc_hover is not None
-        assert vsc_hover.action == "show_hover_docs", key
-        vim_hover = VimKeymap().lookup(parse_key(key))
-        assert vim_hover is not None
-        assert vim_hover.action == "show_hover_docs", key
 
 
 def test_quickfix_keys_are_shared_and_identical() -> None:
-    """Quickfix keys are named once (keymaps/keys.py) in both keymaps.
-
-    AST part: ``vsc.py`` / ``vim.py`` ``build_bindings`` reference all three
-    ``QUICKFIX_*_KEY`` constants and never spell ``"<alt-j>"`` /
-    ``"<alt-k>"`` / ``"<alt-q>"`` literally, so a one-sided key edit fails
-    here.  Runtime part: each raw key resolves to the same action name in
-    both keymaps.
-    """
+    """Quickfix keys are named once (keymaps/keys.py) in both keymaps."""
     from yate.keymaps.keys import (
-        QUICKFIX_NEXT_KEY,
-        QUICKFIX_PANEL_KEY,
-        QUICKFIX_PREV_KEY,
+        QUICKFIX_NEXT_KEY, QUICKFIX_PANEL_KEY, QUICKFIX_PREV_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    required = {
-        "vsc.py": {
-            "QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY",
-        },
-        "vim.py": {
-            "QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY",
-        },
-    }
-    forbidden = {"<alt-j>", "<alt-k>", "<alt-q>"}
-    for name, constants in required.items():
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert constants <= source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert not literals & forbidden, name
-
-    expect = (
-        (QUICKFIX_NEXT_KEY, "quickfix_next"),
-        (QUICKFIX_PREV_KEY, "quickfix_prev"),
-        (QUICKFIX_PANEL_KEY, "quickfix_open"),
+    shared = frozenset({"QUICKFIX_NEXT_KEY", "QUICKFIX_PREV_KEY", "QUICKFIX_PANEL_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"<alt-j>", "<alt-k>", "<alt-q>"}),
+        runtime=(
+            ("vsc", QUICKFIX_NEXT_KEY, "quickfix_next"),
+            ("vsc", QUICKFIX_PREV_KEY, "quickfix_prev"),
+            ("vsc", QUICKFIX_PANEL_KEY, "quickfix_open"),
+            ("vim", QUICKFIX_NEXT_KEY, "quickfix_next"),
+            ("vim", QUICKFIX_PREV_KEY, "quickfix_prev"),
+            ("vim", QUICKFIX_PANEL_KEY, "quickfix_open"),
+        ),
     )
-    for key, action in expect:
-        vsc_binding = VscKeymap().lookup(key)
-        assert vsc_binding is not None
-        assert vsc_binding.action == action, (key, "vsc")
-        vim_binding = VimKeymap().lookup(key)
-        assert vim_binding is not None
-        assert vim_binding.action == action, (key, "vim")
 
 
 def test_macro_keys_are_shared_and_identical() -> None:
-    """The three macro keys come from shared L0 constants in both keymaps (AC3).
-
-    AST part: ``vsc.py`` / ``vim.py`` reference the three ``MACRO_*_KEY``
-    names inside ``build_bindings`` and never spell ``<f10>`` / ``<f11>`` /
-    ``<f12>`` literally, so a one-sided hardcoded key edit fails here.
-    Runtime part: both keymaps resolve each key to the same action name.
-    """
+    """The three macro keys come from shared L0 constants in both keymaps (AC3)."""
     from yate.keymaps.keys import (
-        MACRO_PLAY_KEY,
-        MACRO_RECORD_KEY,
-        MACRO_REPLAY_LAST_KEY,
-        parse_key,
+        MACRO_PLAY_KEY, MACRO_RECORD_KEY, MACRO_REPLAY_LAST_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    constants = (
-        ("MACRO_RECORD_KEY", MACRO_RECORD_KEY, "macro_record"),
-        ("MACRO_PLAY_KEY", MACRO_PLAY_KEY, "macro_play"),
-        ("MACRO_REPLAY_LAST_KEY", MACRO_REPLAY_LAST_KEY, "macro_replay_last"),
+    shared = frozenset({"MACRO_RECORD_KEY", "MACRO_PLAY_KEY", "MACRO_REPLAY_LAST_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"<f10>", "<f11>", "<f12>", "<f7>"}),
+        runtime=(
+            ("vsc", MACRO_RECORD_KEY, "macro_record"),
+            ("vsc", MACRO_PLAY_KEY, "macro_play"),
+            ("vsc", MACRO_REPLAY_LAST_KEY, "macro_replay_last"),
+            ("vim", MACRO_RECORD_KEY, "macro_record"),
+            ("vim", MACRO_PLAY_KEY, "macro_play"),
+            ("vim", MACRO_REPLAY_LAST_KEY, "macro_replay_last"),
+        ),
     )
-    forbidden = {"<f10>", "<f11>", "<f12>", "<f7>"}
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        for const_name, _spec, _action in constants:
-            assert const_name in source_names, (name, const_name)
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        for literal in forbidden:
-            assert literal not in literals, (name, literal)
-
-    vsc = VscKeymap()
-    vim = VimKeymap()
-    for _const_name, spec, action in constants:
-        raw = parse_key(spec)
-        vsc_binding = vsc.lookup(raw)
-        assert vsc_binding is not None, (spec, "vsc")
-        assert vsc_binding.action == action, (spec, "vsc", vsc_binding.action)
-        vim_binding = vim.lookup(raw)
-        assert vim_binding is not None, (spec, "vim")
-        assert vim_binding.action == action, (spec, "vim", vim_binding.action)
 
 
 def test_soft_wrap_key_is_shared_and_identical() -> None:
-    """The soft-wrap key is named once (keymaps/keys.py) in both keymaps.
+    """The soft-wrap key is named once (keymaps/keys.py) in both keymaps."""
+    from yate.keymaps.keys import SOFT_WRAP_KEY
 
-    AST part: ``vsc.py`` / ``vim.py`` reference ``SOFT_WRAP_KEY`` inside
-    ``build_bindings`` and never spell ``<alt-z>`` or the raw ``\\x1bz``
-    literally, so a one-sided key edit fails here.  Runtime part: both
-    keymaps resolve that key to the ``toggle_soft_wrap`` action.
-    """
-    from yate.keymaps.keys import SOFT_WRAP_KEY, parse_key
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
-
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert "SOFT_WRAP_KEY" in source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        assert "<alt-z>" not in literals, name
-        assert "\x1bz" not in literals, name
-
-    vsc_binding = VscKeymap().lookup(parse_key(SOFT_WRAP_KEY))
-    assert vsc_binding is not None
-    assert vsc_binding.action == "toggle_soft_wrap"
-    vim_binding = VimKeymap().lookup(parse_key(SOFT_WRAP_KEY))
-    assert vim_binding is not None
-    assert vim_binding.action == "toggle_soft_wrap"
+    _assert_shared_key_bindings(
+        required={"vsc.py": frozenset({"SOFT_WRAP_KEY"}),
+                  "vim.py": frozenset({"SOFT_WRAP_KEY"})},
+        forbidden=frozenset({"<alt-z>", "\x1bz"}),
+        runtime=(("vsc", SOFT_WRAP_KEY, "toggle_soft_wrap"),
+                 ("vim", SOFT_WRAP_KEY, "toggle_soft_wrap")),
+    )
 
 
 def test_jumplist_keys_are_shared_and_identical() -> None:
-    """The jump-list / marks keys come from shared L0 constants (AC4).
-
-    AST part: ``vsc.py`` / ``vim.py`` reference the three constants inside
-    ``build_bindings`` and never spell the notation or the raw CSI/meta
-    bytes literally, so a one-sided hardcoded key edit -- or a raw-byte
-    bypass around the constants -- fails here.  Runtime part: both keymaps
-    resolve each key to the same action name and render the ``<alt-...>``
-    label; ``keys.py`` still owns the three constants at module level.
-    """
+    """The jump-list / marks keys come from shared L0 constants (AC4)."""
     from yate.keymaps.keys import (
-        JUMPLIST_BACK_KEY,
-        JUMPLIST_FORWARD_KEY,
-        MARKS_OVERLAY_KEY,
+        JUMPLIST_BACK_KEY, JUMPLIST_FORWARD_KEY, MARKS_OVERLAY_KEY,
     )
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
 
-    constants = (
-        ("JUMPLIST_BACK_KEY", JUMPLIST_BACK_KEY, "jump_back", "<alt-left>"),
-        ("JUMPLIST_FORWARD_KEY", JUMPLIST_FORWARD_KEY, "jump_forward", "<alt-right>"),
-        ("MARKS_OVERLAY_KEY", MARKS_OVERLAY_KEY, "marks_overlay", "<alt-m>"),
+    shared = frozenset({"JUMPLIST_BACK_KEY", "JUMPLIST_FORWARD_KEY", "MARKS_OVERLAY_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"<alt-left>", "<alt-right>", "<alt-m>",
+                             "\x1b[1;3D", "\x1b[1;3C", "\x1bm"}),
+        runtime=(
+            ("vsc", JUMPLIST_BACK_KEY, "jump_back"),
+            ("vsc", JUMPLIST_FORWARD_KEY, "jump_forward"),
+            ("vsc", MARKS_OVERLAY_KEY, "marks_overlay"),
+            ("vim", JUMPLIST_BACK_KEY, "jump_back"),
+            ("vim", JUMPLIST_FORWARD_KEY, "jump_forward"),
+            ("vim", MARKS_OVERLAY_KEY, "marks_overlay"),
+        ),
+        labels=(
+            ("vsc", JUMPLIST_BACK_KEY, "<alt-left>"),
+            ("vsc", JUMPLIST_FORWARD_KEY, "<alt-right>"),
+            ("vsc", MARKS_OVERLAY_KEY, "<alt-m>"),
+            ("vim", JUMPLIST_BACK_KEY, "<alt-left>"),
+            ("vim", JUMPLIST_FORWARD_KEY, "<alt-right>"),
+            ("vim", MARKS_OVERLAY_KEY, "<alt-m>"),
+        ),
+        keys_owned=shared,
     )
-    forbidden = {
-        "<alt-left>",
-        "<alt-right>",
-        "<alt-m>",
-        "\x1b[1;3D",
-        "\x1b[1;3C",
-        "\x1bm",
-    }
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
-        )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        for const_name, _raw, _action, _label in constants:
-            assert const_name in source_names, (name, const_name)
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        for literal in forbidden:
-            assert literal not in literals, (name, literal)
-
-    keys_tree = ast.parse(
-        (YATE / "keymaps" / "keys.py").read_text(encoding="utf-8")
-    )
-    module_names = {
-        node.target.id
-        for node in keys_tree.body
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
-    }
-    for const_name, _raw, _action, _label in constants:
-        assert const_name in module_names, const_name
-
-    vsc = VscKeymap()
-    vim = VimKeymap()
-    for _const_name, raw, action, label in constants:
-        vsc_binding = vsc.lookup(raw)
-        assert vsc_binding is not None, (raw, "vsc")
-        assert vsc_binding.action == action, (raw, "vsc", vsc_binding.action)
-        assert vsc_binding.key_label == label, (raw, "vsc", vsc_binding.key_label)
-        vim_binding = vim.lookup(raw)
-        assert vim_binding is not None, (raw, "vim")
-        assert vim_binding.action == action, (raw, "vim", vim_binding.action)
-        assert vim_binding.key_label == label, (raw, "vim", vim_binding.key_label)
 
 
 def test_editor_size_exemption_is_registered() -> None:
-    """``editor.py`` and ``commands.py`` are in the size-exemption guard set.
+    """The exemption list is registered in BOTH the rule and the guard set.
 
     ``editor.py`` entered the set at the macro-replay wave; ``commands.py``
-    joined at session-persist wave-3 (plan-d) when the five session commands
-    plus two ``:set`` appliers pushed it past the threshold.  The rule text
-    list in architecture-boundaries.md section 3.7 is synced in the same
-    wave (the two-way sync guard pins the measured counts).
+    joined at session-persist wave-3 (plan-d).  Since the single-source
+    governance pass (audit IL3XKW M5) neither side keeps a length snapshot:
+    the rule section 3.7 exemption list and :data:`SIZE_EXEMPT_FILES` are
+    cross-checked in both directions, so either side drifting alone fails.
     """
     assert "editor.py" in SIZE_EXEMPT_FILES
     assert "commands.py" in SIZE_EXEMPT_FILES
-    assert len(SIZE_EXEMPT_FILES) == 8
-    assert {
-        "keymaps/vim.py",
-        "editor_components/file_manager/screen.py",
-        "editor_components/view.py",
-        "editor_core/buffer.py",
-        "editor_syntax/langdefs.py",
-        "editor_lsp/manager.py",
-    } <= SIZE_EXEMPT_FILES
+
+    text = RULES.read_text(encoding="utf-8")
+    start = text.index("- 豁免名单")
+    end = text.index("- 负面清单", start)
+    listed = set(re.findall(r"`([a-z_./]+\.py)`", text[start:end]))
+    assert listed == set(SIZE_EXEMPT_FILES)
 
 
 def test_toggle_comment_keys_are_shared_and_identical() -> None:
-    """Ctrl+/ and ctrl+shift+/ each have one L0 source in both keymaps.
+    """Ctrl+/ and ctrl+shift+/ each have one L0 source in both keymaps."""
+    from yate.keymaps.keys import TOGGLE_COMMENT_KEY, TOGGLE_KEYMAP_KEY
 
-    AST part: both ``build_bindings`` tables reference
-    :data:`~yate.keymaps.keys.TOGGLE_COMMENT_KEY` and
-    :data:`~yate.keymaps.keys.TOGGLE_KEYMAP_KEY` and never spell the raw
-    ``\\x1f`` byte or the two key specs literally.  ``keys.py`` declares
-    both module-level constants.  Runtime part: both tables resolve the raw
-    key to ``toggle_comment`` and the name-only chord to ``toggle_keymap``.
-    """
-    from yate.keymaps.keys import TOGGLE_COMMENT_KEY, TOGGLE_KEYMAP_KEY, parse_key
-    from yate.keymaps.vim import VimKeymap
-    from yate.keymaps.vsc import VscKeymap
-
-    keys_tree = ast.parse(
-        (YATE / "keymaps" / "keys.py").read_text(encoding="utf-8")
+    shared = frozenset({"TOGGLE_COMMENT_KEY", "TOGGLE_KEYMAP_KEY"})
+    _assert_shared_key_bindings(
+        required={"vsc.py": shared, "vim.py": shared},
+        forbidden=frozenset({"\x1f", "<ctrl-/>", "ctrl+shift+/", "ctrl+shift+slash"}),
+        runtime=(
+            ("vsc", TOGGLE_COMMENT_KEY, "toggle_comment"),
+            ("vsc", TOGGLE_KEYMAP_KEY, "toggle_keymap"),
+            ("vim", TOGGLE_COMMENT_KEY, "toggle_comment"),
+            ("vim", TOGGLE_KEYMAP_KEY, "toggle_keymap"),
+        ),
+        keys_owned=shared,
     )
-    module_names = {
-        node.target.id
-        for node in keys_tree.body
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name)
-    }
-    for name in ("TOGGLE_COMMENT_KEY", "TOGGLE_KEYMAP_KEY"):
-        assert name in module_names, name
 
-    forbidden = {"\x1f", "<ctrl-/>", "ctrl+shift+/", "ctrl+shift+slash"}
-    for name in ("vsc.py", "vim.py"):
-        path = YATE / "keymaps" / name
-        tree = ast.parse(path.read_text(encoding="utf-8"))
-        fn = next(
-            node for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef)
-            and node.name == "build_bindings"
+
+def test_keyguard_helper_discriminates_one_sided_drift(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The shared skeleton still catches every drift class (M2 negative drill).
+
+    Stub ``keymaps/`` trees replace the module-level ``YATE`` root (the
+    fixture restores it afterwards): a one-sided forbidden literal, a
+    missing shared constant, and a runtime table bound to the wrong action
+    must each fail the helper; the compliant stub must pass.  This pins the
+    converged skeleton's discrimination power (audit IL3XKW M2).
+    """
+    keymaps_dir = tmp_path / "keymaps"
+    keymaps_dir.mkdir()
+    (keymaps_dir / "keys.py").write_text(
+        '"""Stub key constants."""\n\nFOO_KEY: str = "<f9>"\n', encoding="utf-8"
+    )
+    monkeypatch.setattr(sys.modules[__name__], "YATE", tmp_path)
+
+    def stub(which: str, *, refs_const: bool, literal: bool, action: str) -> None:
+        row = (
+            f'KeyBinding(parse_key(FOO_KEY), "{action}", "", "general")'
+            if refs_const
+            else f'KeyBinding(FOO_RAW, "{action}", "", "general")'
         )
-        source_names = {
-            node.id for node in ast.walk(fn) if isinstance(node, ast.Name)
-        }
-        assert "TOGGLE_COMMENT_KEY" in source_names, name
-        assert "TOGGLE_KEYMAP_KEY" in source_names, name
-        literals = {
-            node.value for node in ast.walk(fn)
-            if isinstance(node, ast.Constant) and isinstance(node.value, str)
-        }
-        for literal in forbidden:
-            assert literal not in literals, (name, literal)
+        decoy = ', KeyBinding("<f9>", "decoy", "", "general")' if literal else ""
+        (keymaps_dir / f"{which}.py").write_text(
+            '"""Stub keymap."""\n'
+            "from yate.keymaps.base import KeyBinding, Keymap, parse_key\n"
+            "\n"
+            'FOO_KEY: str = "<f9>"\n'
+            'FOO_RAW: str = "\\x1b[20~"\n'
+            "\n"
+            f"class {which.capitalize()}Keymap(Keymap):\n"
+            "    def build_bindings(self):\n"
+            f"        return [{row}{decoy}]\n",
+            encoding="utf-8",
+        )
 
-    raw = parse_key(TOGGLE_COMMENT_KEY)
-    for keymap in (VscKeymap(), VimKeymap()):
-        comment = keymap.lookup(raw)
-        assert comment is not None
-        assert comment.action == "toggle_comment"
-        toggle = keymap.lookup(TOGGLE_KEYMAP_KEY)
-        assert toggle is not None
-        assert toggle.action == "toggle_keymap"
+    def check() -> None:
+        _assert_shared_key_bindings(
+            required={"vsc.py": frozenset({"FOO_KEY"}), "vim.py": frozenset({"FOO_KEY"})},
+            forbidden=frozenset({"<f9>"}),
+            runtime=(("vsc", "<f9>", "foo_action"), ("vim", "<f9>", "foo_action")),
+            keys_owned=frozenset({"FOO_KEY"}),
+        )
+
+    # One-sided literal: vsc spells the raw spec, the forbidden leg must bite.
+    stub("vsc", refs_const=True, literal=True, action="foo_action")
+    stub("vim", refs_const=True, literal=False, action="foo_action")
+    with pytest.raises(AssertionError):
+        check()
+
+    # Missing shared constant: vim binds its own raw row, the required leg bites.
+    stub("vsc", refs_const=True, literal=False, action="foo_action")
+    stub("vim", refs_const=False, literal=False, action="foo_action")
+    with pytest.raises(AssertionError):
+        check()
+
+    # Runtime drift: both AST legs pass, the table answers with a wrong action.
+    stub("vim", refs_const=True, literal=False, action="wrong_action")
+    with pytest.raises(AssertionError):
+        check()
+
+    # Compliant stub: constants referenced, no literals, lookup hits the action.
+    stub("vim", refs_const=True, literal=False, action="foo_action")
+    check()
 
 
 def test_macro_take_pending_count_is_defined_on_both_keymaps_and_vsc_is_one() -> None:
@@ -2272,6 +2349,7 @@ def test_option_definitions_have_single_source() -> None:
     end = loader_src.index("\n\ndef _", start + 1)
     body = loader_src[start:end]
     assert "OPTION_SPECS" in body
+    assert "spec.dedicated" in body
     assert "3 <= terminal_height" not in body
     assert "isinstance(tab_width" not in body
     assert "must be an integer between" not in body
@@ -2282,6 +2360,8 @@ def test_option_definitions_have_single_source() -> None:
     body = commands_src[start:end]
     assert "set_option_value_candidates" in body
     assert "(\"vsc\", \"vim\")" not in body
+    assert "_FILETYPE_KEYS" not in commands_src
+    assert 'invalid_message="' not in config_src
 
 
 #: Frozen registry of the ``Any`` type positions that survive the
