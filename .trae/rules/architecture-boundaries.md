@@ -419,6 +419,7 @@ flowchart TD
 | 61 | `test_type_ignore_registry_has_no_dead_entries` | P1-5 反向守卫（`TYPE_IGNORE_REGISTRY` 每键仍能在源码找到活抑制位，防"改完代码忘删登记"） |
 | 62 | `test_layer_ranks_keys_appear_in_rule_text` | P1-2 漏登漂移（`_LAYER_RANKS` 每个键必须在本规则正文出现；终结"守卫登记、规则 0 提及"的单向漂移类，首个修复对象即 `session_snapshot.py` 补登） |
 | 63 | `test_ts_and_dev_grammar_groups_match` | E5 依赖双份同步（解析 `pyproject.toml`，断言 `dev` 与 `ts` 两个 extras 的 tree-sitter 规格集合相等，替代 `keep in sync` 注释） |
+| 64 | `test_rule_guard_table_covers_collected_cases` | P1-1 表格互查（AST 收集本文件全部 `test_*` 名与本表行名双向相等、编号从 1 无缺口；新增守卫不补表行即红，终结"手抄计数漂移"类） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 

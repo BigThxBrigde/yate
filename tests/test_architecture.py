@@ -1171,6 +1171,36 @@ def test_layer_ranks_keys_appear_in_rule_text() -> None:
     assert missing == [], f"layer-rank keys absent from architecture-boundaries.md: {missing}"
 
 
+def test_rule_guard_table_covers_collected_cases() -> None:
+    """The rule-text guard table and the live tests stay in lockstep (P1-1).
+
+    The section 6 table is the human index of the enforcement surface; hand-
+    written counts drifted from reality six times before (49 vs 51, 6/7 vs 8,
+    31 vs 51).  Instead of re-deriving numbers, this guard compares the table
+    row names against the ``test_*`` functions actually collected from this
+    file (both directions) and pins the row numbering to be gap-free, so a
+    guard added without its rule row -- or a row without a guard -- fails.
+    """
+    text = RULES.read_text(encoding="utf-8")
+    start = text.index("## 六、防回归")
+    end = text.index("架构测试失败 = 阻塞合并", start)
+    rows = re.findall(r"\|\s*(\d+)\s*\|\s*`([A-Za-z_][\w]*)`\s*\|", text[start:end])
+    table_names = {name for _, name in rows}
+    table_ids = [int(num) for num, _ in rows]
+    live = {
+        item.name
+        for item in _parsed_tree(_SELF).body
+        if isinstance(item, ast.FunctionDef) and item.name.startswith("test_")
+    }
+    assert table_names == live, (
+        f"guards missing from the table: {sorted(live - table_names)} | "
+        f"table rows without a guard: {sorted(table_names - live)}"
+    )
+    assert table_ids == list(range(1, len(table_ids) + 1)), (
+        "guard-table numbering must be gap-free from 1"
+    )
+
+
 def test_pane_model_lives_in_l1_session() -> None:
     """The pane tree model is L1 state, not a widget-package type layer:
     ``session.py`` owns it; ``editor_components`` imports it, never re-exports it."""
