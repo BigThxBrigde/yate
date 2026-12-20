@@ -2644,3 +2644,67 @@ def test_any_registry_has_no_dead_entries() -> None:
     """
     dead = set(ANY_REGISTRY) - _all_any_annotation_keys()
     assert dead == set(), sorted(dead)
+
+
+#: Frozen ``# type: ignore`` registrations (arch-review P1-5).  The CI lint
+#: job pins ``--pythonplatform Windows`` (typeshed gates Win32 stubs by the
+#: analysis platform, pipeline #145), so the POSIX branch of ``pty_proc.py``
+#: is genuinely unresolvable and the ctypes ``WinDLL`` handle is invisible
+#: to the analyzer.  Section 3.3 bans both ``Any`` and ``# type: ignore``;
+#: ``Any`` has ``ANY_REGISTRY`` and so must the suppression form, or the
+#: ban only binds people who remember to check the rule text.  Keys are
+#: ``<relative path>#<error code>``; values are non-empty English reasons.
+TYPE_IGNORE_REGISTRY: dict[str, str] = {
+    "editor_term/pty_proc.py#import-not-found": (
+        "pyright analyzes as Windows (CI pins --pythonplatform Windows): "
+        "fcntl/pty/signal/struct/termios of the POSIX branch are import-not-found"
+    ),
+    "editor_term/pty_proc.py#attr-defined": (
+        "pyright analyzes as Windows: ctypes.WinDLL / ctypes.get_last_error "
+        "are invisible to the analyzer on the POSIX analysis platform"
+    ),
+}
+
+
+def _type_ignore_sites() -> set[tuple[str, str]]:
+    """``<relative path>#<code>`` pairs of every ``# type: ignore[...]``.
+
+    Bare ``# type: ignore`` (no code) counts as its own pseudo-code so the
+    untargeted form cannot sneak past the registry either.
+    """
+    hits: set[tuple[str, str]] = set()
+    for path in YATE.rglob("*.py"):
+        if "__pycache__" in path.parts:
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "# type: ignore" not in line:
+                continue
+            code = "bare"
+            match = re.search(r"# type: ignore\[([\w,\-\s]+)\]", line)
+            if match:
+                code = match.group(1).strip()
+            hits.add((path.relative_to(YATE).as_posix(), code))
+    return hits
+
+
+def test_type_ignores_are_registered() -> None:
+    """Every ``# type: ignore`` in ``yate/`` lands in ``TYPE_IGNORE_REGISTRY``.
+
+    Section 3.3 bans suppressions exactly like ``Any``; this guard plus its
+    reverse twin give the ban an enforcement surface instead of relying on
+    reviewers remembering the rule text (arch-review P1-5).
+    """
+    hits = _type_ignore_sites()
+    registered = {tuple(key.split("#", 1)) for key in TYPE_IGNORE_REGISTRY}
+    assert hits <= registered, sorted(hits - registered)
+
+
+def test_type_ignore_registry_has_no_dead_entries() -> None:
+    """Every ``TYPE_IGNORE_REGISTRY`` entry still matches a live suppression.
+
+    A stale entry would claim a suppression exists where the code moved on;
+    the registry must stay in lockstep with the surviving ignores.
+    """
+    registered = {tuple(key.split("#", 1)) for key in TYPE_IGNORE_REGISTRY}
+    dead = registered - _type_ignore_sites()
+    assert dead == set(), sorted(dead)

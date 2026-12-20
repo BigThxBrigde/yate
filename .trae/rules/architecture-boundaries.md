@@ -218,6 +218,10 @@ flowchart TD
 2. 需要"能力"时：优先传**具体对象**；确实是 1:1 回调时用 `Callable` 类型别名或 `*Ui` 记录
    （如 `KeyUi`、`PromptCompleter`），不引入协议类。
 3. 禁止用 `Any` / `# type: ignore` 掩盖类型不匹配（pyright strict 必须真正成立）。
+   `Any` 落 `ANY_REGISTRY`（§六 #50/#51）；`# type: ignore` 同等对待，落
+   `TYPE_IGNORE_REGISTRY`（§六 #60/#61，键 = `路径#错误码`，值 = 英文理由；
+   存量 7 处全在 `editor_term/pty_proc.py`，成因是 CI 以 `--pythonplatform Windows` 分析）。
+   未登记即红，登记失效（死键）也红。
 4. 读写分离：读状态用只读属性 / 查询方法；只有真正的命令才用操作方法。
 5. 包 `__init__.py` 分层约定（2026-10 评审 A1 定案，三层表述）：
    ① 包根**默认惰性**：不 re-export 子模块符号，避免 `import yate.X` 连带加载整层；
@@ -400,6 +404,8 @@ flowchart TD
 | 57 | `test_worker_spawns_go_through_the_gated_spawn` | worker 生命周期不变式（arch-review P0-1：AST 逐文件计数裸 `.run_worker(` 调用，须与 `WORKER_SPAWN_LEGACY_SITES` 冻结登记双向一致；新站点先收敛到注入的 `spawn=` 闸门动词，登记只减不增，偿还目标 manual / palette / find_replace / terminal / highlighting / file_manager screen） |
 | 58 | `test_r9_widget_ids_and_tcss_are_in_sync` | R9 id ↔ CSS 同步（arch-review P0-2：`app.tcss` 的 `#id` 选择器 ⊆ `editor.py` / `editor_compose.py` / `app.py` 传入的 id；其余组件 `.tcss` 的 `#id` 须在 `yate/` 某处有 `id="..."` 定义点，双向防漂移） |
 | 59 | `test_key_dispatch_stops_after_handling` | R10 单次派发（arch-review P0-2：AST 取 `EditorView.on_key` 方法体，断言 `event.stop()` 与 `event.prevent_default()` 双调用在位，未消费键不得冒泡二次派发） |
+| 60 | `test_type_ignores_are_registered` | P1-5 抑制登记（AST/tokenize 扫 `yate/**` 全部 `# type: ignore[...]`，`(路径#错误码)` 二元组须落 `TYPE_IGNORE_REGISTRY`，未登记即红） |
+| 61 | `test_type_ignore_registry_has_no_dead_entries` | P1-5 反向守卫（`TYPE_IGNORE_REGISTRY` 每键仍能在源码找到活抑制位，防"改完代码忘删登记"） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 
