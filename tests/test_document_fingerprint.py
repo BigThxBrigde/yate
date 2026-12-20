@@ -45,14 +45,17 @@ def test_open_chunked_captures_fingerprint(tmp_path: Path) -> None:
 def test_save_advances_fingerprint_to_written_state(tmp_path: Path) -> None:
     """Saving advances the fingerprint to the just-written on-disk state."""
     p = tmp_path / "a.txt"
-    p.write_text("v1\n", encoding="utf-8")
+    # Raw bytes keep the expected size platform-independent: text mode adds
+    # CRLF on Windows, which would make the saved file one byte larger.
+    p.write_bytes(b"v1\n")
     doc = Document.open(p)
     before = doc.fingerprint
     assert before is not None
     doc.buffer.insert_text("x")
     doc.save()
     assert doc.fingerprint is not None
-    assert doc.fingerprint[1] == 5
+    assert doc.fingerprint[1] == 4
+    assert p.read_bytes() == b"xv1\n"
     assert doc.fingerprint == (p.stat().st_mtime, p.stat().st_size)
     assert doc.fingerprint != before
     assert doc.modified is False
