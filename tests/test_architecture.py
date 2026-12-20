@@ -1562,21 +1562,24 @@ FLOW_CTOR_PARAM_BUDGET = 14
 
 
 def test_flow_constructors_within_param_budget() -> None:
-    """Every ``*Flows`` / ``LspSync`` constructor stays within the M1 budget.
+    """Every ``flows/`` constructor stays within the M1 parameter budget.
 
     Guards the slimming achieved in plan-g: ``OverlayFlows`` came down from
     20 parameters to 10 by bundling the screen-stack verbs and the
     editor-owned verbs into frozen records; a new flow (or a re-inflated
     one) beyond :data:`FLOW_CTOR_PARAM_BUDGET` fails here instead of
-    silently repeating the god-constructor shape.
+    silently repeating the god-constructor shape.  The scan covers every
+    class in ``yate/flows/*.py`` and counts ``**kwargs`` as one injected
+    parameter (pr-review MINOR-2): a wider injection surface can neither
+    dodge the budget behind star-args nor behind a non-conventional class
+    name; frozen dataclass/NamedTuple records define no explicit
+    ``__init__`` and are skipped.
     """
     offenders: list[str] = []
     for path in sorted((YATE / "flows").glob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in tree.body:
             if not isinstance(node, ast.ClassDef):
-                continue
-            if not (node.name.endswith("Flows") or node.name == "LspSync"):
                 continue
             init = next(
                 (
@@ -1589,7 +1592,12 @@ def test_flow_constructors_within_param_budget() -> None:
             if init is None:
                 continue
             args = init.args
-            count = len(args.posonlyargs) + len(args.args) + len(args.kwonlyargs)
+            count = (
+                len(args.posonlyargs)
+                + len(args.args)
+                + len(args.kwonlyargs)
+                + (1 if args.kwarg is not None else 0)
+            )
             if args.posonlyargs or args.args:
                 count -= 1  # ``self`` is not an injected collaborator
             if count > FLOW_CTOR_PARAM_BUDGET:
