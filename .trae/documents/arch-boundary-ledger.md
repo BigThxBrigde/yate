@@ -105,6 +105,10 @@ R11 条款正文（flows 枚举与禁线）留在规则；以下为逐波登记�
   的偿还载体转入后续波次；`tests/test_architecture.py` 的
   `UI_FROZEN_REPAYMENT` 六值文案已同步改指 follow-up wave（2026-12-18
   评审迭代波）。
+- 2026-12-20 pr-review 修复波：`flows/completion_flows.py` 允许集合里的
+  `yate.editor_components.theme` 为上界白名单遗留（该模块已不 import theme），
+  按名单最小面原则收缩（成员级出名单，文件键保留），偿还文案同步注明；
+  12 键↔12 导入模块的镜像口径恢复严格一致。
 
 - **何时可删**：对应 flows 模块解耦出 `UI_FROZEN_FILES` 后，其登记段落保留至
   下一个年度归档窗口即可删（解耦事实已由守卫与 git 历史承载）。

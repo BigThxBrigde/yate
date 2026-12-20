@@ -216,7 +216,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
     },
     "flows/completion_flows.py": {
         "yate.editor_components",
-        "yate.editor_components.theme",
         "yate.editor_components.commandline",
         "yate.editor_components.completion",
         "yate.editor_components.view",
@@ -300,7 +299,8 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "by design the completion UI orchestrator, but repay partially: "
         "buffer_completions is a pure text helper that moves to L0/L1, and "
         "popup/view handles become injected verbs in a follow-up wave "
-        "(plan-h landed without touching this key)"
+        "(plan-h landed without touching this key); the stale theme "
+        "allowance was dropped in the 2026-12-20 pr-review fix wave"
     ),
     "flows/hover_flows.py": (
         "repay with plan-h-style verb seams (follow-up wave, not yet "
