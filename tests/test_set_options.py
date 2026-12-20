@@ -12,6 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, cast
 
+import pytest
+
 from yate.commands import SET_APPLY, SET_OPTION_INDEX, register_commands
 from yate.config import SET_OPTION_SPECS, OptionParser, YateConfig, set_option_names
 from yate.registries import CommandRegistry
@@ -115,6 +117,49 @@ def test_set_dispatch_survives_a_missing_apply(
     entry.func("keymap=vsc")
 
     assert ("internal error: no handler for keymap", "warn") in notes
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("keymap=lua", "keymap must be one of ('vsc', 'vim')"),
+        ("theme=", "theme must be a non-empty string"),
+    ],
+)
+def test_set_invalid_value_reports_derived_message(line: str, expected: str) -> None:
+    """The ``:set`` warning text is derived from the shared spec (m1).
+
+    The command layer shows ``OptionSpec.invalid_message`` (the yaterc
+    template minus its ``got`` tail) whenever ``parse`` rejects a value, so
+    the enum and free-text options stay pinned against message drift just
+    like the bool spellings covered by the round-trip tests below.
+    """
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func(line)
+    assert any(expected in text for text, _ in editor.notes)
+
+
+def test_set_shell_empty_value_accepted_and_message_pinned() -> None:
+    """``:set shell=`` accepts the empty spelling by design (m1).
+
+    ``shell`` carries ``set_text_any``: ``parse`` returns the empty string,
+    so its ``invalid_message`` is defensive on the ``:set`` surface (only
+    the yaterc loader fires it, via ``native_strip``).  Pin both the
+    accepted-empty behaviour and the derived text so neither side drifts
+    silently.
+    """
+    registry, editor = _set_driver()
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("shell=")
+    assert editor.config.shell == ""
+    assert not any("shell must be a non-empty string" in text for text, _ in editor.notes)
+    spec = next(s for s in SET_OPTION_SPECS if s.name == "shell")
+    assert spec.invalid_message == "shell must be a non-empty string"
 
 
 # --- support_mouse dispatch -------------------------------------------------
