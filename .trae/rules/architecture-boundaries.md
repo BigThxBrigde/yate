@@ -133,6 +133,10 @@ flowchart TD
 - **R5 — 内置表单向**：`actions.py` / `commands.py` 可以 import `yate.editor`；反向禁止
   （`editor.py` 不得 import 它们，否则成环）。
 - **R6 — 禁止 `TYPE_CHECKING`**：全仓库 **0 处**（已达成，架构测试拦截回归）。
+  **已记录的取舍（arch-review B4）**：本条在消除前向引用/双份类型真相的同时，把另一类
+  复杂度写进了架构——需要互引类型的模块（如 `editor.py` ⇄ `editor_compose.py`）只能
+  运行时互相 import，形成模块级循环。这是**有意为之的后果**，不是意外；打断它需要
+  先解冻 R6，不在常规波次权限内。
 - **R11 — 冻结 UI 耦合 + 限期偿还**：L3 流程模块（`flows/` 子包，名单见 §一）
   **允许** import `editor_components`（存量耦合，冻结）；禁止向上 import
   `yate.editor` / `yate.app`；**新增** `editor_components` 导入必须先在

@@ -652,3 +652,42 @@ commands.py 889 · editor_syntax/langdefs.py 841
 | pyright 门禁范围漏 `pack/` 两次 | E1/E2（门禁配置分散在 4 处、无一致性检查） |
 
 若只按评审记录逐条修，这六类还会再来。P0 三条 + P1-1/P1-2/P1-3 六项，针对的正是这六个成因。
+
+---
+
+## 8. 2026-12-20 现状附记（复核与闭环记录）
+
+复核基线：`master` @ `0198f0ba`（v0.2.19，含 IL3XKW `!166`）；处置分支
+`feature/ref-arch-review-closure`（方案文档
+`../documents/arch-review-closure-plan.md`，无人值守授权由用户 2026-12-20 指令一次性给出）。
+守卫计数：评审时 51 → 复核时（!166 后）56 → 本波后 **64**（§六 表由
+`test_rule_guard_table_covers_collected_cases` 与实际用例双向钉死）。
+
+| 条目 | 现状 | 处置 |
+|---|---|---|
+| A1 worker 生命周期 | **闭环**（守卫面） | §六 #57 `WORKER_SPAWN_LEGACY_SITES` 冻结 14 个 AST 调用点（13 遗留裸调用 + `app.py` 闸门自持 1），新增即红；负向演练判红。L2 六文件的注入接线改造为登记的偿还目标，待后续波次 |
+| A2 R8/R9/R10 | **闭环** | #58（app.tcss id ↔ shell composers；组件 tcss id 须有定义点）、#59（`EditorView.on_key` stop + prevent_default）；R8 注记"由 R2 覆盖，无独立守卫"；R9 的 `#file-manager-head` 自相矛盾已随既有波次修掉 |
+| A3 `type: ignore` | **闭环** | #60/#61 + `TYPE_IGNORE_REGISTRY`（7 处存量全登记，键 = `路径#错误码`） |
+| A4 review 定义 | **闭环** | `code-review-expert.md` 改经 `multi-dim-review` 路由、词汇统一 `[BLOCKER]/[MAJOR]/[MINOR]`；孤儿 `coder.md` 删除（无调用点，recycle 可恢复） |
+| B1 vim.py 层秩 | **文档诚实化** | §三.7 豁免理由改写为"模态状态机 + operator/motion/text-object 编排"、§二 L1 行加偏差注（P2-1）；不动代码 |
+| B2 services 双裁决 | **闭环** | R4 条款明文裁定 extensions 归 R11 管辖 + 守卫 rglob 排除 `services/extensions/`（P2-2） |
+| B3 包级导入环 | **维持开放** | 观察登记（沿用 2026-11-05 r2 §六先例）；`from __future__ import annotations` 支柱事实不变 |
+| B4 editor⇄compose 环 | **记录闭环** | R6 条款补"有意取舍"注记，循环不再是未被记录的意外 |
+| C1 文档免 CI | **闭环** | 新增 `.github/workflows/docs-consistency.yml`（`paths: ['.trae/**']` → 架构守卫套件 + 索引报告，秒级）；`.workflow/test.yml` 注释对齐语义（Gitee 保持无过滤、作合入后兜底） |
+| C2 文档漂移 | **闭环** | 规则正文侧已随 IL3XKW M5 清零（单源化）；wiki 侧本轮修复：`editor_view/` 5 处、行号锚点改符号锚、`31/93` 硬数字改指向 `tests/test_architecture.py`；wiki 其余行号引用按"随下次修改迁移"保留 |
+| C3 session_snapshot | **闭环** | §一 L1 补登 + 出处注；#62 使 `_LAYER_RANKS` 每键必须在规则正文出现，终结该漂移类 |
+| C4 账本 21 未销 | **闭环** | 逐条对照当前代码核实后勾选（每条附 file:line 证据）；plan 回填状态与 F3 `is_attached` 偏离注记 |
+| C5 索引失能 | **工具闭环 + 一处实测反例** | 新增 `tools/docs/index.py`（stdlib-only，pyright 零诊断）+ `tests/test_docs_index.py`；实测 670 篇 / 状态块 25.2% / 未登记 510 / **已登记死链 179 处·57 篇——本报告 §3C5"已登记链接全部有效"的断言实测不成立**（评审时该结论为二手 ⚠️ 条目）。守卫面据此收窄为"overview.md 自身零死链 + rules 允许清单"；未登记与死链维持"随下次修改迁移"既定裁定 |
+| C6 族重复 | **维持开放** | 尊重"存量不批量迁移"裁定，无专项清扫 |
+| D1 Editor 串行点 | **部分缓解** | IL3XKW plan-g 已把工厂/组装顺序迁 `editor_compose.py`（ASSEMBLY_STEPS 即数据，#56 钉死）；P2-4 的报告型度量列为 backlog |
+| D2 挂载谓词 | **知识闭环** | wiki 新增 §6 生命周期谓词（`is_mounted` 不复位 vs `is_attached`、file_manager 收紧链、拆解窗口约束）；谓词口径统一已随 C4/F3 注记固化 |
+| D3 豁免净增长 | **已闭环（!166）** | M4 增量预算（>50 行须附拆分评估）+ M5 单源；本波零新增豁免 |
+| D4 tools/probes 残留 | **不动作** | 本地未跟踪 `.pyc` 残留，非仓库问题（复核确认 `.qwen` 类会话暂存已清理） |
+| E1 两套 CI | **语义对齐** | 见 C1 行；smoke Linux 腿维持 arch-sec-audit 既有 backlog 裁定 |
+| E2 单平台 lint | **可发现性闭环** | `TYPE_IGNORE_REGISTRY` 使平台耦合可检索；Linux-platform lint 维持"登记不修" |
+| E3 覆盖率门禁 | **注释澄清** | pyproject 注明 75 = 两腿并集下界、非单腿下界；阈值不动（既有裁定） |
+| E4 tests 平铺 | **维持开放** | 不设阈值是既定裁定（本报告同意）；P2-3 登记表外移列 backlog（规则正文大量引用 `tests/test_architecture.py` 登记表为唯一事实源，外移需全仓改写，风险收益失衡） |
+| E5 grammar 双份 | **闭环** | #63 断言 `dev`/`ts` 两 extras 的 tree-sitter 集合相等 |
+| P2-6 杂项 | **闭环** | context 阈值统一 90%（3 个 agent 文件）、测试口径统一 `-n auto` + worktree venv（pr-review / textual-pilot-smoke）、`legacy-issues.md` 非递归扫描条目核实销案（现扫描面 = 顶层 + flows/，docstring 已声明，属有意设计） |
+
+本附记只登记事实与去向，修复排期见 `../documents/arch-review-closure-plan.md` 回填记录。
