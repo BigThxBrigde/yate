@@ -1,8 +1,8 @@
 # 变更日志
 
-> 由 git 历史自动生成于 2026-12-16 · yate 0.2.18
+> 由 git 历史自动生成于 2026-12-20 · yate 0.2.19
 
-## [未发布] · [compare](https://gitee.com/jermaine/yate/compare/v0.2.18...HEAD)
+## [0.2.19] - 2026-12-20 · [compare](https://gitee.com/jermaine/yate/compare/v0.2.18...v0.2.19)
 
 ### 新功能
 
@@ -53,6 +53,12 @@
 
 ### 问题修复
 
+- pin assembly steps instead of private factory attrs [缺中文] ([`c47e6ae`](https://gitee.com/jermaine/yate/commit/c47e6ae5dbb6d33473d263d48a8ca6c6e989a2b4))
+- address arch-audit review findings on ledger and guards [缺中文] ([`9889b7a`](https://gitee.com/jermaine/yate/commit/9889b7a6c3692651d754970dad9e862b93e2b67b))
+- gate teardown-time worker spawns and LSP client starts [缺中文] ([`7f306c3`](https://gitee.com/jermaine/yate/commit/7f306c3ad9c281ade0898bc07a46ccdc36f01c20))
+- normalize CRLF input before the fix pass [缺中文] ([`b106740`](https://gitee.com/jermaine/yate/commit/b1067403583dedf0f095f1efe1c6350ed911ba7f))
+- log unexpected chunked reload and scope search reset to active doc (issue IL1YIP) [缺中文] ([`589d2fd`](https://gitee.com/jermaine/yate/commit/589d2fd528e10f1736191a6699b10b444aae9507))
+- judge file-watch drift against snapshot path and live baseline (issue IL1YIP) [缺中文] ([`c4c30a6`](https://gitee.com/jermaine/yate/commit/c4c30a666c7ab99b261fea9a6bd9cc7787dcc1a7))
 - address pre-review minor findings [缺中文] ([`de7ff9a`](https://gitee.com/jermaine/yate/commit/de7ff9ae5fc7ac72f9c8aac1570b46b0eee3afd5))
 - address multi-dim review wave 3 and 4 findings [缺中文] ([`bcc58fb`](https://gitee.com/jermaine/yate/commit/bcc58fb5081cef971a4dc9205ce725a3085bbb9d))
 - address multi-dim review wave 1 and 2 findings [缺中文] ([`de8fea4`](https://gitee.com/jermaine/yate/commit/de8fea42e2ab5b5e3e51a39b87770e9702bff066))
@@ -188,6 +194,13 @@
 
 ### 重构
 
+- extract request orchestration into requests module [缺中文] ([`0cfa166`](https://gitee.com/jermaine/yate/commit/0cfa166e177390ab9d9f10cd3bde593d0ec90bd1))
+- inject pane/prompt verbs to decouple UI imports [缺中文] ([`b823024`](https://gitee.com/jermaine/yate/commit/b823024f310e81408f390f07466fd8671eb01f29))
+- slim assembly via compose entry and step table [缺中文] ([`5ace00a`](https://gitee.com/jermaine/yate/commit/5ace00a81cda4e918621aec6d36118de5e5760d9))
+- migrate hover staleness token to shared StaleToken [缺中文] ([`35fffc3`](https://gitee.com/jermaine/yate/commit/35fffc35278a84b41eb37101d2692fbda4134419))
+- add shared debounce and stale-token helpers [缺中文] ([`2db6064`](https://gitee.com/jermaine/yate/commit/2db60645e09093f3f1233068f7cb281e11cba19e))
+- fold OPTION_SPECS stragglers into the single table [缺中文] ([`2a3c15f`](https://gitee.com/jermaine/yate/commit/2a3c15fdbf9aad45b978f936cd510f02059aa54b))
+- resolve IL3XKW m3/m4/m5 naming and theme facade imports [缺中文] ([`ca22f9e`](https://gitee.com/jermaine/yate/commit/ca22f9e3557b5bc5ce1e438dfd8bf583204a5c05))
 - narrow read_message reader to StreamReader (pr-review M3) [缺中文] ([`4246098`](https://gitee.com/jermaine/yate/commit/4246098619c471d4eeb489458ef08661804c972c))
 - use type expression in _range_from cast (pr-review M2) [缺中文] ([`03d4f43`](https://gitee.com/jermaine/yate/commit/03d4f432505495de45ecf76e64709b0cc5779baa))
 - format _unwrap_completion signature (pr-review M1) [缺中文] ([`771ab1f`](https://gitee.com/jermaine/yate/commit/771ab1fd9aa067b94e547e50803f7b7cf0638d45))
@@ -208,6 +221,32 @@
 
 ### 文档
 
+- move post-merge follow-up spec and tasks into documents [缺中文] ([`f978923`](https://gitee.com/jermaine/yate/commit/f978923c72aa90f37a0779a4dfb59557b2b415cd))
+- Update reviews markdown [缺中文] ([`29b23ea`](https://gitee.com/jermaine/yate/commit/29b23ea9beaab9cd8054ccc71d76f6629754a065))
+- backfill pr-review fix wave closure for arch-audit [缺中文] ([`150d234`](https://gitee.com/jermaine/yate/commit/150d23421f00bdda79b2d949d2076c037efc20fe))
+- note why the debounce site stays hand-rolled [缺中文] ([`31a334e`](https://gitee.com/jermaine/yate/commit/31a334eadcf40fed51fed73dd96b6382a314bf2a))
+- align assembly docstring with test reality [缺中文] ([`b855343`](https://gitee.com/jermaine/yate/commit/b8553433dd661520bcc97e9ced05891c7eff3c73))
+- record pre-merge pr-review for arch-audit (APPROVE) [缺中文] ([`cc73c3b`](https://gitee.com/jermaine/yate/commit/cc73c3b7a20eebb8c79d4621c413661a045b1d88))
+- record arch-audit closure gates, deviations and two-round review [缺中文] ([`0544fcb`](https://gitee.com/jermaine/yate/commit/0544fcb278519c6941de847ad499ddb116b95fbc))
+- establish single-source governance for arch boundaries [缺中文] ([`e14d776`](https://gitee.com/jermaine/yate/commit/e14d77639e1b699ba53e04c2169a859174e52c25))
+- move IL3XKW audit transcript to reviews with dated name [缺中文] ([`e94c2ae`](https://gitee.com/jermaine/yate/commit/e94c2ae4a5aa425f7e448afb8590a6e956b73c92))
+- add arch-audit remediation plan set for IL3XKW [缺中文] ([`c4d8f10`](https://gitee.com/jermaine/yate/commit/c4d8f106c8c4d8748ec3b90972625a964db5f39f))
+- transcribe issue IL3XKW architecture audit as task source [缺中文] ([`527cb68`](https://gitee.com/jermaine/yate/commit/527cb680c06597c194fec6deec5e64a46d8c02b7))
+- record file-watcher merge conflict resolution and gates [缺中文] ([`0bb0926`](https://gitee.com/jermaine/yate/commit/0bb09268592d252ef2398f42189e259379255795))
+- record !163 merge and post-merge gate rerun [缺中文] ([`9b2404e`](https://gitee.com/jermaine/yate/commit/9b2404e642038dafa51b059ac53a59b0759d8a7f))
+- archive fix-smoke-worker-teardown pr-review (APPROVE) [缺中文] ([`89e7656`](https://gitee.com/jermaine/yate/commit/89e7656a885dad914236f9b56ca51cfa0ea86d5c))
+- backfill gate results into the teardown plan [缺中文] ([`c0a16a9`](https://gitee.com/jermaine/yate/commit/c0a16a9eeb6e8b1a429dbed41698e1ef0a237ad7))
+- correct changelog step after gate probing [缺中文] ([`76c60a6`](https://gitee.com/jermaine/yate/commit/76c60a691539758a76681370b3c2ea16e2cdd427))
+- add fix-smoke-worker-teardown plan [缺中文] ([`62c5f42`](https://gitee.com/jermaine/yate/commit/62c5f42580a8fd2e93703b31ad5166761f79d9e7))
+- backfill file-watcher minor follow-up closure (issue IL1YIP) [缺中文] ([`db0b984`](https://gitee.com/jermaine/yate/commit/db0b984b3093c81cd8bbdf08f64d3e8e0957c3b8))
+- close review minors and backfill execution record [缺中文] ([`b880332`](https://gitee.com/jermaine/yate/commit/b8803329abfa74f9a1b2c9b3d5d1e8febc371e05))
+- record ci-win-wiki-lint fix plan [缺中文] ([`731d492`](https://gitee.com/jermaine/yate/commit/731d49236345a3efd5ca14fa6a23666a9df95724))
+- backfill file-watcher final gates and closing verdict (issue IL1YIP) [缺中文] ([`acca9f4`](https://gitee.com/jermaine/yate/commit/acca9f49cc6807735088513353e72e67f4c35576))
+- fix file_watch_flows registration wave marker (issue IL1YIP) [缺中文] ([`cde0203`](https://gitee.com/jermaine/yate/commit/cde0203210f0e37f65d27ae739508f7352aeefbb))
+- record file-watcher pre-merge review and fix plan (issue IL1YIP) [缺中文] ([`dd8a2ed`](https://gitee.com/jermaine/yate/commit/dd8a2edc0e16cb0ac606e2a5274114c6f613afd5))
+- record file-watcher execution facts and fix backfill target [缺中文] ([`c16bc49`](https://gitee.com/jermaine/yate/commit/c16bc4973a7271e3b4212d8caaee31ddb47fb2b8))
+- backfill file-watcher wave-4 gates and smoke results (issue IL1YIP) [缺中文] ([`524e043`](https://gitee.com/jermaine/yate/commit/524e043ad42270da729a5644d293ba02df81443b))
+- document file_watch options in bilingual yaterc manual (issue IL1YIP) [缺中文] ([`cf39e4d`](https://gitee.com/jermaine/yate/commit/cf39e4d5e602745421926d91543395f45d544538))
 - add file-watcher implementation plans (issue IL1YIP) [缺中文] ([`ebe1427`](https://gitee.com/jermaine/yate/commit/ebe1427d583eb610a6a7d40fae4ac2c77f18b7de))
 - record pr-review minor fixes and final gates [缺中文] ([`a98eb1e`](https://gitee.com/jermaine/yate/commit/a98eb1e9320a11fb38261410a3d3bb7ea9463700))
 - record post-merge integration recheck and flake fix [缺中文] ([`36edee7`](https://gitee.com/jermaine/yate/commit/36edee7e146b765716d8f591daacfb5730ee7af9))
@@ -441,6 +480,16 @@
 
 ### 测试
 
+- make fingerprint size assertion platform-independent [缺中文] ([`fa5da05`](https://gitee.com/jermaine/yate/commit/fa5da05f21219807b04becb3cdc85d547e2a9fa1))
+- drop the stale theme allowance for completion_flows [缺中文] ([`996db33`](https://gitee.com/jermaine/yate/commit/996db33bd61f51a1f805ef5bb2ab355e49ccc072))
+- widen the flow param-budget guard against escapes [缺中文] ([`df20e7b`](https://gitee.com/jermaine/yate/commit/df20e7b74fe0d5fa8e10c55282ea213e8c14b00a))
+- pin derived :set messages for text/enum options [缺中文] ([`36712d8`](https://gitee.com/jermaine/yate/commit/36712d8c4d634ab5c02addd5897875d470d6445c))
+- align rule-text consumers with single-source exemption table [缺中文] ([`a265c0c`](https://gitee.com/jermaine/yate/commit/a265c0cfacb0001b5d6cd25308f9e1b4784cd124))
+- converge key-drift guards into shared skeleton [缺中文] ([`5b6ab83`](https://gitee.com/jermaine/yate/commit/5b6ab83a83b8023c8a49497db69ed3ede5ab3d1b))
+- re-measure size exemptions after teardown gates [缺中文] ([`4c6b7f5`](https://gitee.com/jermaine/yate/commit/4c6b7f5d824376a5841eb261b9c7011bdae8614a))
+- pin teardown spawn gates with regression tests [缺中文] ([`9f71e08`](https://gitee.com/jermaine/yate/commit/9f71e0803b266fff817f43e5260c6da9009167df))
+- cover file-watch reload failure paths (issue IL1YIP) [缺中文] ([`4232f8e`](https://gitee.com/jermaine/yate/commit/4232f8ea029ec1facc27c51141a9c14b8faf5c9e))
+- pin indent retention, mtime-only drift and aggregation edges (issue IL1YIP) [缺中文] ([`0be613f`](https://gitee.com/jermaine/yate/commit/0be613fbbac3518fe717c8d98ccf374e74baa5ff))
 - sync factory-count and set-completion guards for file_watch (issue IL1YIP) [缺中文] ([`2329327`](https://gitee.com/jermaine/yate/commit/2329327665cb74c63546c9c6e3b33df7f6e2ddd0))
 - sync hardcoded option counts and order for file_watch [缺中文] ([`24c6d23`](https://gitee.com/jermaine/yate/commit/24c6d23df73dbfe2744a2a7f1f77105d8e99121c))
 - poll debounce state instead of single pause [缺中文] ([`3c798a9`](https://gitee.com/jermaine/yate/commit/3c798a9d199d30d90108f23321643425574a1da6))
@@ -477,6 +526,11 @@
 
 ### 构建与工程
 
+- add arch review report [缺中文] ([`14e457e`](https://gitee.com/jermaine/yate/commit/14e457ee81c1e861027236297ebc270947c17197))
+- split test_lsp by domain with shared harness [缺中文] ([`92f8e69`](https://gitee.com/jermaine/yate/commit/92f8e69781f257e9eb7a4da36c6b4682a562b079))
+- restore pymarkdownlnt range, defer 0.9.42+ fix to mdlint [缺中文] ([`7052cd5`](https://gitee.com/jermaine/yate/commit/7052cd5f4ebb1e08de7ed1cf65d784d733325d73))
+- pin pymarkdownlnt to 0.9.41 (0.9.43 MD012 regression) [缺中文] ([`04b289e`](https://gitee.com/jermaine/yate/commit/04b289e18ef7f4dc16e19c02248e20758adbf23d))
+- update changelog [缺中文] ([`f752db5`](https://gitee.com/jermaine/yate/commit/f752db58e5c69aaab892ecca1d54c17f64ca2419))
 - fail on worker teardown warnings [缺中文] ([`ff0eb2e`](https://gitee.com/jermaine/yate/commit/ff0eb2e83d2e312d366bea4953f5c7e801b6ad55))
 - re-measure file manager screen at 1049 lines [缺中文] ([`a4bd594`](https://gitee.com/jermaine/yate/commit/a4bd5949111f3884593ac1c1e01c8d45e709ee0e))
 - clarify style identity-compare comment [缺中文] ([`b05d3f3`](https://gitee.com/jermaine/yate/commit/b05d3f3f5c1fab21c4495267c1b20b314457d2a8))
