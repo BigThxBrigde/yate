@@ -1554,6 +1554,71 @@ def test_flow_modules_hold_no_app_handle() -> None:
         assert lines == [], (path, lines)
 
 
+#: Bare ``run_worker(...)`` call sites frozen on 2026-12-20 (arch-review
+#: P0-1, ``test_worker_spawns_go_through_the_gated_spawn``).  The teardown
+#: gate (``YateApp.run_worker`` override) only sees workers started through
+#: the injected ``spawn=app.run_worker`` verb; every widget- or command-level
+#: ``self.run_worker(...)`` bypasses it.  New sites are forbidden: converge
+#: onto the injected spawn verb instead.  Repayment targets for the legacy
+#: widget-level entries (first convergence batch named by the 2026-12-16
+#: smoke review): ``manual.py``, ``palette.py``, ``find_replace.py``,
+#: ``terminal.py``, ``highlighting.py``, ``file_manager/screen.py``.
+#: ``app.py`` is the L4 gate owner itself (its override calls
+#: ``super().run_worker`` once to reach Textual).
+WORKER_SPAWN_LEGACY_SITES: dict[str, int] = {
+    "app.py": 1,
+    "commands.py": 1,
+    "editor.py": 1,
+    "editor_components/file_manager/screen.py": 1,
+    "editor_components/find_replace.py": 2,
+    "editor_components/highlighting.py": 1,
+    "editor_components/manual.py": 4,
+    "editor_components/palette.py": 2,
+    "editor_components/terminal.py": 1,
+}
+
+
+def _bare_run_worker_calls(path: Path) -> int:
+    """Count ``.run_worker(...)`` *calls* in one module.
+
+    Passing the method as an injected verb (``spawn=ed.app.run_worker`` in
+    ``editor_compose.py``) is an attribute reference, not a call, so it is
+    naturally excluded -- those sites are the gated path.
+    """
+    tree = _parsed_tree(path)
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "run_worker"
+    )
+
+
+def test_worker_spawns_go_through_the_gated_spawn() -> None:
+    """Every ``run_worker`` call site is registered (arch-review P0-1).
+
+    The teardown-window spawn gate is selective today: injected ``spawn=``
+    callers pass through it, widget-level ``self.run_worker`` calls do not.
+    The same defect class has recurred five times since 2026-09-23, so the
+    invariant is now enforced: a bare call site may only exist where this
+    registry says so, and the registry is checked both ways (unknown file or
+    drifted count fails).  Convergence onto the injected ``spawn`` verb
+    shrinks the registry in the same change that removes the calls.
+    """
+    found: dict[str, int] = {}
+    for path in YATE.rglob("*.py"):
+        count = _bare_run_worker_calls(path)
+        if count:
+            key = path.relative_to(YATE).as_posix()
+            found[key] = count
+    assert found == WORKER_SPAWN_LEGACY_SITES, (
+        f"bare run_worker sites drifted from the frozen registry: "
+        f"new={ {k: v for k, v in found.items() if WORKER_SPAWN_LEGACY_SITES.get(k) != v} } "
+        f"dead={sorted(set(WORKER_SPAWN_LEGACY_SITES) - set(found))}"
+    )
+
+
 #: Constructor parameter budget for flow classes (audit IL3XKW M1): the
 #: live maximum is ``DocumentFlows`` at 14 (its convergence belongs to
 #: plan-h's decoupling scope); any flow crossing the budget must split its
