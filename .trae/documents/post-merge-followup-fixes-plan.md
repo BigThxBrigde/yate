@@ -1,6 +1,10 @@
 # Spec：合并后评审遗留项「全部修复」（2026-11-30）
 
 - 基线：worktree `yate-full-repo-review`、分支 `feature/enh-full-repo-review`、HEAD `8da5ef11`。
+- 状态（2026-12-20 核实回填）：已全部完成——F1-F17 对应实现提交 `6dc894e3` / `c96bd5f8` /
+  `e016f197`，文档销账提交 `81660ccd` / `f978923c`；
+  [任务清单](post-merge-followup-fixes-tasks.md) 21 项已逐条对照当前代码核实勾选，
+  六道门禁数字见评审记录 §⑧。
 - 来源：[post-merge 评审记录](../reviews/2026-11-30-post-merge-review.md) §③（S1–S4）、
   §③b（G1–G13）；[修复方案](full-repo-review-fixes-plan.md) §七 D-11。
 - 用户授权：「全部修复」＋全程无人值守；D-11 由「待用户裁决」转为按最小安全语义定案。
@@ -28,6 +32,13 @@
 - **F3（S3）**：`quickfix_panel.py::_paint` 首行加 `if not self.is_mounted: return`
   守卫（`on_mount` 内调用时已挂载，不受影响）；`tests/test_quickfix_panel.py`（或
   对应测试文件）补判别用例：未挂载直接 `repaint()` 不抛 `NoMatches`。
+  - 偏离注记（2026-12-20 核实）：实现落的是 `if not self.is_attached: return`
+    （`yate/editor_components/quickfix_panel.py:115`），非 spec 原文的 `is_mounted`。
+    理由：统一挂载谓词口径——`is_mounted` 在 `on_mount` 体内尚为假，按原文实现会
+    吞掉挂载期首次绘制；`is_attached` 在 `on_mount` 内已为真，且挂载本身会触发
+    绘制，跳过未附着面板无损。判别用例
+    `tests/test_quickfix_panel.py::test_repaint_before_mount_is_skipped_not_raised`
+    钉住该语义。
 - **F4（G5）**：`lsp_navigation_flows.py:263` `for r in rows` → `for loc_row in rows`。
 - **F5（G6）**：`vim.py` `_NAVIGATION_KEYS` 字面量改每键一行 + 尾逗号；行数变动后三方同步。
 - **F6（G7）**：`quickfix_flows.py::jump_to` 两个失败分支（`OSError` / `revealed` 为假）
