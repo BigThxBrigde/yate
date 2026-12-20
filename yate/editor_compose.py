@@ -8,8 +8,10 @@ after construction, so the half-built state is never observed.
 
 The factories are editor-private: ``__all__`` names only the public entry
 :func:`compose_editor`, and the assembly order is pinned through the public
-:data:`ASSEMBLY_STEPS` surface (guard #56) rather than factory imports, so
-tests never reach for the private names across the module boundary.
+:data:`ASSEMBLY_STEPS` surface (guard #56) rather than factory imports.  One
+scoped regression file (``tests/test_editor_assembly.py``) legitimately pokes
+the factory internals under a file-level ``reportPrivateUsage=false``; every
+other consumer goes through the public surface only.
 """
 
 from __future__ import annotations
