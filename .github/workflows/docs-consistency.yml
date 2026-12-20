@@ -66,10 +66,12 @@ jobs:
       - name: Architecture guard suite
         env:
           PYTHONDONTWRITEBYTECODE: '1'
-        run: python -m pytest tests/test_architecture.py -q
+        run: python -m pytest tests/test_architecture.py tests/test_docs_index.py -q
 
-      - name: Documents index check
-        # stdlib-only tool: overview.md registered links must resolve; the
-        # unregistered / coverage figures are report-only there and stay out
-        # of this gate (arch-review C5: the failure mode is one-way drift).
-        run: python -m tools.docs.index --check
+      - name: Documents index report
+        # Report mode only (exit 0): the corpus still carries historical dead
+        # links (arch-review C5 ruled存量随下次修改迁移, no mass cleanup), so the
+        # gate surface lives in tests/test_docs_index.py (overview.md self
+        # links + the rules allowlist); the report keeps the one-way-drift
+        # figures (unregistered / coverage / dead links) visible per run.
+        run: python -m tools.docs.index
