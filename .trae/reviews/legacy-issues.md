@@ -17,10 +17,12 @@
 - [ ] AST 守卫 `_stringified_imprecise` 仅匹配顶层精确形态（`"App[Any]"` /
   `"App[object]"`），不捕获嵌套字符串化注解（如 `"list[App[Any]]"`）；当前仓库无
   此形态，扫描面已由方案声明（变量 / 参数 / 返回值三处顶层）。
-- [ ] 守卫 `test_flow_modules_hold_no_app_handle` 为非递归扫描
-  （`YATE.glob("*.py")`），仅覆盖 `yate/` 顶层——L3 流程模块均居顶层，L2
-  （`editor_view/*`）的向上依赖由 R3 守卫覆盖；模块布局调整时须同步复核扫描范围
-  与该测试 docstring。
+- [x] 守卫 `test_flow_modules_hold_no_app_handle` 为非递归扫描——2026-12-20
+  arch-review P2-6 顺手核实：现状扫描面 = `yate/` 顶层 + `yate/flows/` 全量
+  （docstring 已声明该范围，与 plan Stage 3 一致）；L2（`editor_components/*`）
+  经 Textual `self.app` 持有 App 属框架惯例，由 R3 守卫与 §六 #21-#23 覆盖，
+  扩大扫描面会造成海量误报。扫描范围与 docstring 一致，按"已核实为有意设计"销案；
+  模块布局调整时仍须同步复核。
 
 ## pack wiki 进度刷新与 Ctrl+C 治理：审查轮问题（2026-10-06 登记）
 

@@ -171,6 +171,10 @@ fail_under = 75
 # 6190 branches / 578 partial).  The gate *stays* at 75: the two platform legs cover mutually
 # exclusive blocks (POSIX vs Windows backends in pty_proc / shells), so the
 # Linux total is only observable in CI and the gate must hold on both legs.
+# 75 is therefore the LOWER BOUND OF THE UNION of the two legs, not a per-leg
+# floor -- a change can drop the Windows leg from 93% to ~76% and stay green
+# (arch-review E3: raising it to a per-leg value needs one measured Linux-leg
+# total first; see arch-sec-audit-plans/overview.md for the standing ruling).
 
 [tool.hatch.version]
 source = "regex"
