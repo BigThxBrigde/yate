@@ -89,7 +89,10 @@ class HighlightMixin:
 
     # Trailing debounce window that merges rapid keystrokes into a single
     # background tokenize pass (same order of magnitude as the 0.12s
-    # completion popup debounce).
+    # completion popup debounce).  Kept hand-rolled by design (audit
+    # IL3XKW m2 verdict): this site schedules via the Textual widget
+    # timer, not asyncio ``loop.call_later``, so the L3 flows helpers do
+    # not apply to an L2 component.
     _HIGHLIGHT_DEBOUNCE_S = 0.08
 
     # --------------------------------------------------- host surface
