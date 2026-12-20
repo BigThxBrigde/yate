@@ -141,7 +141,9 @@ flowchart TD
 - **R7 — 外壳装载内置表**：`YateApp.__init__` 调 `populate(editor.actions, editor)` 与
   `register_commands(editor.commands, editor)`。
 - **R8 — 共享模型用具体对象**：跨层传递 `EditorSession` / `KeymapSet` / `ActionRegistry` /
-  `CommandRegistry` 本身，不再为每个消费者定义窄协议。
+  `CommandRegistry` 本身，不再为每个消费者定义窄协议。**执法面（2026-12-20 arch-review P0-2 定案）**：
+  本条由 R2 的 `test_no_new_protocols` / `test_no_app_protocol` 覆盖（"不为共享状态新增窄协议"即
+  "不新增 Protocol 类"），不设独立用例，不补假守卫。
 - **R9 — 组件 id 归调度层**：`Editor` 构造 widget 时必须带上 id
   （`#sidebar` `#sidebar-head` `#explorer` `#editor-col` `#tabbar` `#breadcrumbs` `#terminal-dock` `#statusbar` `#which-key` `#hover-docs` `#quickfix-panel`），
   `compose()` 里再带上容器 id（`#body` `#bottom-dock` `#bottom`）。
@@ -396,6 +398,8 @@ flowchart TD
 | 55 | `test_flow_constructors_within_param_budget` | M1 构造参数预算（AST 扫 `yate/flows/*.py` 全部 `*Flows`/`LspSync` 的 `__init__`，除 self 参数 ≤ 14；越线须先按主题打包 frozen `*Ui` 记录或拆分注入面） |
 | 56 | `test_assembly_order_matches_steps` | M1/m8 组装顺序即数据（AST 比对 `compose_editor` 体内调用序与 `ASSEMBLY_STEPS` 逐项一致并钉工厂身份，`name` 标签唯一） |
 | 57 | `test_worker_spawns_go_through_the_gated_spawn` | worker 生命周期不变式（arch-review P0-1：AST 逐文件计数裸 `.run_worker(` 调用，须与 `WORKER_SPAWN_LEGACY_SITES` 冻结登记双向一致；新站点先收敛到注入的 `spawn=` 闸门动词，登记只减不增，偿还目标 manual / palette / find_replace / terminal / highlighting / file_manager screen） |
+| 58 | `test_r9_widget_ids_and_tcss_are_in_sync` | R9 id ↔ CSS 同步（arch-review P0-2：`app.tcss` 的 `#id` 选择器 ⊆ `editor.py` / `editor_compose.py` / `app.py` 传入的 id；其余组件 `.tcss` 的 `#id` 须在 `yate/` 某处有 `id="..."` 定义点，双向防漂移） |
+| 59 | `test_key_dispatch_stops_after_handling` | R10 单次派发（arch-review P0-2：AST 取 `EditorView.on_key` 方法体，断言 `event.stop()` 与 `event.prevent_default()` 双调用在位，未消费键不得冒泡二次派发） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 

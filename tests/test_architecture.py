@@ -1619,6 +1619,92 @@ def test_worker_spawns_go_through_the_gated_spawn() -> None:
     )
 
 
+#: Component ids the shell CSS references (R9).  ``app.tcss`` is the shell
+#: stylesheet; every ``#id`` selector in it must be attached by the shell
+#: composition layer itself, so renaming an id without syncing the CSS (or
+#: editing the CSS without the composer) fails the build.
+R9_SHELL_CSS: str = "app.tcss"
+R9_SHELL_COMPOSERS: tuple[str, ...] = ("editor.py", "editor_compose.py", "app.py")
+
+
+def _ids_in_source(text: str) -> set[str]:
+    """Collect ``id="..."`` / ``id='...'`` widget-id literals from source."""
+    return set(re.findall(r'id="([A-Za-z][\w-]*)"', text)) | set(
+        re.findall(r"id='([A-Za-z][\w-]*)'", text)
+    )
+
+
+def _tcss_ids(name: str) -> set[str]:
+    """Collect ``#id`` selectors from one ``yate/resources`` stylesheet."""
+    return set(re.findall(r"#([A-Za-z][\w-]*)", (YATE / "resources" / name).read_text(encoding="utf-8")))
+
+
+def test_r9_widget_ids_and_tcss_are_in_sync() -> None:
+    """Shell CSS ids are attached by the shell composers; tcss ids resolve.
+
+    Two-direction drift guard for R9 (arch-review P0-2 -- the rule already
+    produced one real contradiction, the stale ``#file-manager-head`` entry):
+
+    1. every ``#id`` selector in the shell stylesheet ``app.tcss`` must be
+       attached by ``editor.py`` / ``editor_compose.py`` / ``app.py``;
+    2. every ``#id`` selector in any component stylesheet must be attached
+       somewhere in ``yate/`` -- a selector no Python code creates is dead
+       styling and fails here.
+
+    Both checks are subset checks on purpose: stylesheets legitimately use
+    tag/class/pseudo selectors this guard does not parse.
+    """
+    shell_ids: set[str] = set()
+    for name in R9_SHELL_COMPOSERS:
+        shell_ids |= _ids_in_source((YATE / name).read_text(encoding="utf-8"))
+    orphan_shell = _tcss_ids(R9_SHELL_CSS) - shell_ids
+    assert not orphan_shell, f"{R9_SHELL_CSS} references ids the shell never attaches: {sorted(orphan_shell)}"
+
+    defined: set[str] = set()
+    for path in YATE.rglob("*.py"):
+        defined |= _ids_in_source(path.read_text(encoding="utf-8"))
+    for css in sorted((YATE / "resources").glob("*.tcss")):
+        if css.name == R9_SHELL_CSS:
+            continue
+        orphan = _tcss_ids(css.name) - defined
+        assert not orphan, f"{css.name} references ids no widget attaches: {sorted(orphan)}"
+
+
+def test_key_dispatch_stops_after_handling() -> None:
+    """``EditorView.on_key`` stops the event so keys dispatch once (R10).
+
+    The view is the end of the keyboard line: it forwards to the dispatcher
+    and then stops the event whether or not the key was consumed, so an
+    unconsumed key never bubbles up to the shell for a second dispatch.
+    AST form follows ``test_support_mouse_gate_lives_in_app_on_event``:
+    locate ``EditorView.on_key`` in ``view.py`` and require both the
+    ``event.stop()`` and the ``event.prevent_default()`` calls in its body.
+    """
+    tree = _parsed_tree(YATE / "editor_components" / "view.py")
+    method: ast.FunctionDef | None = None
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.ClassDef)
+            and node.name == "EditorView"
+        ):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "on_key":
+                    method = item
+        if method is not None:
+            break
+    assert method is not None, "EditorView.on_key not found in view.py"
+    called: set[str] = set()
+    for node in ast.walk(method):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "event"
+        ):
+            called.add(node.func.attr)
+    assert {"stop", "prevent_default"} <= called, f"on_key must stop + prevent_default, found {sorted(called)}"
+
+
 #: Constructor parameter budget for flow classes (audit IL3XKW M1): the
 #: live maximum is ``DocumentFlows`` at 14 (its convergence belongs to
 #: plan-h's decoupling scope); any flow crossing the budget must split its
