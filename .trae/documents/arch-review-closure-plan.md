@@ -192,3 +192,41 @@ flowchart TD
     W6 --> W12[W12 全量门禁+回填]
     PAR --> W12
 ```
+
+## 七、执行结果回填（2026-12-20 实测收尾）
+
+分支 `feature/ref-arch-review-closure` 共 **15 笔提交**（逐波最小语义单元）；未合流 `master`、未推送。
+
+### 门禁实测（worktree venv，并行口径）
+
+| 门禁 | 命令 | 结果 |
+|---|---|---|
+| pyright strict | `-m pyright yate/ tests/ tools/ pack/` | **0 errors / 0 warnings**（首轮 1 诊断：R10 守卫局部注解未容纳 `AsyncFunctionDef`，已修并复跑 exit 0） |
+| pytest 全量 | `-m pytest tests/ -q -n auto` | **4508 passed / 10 skipped**（208.53s） |
+| 架构守卫 | `-m pytest tests/test_architecture.py -q` | **64 passed**（51 → 56 → 64） |
+| 覆盖率 | `-m pytest tests/ --cov=yate --cov-branch -n auto` | **92.89% ≥ 75**，exit 0 |
+| smoke | `-m tools.smoke_test run --jobs 4` | **129/129 scenarios**，exit 0 |
+
+### 落地清单（与 §四 对应）
+
+W1 → #57；W2 → #58/#59 + R8 注记；W3 → `.github/workflows/docs-consistency.yml` +
+`.workflow/test.yml` 注释；W4 → #60/#61；W5 → #62 + §一补登；W6 → #64；W7 → 两 wiki +
+`app-layering-refactoring-plans/overview.md`；W8 → 账本 21/21 勾选 + plan 回填；
+W9 → `tools/docs/index.py`（pyright 0）+ `tests/test_docs_index.py`；W10 → P2-2 裁定、
+#63、vim.py 诚实化、R6 取舍注记、A4 词汇统一、`coder.md` 删除、阈值/口径统一、
+legacy-issues 销案；W11 → 评审报告 §8 现状附记。每条新守卫均做负向演练（判红后还原）。
+
+### 偏离记录
+
+1. **评审 §3C5 二手断言被实测推翻**：已登记文档相对死链实测 **179 处 / 57 篇**（非 0）。
+   守卫面按预案收窄：overview.md 自身零死链 + `.trae/rules/` 允许清单（唯一命中
+   `doc-conventions.md → .trae/documents/archive/` 前瞻引用）；未登记/死链维持
+   "随下次修改迁移"裁定。生成器语义未为变绿篡改。
+2. **W3 CI 的 `--check` 步改为 report 模式**：`--check` 会因存量死链 exit 1，
+   门禁面移至 `test_docs_index.py` 不变量。
+3. **W5 负向演练事故**：规则编辑未提交即被演练的 `git checkout` 还原（#62 表行随之丢失），
+   发现后重新补登——教训：**演练前先提交守卫与登记变更**。
+4. **W7 任务书偏差**：行号锚点实际 6 处（任务书写 5）；`textual-framework-hooks.md` §1 叙述
+   与现实现矛盾（`doc-hit` 变量已改自绘），子代理按现实现改写并以用例名钉证据。
+5. **pyright 1 诊断**：R10 守卫注解收窄问题，随修复提交收口。
+6. **P2-3 / P2-4 / smoke Linux 腿 / C5 存量死链清扫**：按 §一 非目标登记 backlog，未动作。
