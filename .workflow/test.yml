@@ -29,6 +29,11 @@
 #     coverage is not a CI blocker (2026-10-07 user decision); the option
 #     stays an opt-in local check (released-only semantics: released sections
 #     enforced, unreleased sections warn only).
+# Doc-trigger semantics are aligned across the two sides since 2026-12-20
+# (arch-review P0-3): GitHub runs .trae/**-only changes through the dedicated
+# docs-consistency.yml workflow (guard suite + documents-index check); this
+# side keeps no paths filter and stays the post-merge backstop that also
+# catches rule-doc guards on master pushes.
 
 version: '1.0'
 

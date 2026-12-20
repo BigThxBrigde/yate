@@ -1,0 +1,75 @@
+# GitHub Actions CI — consistency checks for governance-doc-only changes.
+#
+# Why this exists (arch-review 2026-12-18 C1 / P0-3): the main test workflow
+# paths-ignores `.trae/**` to keep pure docs churn from paying for the whole
+# 91k-line suite, but the guard suite READS `.trae/` as its input
+# (architecture-boundaries.md tables, rule-text presence checks).  A
+# docs-only commit could break those guards and stay green through PR review
+# -- only a full run after the merge to master would catch it (the Gitee-side
+# pipeline has no paths filter, so it did catch it, but only post-merge).
+#
+# This workflow inverts the filter: it runs ONLY when `.trae/**` changed, and
+# runs only the cheap consistency surface (seconds): the architecture guard
+# suite (AST/file scans, no Textual UI) plus the documents-index link check.
+# Code changes keep skipping this workflow; docs changes keep skipping the
+# heavy one.  Neither side pays for the other.
+#
+# The Gitee-side pipeline (.workflow/test.yml) runs everything on every push
+# (no paths filter) -- it stays as-is: it is the post-merge backstop.
+#
+# Reproduce locally:
+#   python -m pip install -e .
+#   python -m pytest tests/test_architecture.py -q
+#   python -m tools.docs.index --check
+
+name: yate-docs-consistency
+
+on:
+  push:
+    branches: [master]
+    paths: ['.trae/**']
+  pull_request:
+    branches: [master]
+    paths: ['.trae/**']
+
+# Least privilege: this workflow only checks out code and runs checks.
+permissions:
+  contents: read
+
+jobs:
+  doc-consistency:
+    name: rule-doc & index consistency (.trae)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Upgrade pip
+        run: python -m pip install --upgrade pip
+
+      - name: Install package (runtime deps only)
+        # The guard suite imports a few yate modules (facade / keymaps /
+        # devtools bridge) through importlib, so the runtime dependencies are
+        # needed; the dev extra (tree-sitter grammars, xdist) is not -- the
+        # guarded source files are scanned, not executed.
+        run: python -m pip install -e .
+
+      - name: Architecture guard suite
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: python -m pytest tests/test_architecture.py -q
+
+      - name: Documents index check
+        # stdlib-only tool: overview.md registered links must resolve; the
+        # unregistered / coverage figures are report-only there and stay out
+        # of this gate (arch-review C5: the failure mode is one-way drift).
+        run: python -m tools.docs.index --check
