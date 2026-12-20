@@ -923,6 +923,11 @@ def test_keymaps_services_and_models_stay_ui_free() -> None:
         targets.extend(
             p for p in (YATE / package).rglob("*.py")
             if "__pycache__" not in p.parts
+            # services/extensions/ ranks L3 by _LAYER_RANKS (R14 extension
+            # machinery); the R11 widget-coupling rules govern it there, not
+            # the blanket UI-free ban (arch-review P2-2: the two rules gave
+            # the same directory opposite verdicts before this carve-out).
+            and "services/extensions" not in p.relative_to(YATE).parts[:2]
         )
     targets.extend(YATE / name for name in UI_FREE_FILES)
     for path in targets:
@@ -2722,3 +2727,23 @@ def test_type_ignore_registry_has_no_dead_entries() -> None:
     registered = {tuple(key.split("#", 1)) for key in TYPE_IGNORE_REGISTRY}
     dead = registered - _type_ignore_sites()
     assert dead == set(), sorted(dead)
+
+
+def test_ts_and_dev_grammar_groups_match() -> None:
+    """``dev`` and ``ts`` extras declare the identical tree-sitter set (E5).
+
+    The 25-line grammar list used to be duplicated in pyproject.toml with
+    only a ``keep in sync`` comment holding the two copies together -- the
+    two-place-sync pattern the rule text elsewhere outlaws.  A grammar added
+    to one group but not the other fails here.
+    """
+    import tomllib
+
+    data = tomllib.loads((PROJECT / "pyproject.toml").read_text(encoding="utf-8"))
+    optional = data["project"]["optional-dependencies"]
+
+    def grammar_specs(group: str) -> set[str]:
+        return {dep for dep in optional[group] if dep.startswith("tree-sitter")}
+
+    dev, ts = grammar_specs("dev"), grammar_specs("ts")
+    assert dev == ts, f"dev-only: {sorted(dev - ts)} | ts-only: {sorted(ts - dev)}"

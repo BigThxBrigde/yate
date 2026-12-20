@@ -125,7 +125,11 @@ flowchart TD
   L0 不反向拉起 L2 组件包）。根级 `cmdline_completions.py` 按 §一 归 L1，不在本名单
   （名单分歧为有意，其依赖方向由 `_LAYER_RANKS` 与层秩守卫覆盖）。
   R4 是 **UI 耦合**约束，与层秩无关：`keymaps/*` 同时是 UI-free 面与该包按文件切分的
-  L0/L1 混合面，见 §一。
+  L0/L1 混合面，见 §一。**裁定（2026-12-20 arch-review P2-2）**：`services/extensions/`
+  按 `_LAYER_RANKS` 是 L3（R14 扩展机件），不受本条 UI-free 约束——该目录的 widget 耦合
+  由 R11 的登记制管辖；守卫 `test_keymaps_services_and_models_stay_ui_free` 已把
+  `services/extensions/` 从 rglob 面排除。此前两条规则对同一目录给出相反裁决，靠
+  "到时候改守卫"维持和平，现以本条收口。
 - **R5 — 内置表单向**：`actions.py` / `commands.py` 可以 import `yate.editor`；反向禁止
   （`editor.py` 不得 import 它们，否则成环）。
 - **R6 — 禁止 `TYPE_CHECKING`**：全仓库 **0 处**（已达成，架构测试拦截回归）。
@@ -212,7 +216,7 @@ flowchart TD
 | `Editor`（L3） | 组合模型/服务/组件，实现横跨多个协作者的"操作" | 不做渲染、不做文本算法、不直接持有 widget 内部状态 |
 | 表与流程模块（L3） | 把内置能力登记进注册表（`populate` / `register_commands`）；把单一流程独立成模块（`flows/completion_flows.py`、根级 L1 `cmdline_completions.py`、`diagnostics.py`） | 不被 `editor.py` 反向导入 |
 | `editor_components/*`（L2） | 自己的渲染、行为与主题着色（自持，R13），自持滚动条主题（R15），构造注入具体协作者或回调 | 不 import `yate.editor` / `yate.app`；不直连 LSP 状态 |
-| `EditorSession` / `KeymapSet` / 注册表（L1） | 文档、标签、搜索、键映射集合（`keymaps/` 除 L0 记法 `keys.py` 外整体在本层）、动作与命令容器、**窗格状态模型**（`Leaf` / `Split` / `ViewState` + 树纯操作，无 UI） | 不 import `editor_components`、不碰 Textual |
+| `EditorSession` / `KeymapSet` / 注册表（L1） | 文档、标签、搜索、键映射集合（`keymaps/` 除 L0 记法 `keys.py` 外整体在本层）、动作与命令容器、**窗格状态模型**（`Leaf` / `Split` / `ViewState` + 树纯操作，无 UI）。注（arch-review P2-1）：`keymaps/vim.py` 除映射表外持有 vim 模态状态机与操作符编排，是 L1 中唯一直接驱动 L0 buffer 的模块（import `editor_core.buffer` / `textobjects` / `words` / `services.clipboard`）——按表理解 `keymaps/` 时须知此偏差 | 不 import `editor_components`、不碰 Textual |
 | 叶子（L0） | 纯逻辑（编辑器内核、LSP 客户端、语法、终端模拟、键弦模型与 Windows 驱动 `keyproto/*`、屏保精灵数据与纯渲染 `editor_sprites/*`、配置、日志、路径、shell、workspace、字体、空闲跟踪 `services/idle_tracker.py`、dist 元数据 `dist_meta.py`、键位记法 `keymaps/keys.py`） | 不 import 上层（零例外） |
 
 ## 三、接口与代码形态设计
@@ -252,7 +256,11 @@ flowchart TD
      tests/test_architecture.py）双向互查，守卫 `test_editor_size_exemption_is_registered` 执法；
      big-module-split 各波拆分完成后同步收缩。各文件只写一句豁免理由，
      复测流水与历史行数见 ledger §3）：
-     - `keymaps/vim.py` —— motion/operator/text-object 单一键映射域；
+     - `keymaps/vim.py` —— 模态按键分派状态机 + operator/motion/text-object 编排（arch-review
+       P2-1 诚实化：它不是"键映射域"，是 L1 中唯一直接驱动 L0 buffer 的模块——实测 import
+       `editor_core.buffer` / `textobjects` / `words` / `services.clipboard`；拆分候选切法为
+       状态机（pending/count/register）与操作符执行分离，后者天然属 `editor_core`，本条仅登记
+       供将来决策，非当前波次目标）；
      - `editor_components/file_manager/screen.py` —— 文件管理器三栏屏单一职责（布局/_reload 管线/预览接线/键位/prompt/盘符状态机均围绕同一屏状态，无互不引用职责块）；
      - `editor_core/buffer.py` —— 文本模型/撤销/多点原语单一职责；
      - `editor_syntax/langdefs.py` —— 语言注册表声明式数据单一职责（拆分会触碰 big-module-split plan-a 钉死的原地 patch 语义，零行为收益）；
@@ -409,6 +417,8 @@ flowchart TD
 | 59 | `test_key_dispatch_stops_after_handling` | R10 单次派发（arch-review P0-2：AST 取 `EditorView.on_key` 方法体，断言 `event.stop()` 与 `event.prevent_default()` 双调用在位，未消费键不得冒泡二次派发） |
 | 60 | `test_type_ignores_are_registered` | P1-5 抑制登记（AST/tokenize 扫 `yate/**` 全部 `# type: ignore[...]`，`(路径#错误码)` 二元组须落 `TYPE_IGNORE_REGISTRY`，未登记即红） |
 | 61 | `test_type_ignore_registry_has_no_dead_entries` | P1-5 反向守卫（`TYPE_IGNORE_REGISTRY` 每键仍能在源码找到活抑制位，防"改完代码忘删登记"） |
+| 62 | `test_layer_ranks_keys_appear_in_rule_text` | P1-2 漏登漂移（`_LAYER_RANKS` 每个键必须在本规则正文出现；终结"守卫登记、规则 0 提及"的单向漂移类，首个修复对象即 `session_snapshot.py` 补登） |
+| 63 | `test_ts_and_dev_grammar_groups_match` | E5 依赖双份同步（解析 `pyproject.toml`，断言 `dev` 与 `ts` 两个 extras 的 tree-sitter 规格集合相等，替代 `keep in sync` 注释） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 
