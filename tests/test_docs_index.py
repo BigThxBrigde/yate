@@ -106,6 +106,7 @@ def test_find_dead_links_resolution_rules(tmp_path: Path) -> None:
             "[fenced](missing.md)",
             "```",
             "[root-relative](yate/app.py)",
+            "[comma anchor](target.md:12-19,33-40)",
         ]
     )
     dead = find_dead_links(text, docs, PROJECT, "docs/doc.md")
