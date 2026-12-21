@@ -22,7 +22,7 @@ flowchart LR
         ACT["actions.py / commands.py<br/>内置表"]
         FLOWS["flows/*<br/>(completion/document/window/<br/>prompt/shell/overlay/mouse<br/>+ lsp_sync)"]
     end
-    subgraph L2["L2 · 组件 (editor_view/)"]
+    subgraph L2["L2 · 组件 (editor_components/)"]
         EV["EditorView / panes.py<br/>chrome / statusbar / commandline<br/>explorer / palette / modals<br/>diff/screen / diff/pane / manual<br/>terminal / completion / screensaver<br/>highlighting / welcome / scrollbars<br/>theme/(hub+facade) / theme/themes / theme/files / cells<br/>icons"]
     end
     subgraph L1["L1 · 会话与模型"]
@@ -75,7 +75,7 @@ flowchart LR
   日志、加载 `yaterc` 与主题目录，惰性导入 TUI 后构造 `YateApp.run()`；
   `--diag` 走无头诊断路径（`yate/diagnostics.py`）。
 - **外壳 CSS**：不再内联于 `app.py`，而是打包资源 `yate/resources/app.tcss`
-  （`YateApp.CSS = paths.load_tcss("app.tcss")`，见 `app.py:82-83`；文件头注释声明
+  （`YateApp.CSS = paths.load_tcss("app.tcss")`；文件头注释声明
   "selector ids are frozen by R9"），改 id 必须同步该 `.tcss`。
 - **L4 资源**：`yate/resources/`（`app.tcss` 外壳 CSS、字体、manual/changelog 文档、
   主题示例）。
@@ -109,7 +109,7 @@ flowchart TB
         MS["mouse_flows: MouseFlows"]
         LS["lsp_sync: LspSync"]
     end
-    subgraph WIDGETS["UI 组件 (L2 editor_view/)"]
+    subgraph WIDGETS["UI 组件 (L2 editor_components/)"]
         PB["prompt_bar: PromptBar"]
         TB["tabbar: TabBar"]
         CRB["breadcrumbs: Breadcrumbs"]
@@ -134,8 +134,9 @@ flowchart TB
   `register_commands(self.editor.commands, self.editor)` 灌入内置表
   （R7 规则：表模块导入 editor，editor 不得反向导入它们）。
 - **架构守护**：`tests/test_architecture.py` 在测试层强制约束上述分层
-  （2026-10-14 实测 **31 个用例全部通过**，R1–R14 + 命名/T1/T2 +
-  回调别名/绝对导入/文件体量等守卫；R14 守护扩展机件只居
+  （R1–R14 + 命名/T1/T2 + 回调别名/绝对导入/文件体量等守卫；用例数随守卫面
+  增长，以 `python -m pytest tests/test_architecture.py -q` 实测为准。
+  R14 守护扩展机件只居
   `services/extensions/` 子包、插件只从门面导入）。
 
 ## 2. 顶层模块职责
@@ -156,12 +157,12 @@ flowchart TB
 | `editor_syntax/` | 语法高亮，按文件类型路由 | `engine.py` → tree-sitter 后端（`ts_backend/`）或正则后端（`regex_backend.py`），语言注册表归包顶层 `langdefs.py`，`.scm` 查询文件 |
 | `keyproto/` | 键弦模型与 Windows 键输入驱动（L0 叶包，2026-09-28 新增核对） | `chords.py::KeyChord` + VK/修饰位常量、`aliases.py`（弦→Textual 键名 / →C0 字节）、`key_codec.py::event_to_raw` / `textual_key_to_raw`、`frames.py`（Windows Terminal `win32-input-mode` 键帧解码）、`driver_windows.py::YateWindowsDriver` |
 | `editor_sprites/` | 屏保精灵子系统（L0 叶包：纯数据 + 纯渲染，无 Textual/rich/IO，2026-09-28 新增核对） | `characters.py`（27 个角色的帧/调色板注册表，`character_names` / `get_character` / `shuffle_order`）、`render.py::render_rows` / `walk_x`、`chars/`（24 个角色位图模块 + 共享 `_shared.py`） |
-| `services/` | 平台服务 | `extensions/` 子包（扩展系统机件：R14 门面 `__init__` 再导出冻结插件导入路径 + `api.py`（`ExtensionAPI`/`ExtensionContext` 与 A13 回滚作用域）+ `bridges.py`（十座 `api.*` 桥 + `StatusSegment`）+ `loader.py`（发现/装载/回滚驱动/teardown）+ `lua/` 子包（lupa Lua 桥））、`events.py`（`EditorEvent` / `EventHub` 扩展事件枢纽，由 Editor 构造注入）、`workspace.py`、`fonts.py`、`user_setup.py`、`trust.py`（工作区信任门控）、`shell.py`、`clipboard.py`（pyperclip 降级安全包装）、`idle_tracker.py::IdleTracker`（屏保空闲打点，无定时器/线程） |
+| `services/` | 平台服务 | `extensions/` 子包（扩展系统机件：R14 门面 `__init__` 再导出冻结插件导入路径 + `api.py`（`ExtensionAPI`/`ExtensionContext` 与 A13 回滚作用域）+ `bridges/` 子包（十座 `api.*` 桥 + `StatusSegment`）+ `loader.py`（发现/装载/回滚驱动/teardown）+ `lua/` 子包（lupa Lua 桥））、`events.py`（`EditorEvent` / `EventHub` 扩展事件枢纽，由 Editor 构造注入）、`workspace.py`、`fonts.py`、`user_setup.py`、`trust.py`（工作区信任门控）、`shell.py`、`clipboard.py`（pyperclip 降级安全包装）、`idle_tracker.py::IdleTracker`（屏保空闲打点，无定时器/线程） |
 | `flows/*`（`*_flows.py` + `lsp_sync.py`） | 从 `editor.py` 抽出的流程模块（`yate/flows/` 子包；由 `Editor` 构造，一律不反向导入 UI 层） | `document_flows.py::DocumentFlows`、`window_flows.py::WindowFlows`、`prompt_flows.py::PromptFlows`、`shell_flows.py::ShellFlows`、`extension_flows.py::ExtensionFlows`（扩展加载 + `:trust` 信任确认 + yaterc `language_servers` 注册）、`overlay_flows.py::OverlayFlows`（palette / help / manual / diff 推屏）、`mouse_flows.py::MouseFlows`、`completion_flows.py::CompletionFlows`、`lsp_sync.py::LspSync` |
 | `extensions/`（顶层，区别于 `services/extensions/` 机件子包） | 内置扩展示例 | `python_lsp.py`（内置 Python LSP 扩展）+ 7 个 `*.py.example` 示例（batch / diff / example_ext / fsharp / git / ini / yatesh 语法）+ `lua.example` 与 Lua API 库 `_yate.lua`（`require("yate")`）及 IDE lint 定义 `_yate.d.lua`；C# 等语言高亮属**内置**语法层（`editor_syntax/ts_backend/queries/csharp.scm` 等），不在本目录 |
 | 其他 | `logs.py`（crash/tracing）、`paths.py::load_tcss`（打包资源读取）、`diagnostics.py`、`dist_meta.py`（解析自身 Requires-Dist，供 `--diag` 与 PyInstaller spec 共用）、`resources/`（**`app.tcss` 外壳 CSS**、字体、manual/changelog 文档、主题示例） | |
 
-## 3. editor_view/ 组成（Textual UI 层)
+## 3. editor_components/ 组成（Textual UI 层）
 
 | 文件 | 职责 |
 | --- | --- |
@@ -239,7 +240,7 @@ sequenceDiagram
 
 ## 5. 主题桥接机制
 
-- `editor_view/theme.py::Theme` 定义 chrome + 语法调色板（8 个内置主题）；
+- `editor_components/theme/themes.py::Theme` 定义 chrome + 语法调色板（8 个内置主题）；
 - `to_textual_theme()` 生成 Textual `Theme`（命名 `yate-<name>`）；
 - `YateApp.__init__` 中把所有桥注册进 Textual，并把 `self.theme` 设为活动
   桥，使所有覆盖层（help/manual/palette…）零切换自动同主题；
@@ -267,7 +268,7 @@ sequenceDiagram
   作用域与 `teardown_all()`；`api.py::ExtensionAPI` 暴露 `buffer` /
   `message` / `save` / `bind_key` / `command` 与十座 `api.*` 桥
   （events / ui / lsp / highlight / syntax / sprites / theme / clipboard /
-  docs / actions，`bridges.py`）；受 `trust.py` 工作区信任门控：启动跳过
+  docs / actions，`bridges/`）；受 `trust.py` 工作区信任门控：启动跳过
   未信任项目的 `./extensions`，`:trust` 确认后立即装载（路径去重，
   symlink cwd 拒绝）。
 - **扩展事件**：`services/events.py::EventHub` 由 `Editor` 构造并注入
@@ -278,7 +279,7 @@ sequenceDiagram
   （trace 日志 + 消息行上报），不影响其余监听器与触发操作；
   `subscribe` 返回退订函数（VS Code disposable 语义）。
 - **状态段贡献点**：扩展经 `api.ui.add_status_segment` 注册 `StatusSegment`
-  （`bridges.py`，门面再导出）；`StatusBar` 拉取模型——每次刷新拉取段文本、
+  （`bridges/` 子包，门面再导出）；`StatusBar` 拉取模型——每次刷新拉取段文本、
   由状态栏自绘（R13），provider 异常降级为该段当次隐藏。
 - **Lua 扩展**：`*.lua` 经 `services/extensions/lua/` 子包（`runtime.py`
   lupa 运行时、`library.py` 内置 API 库源）共享 Python 扩展同一管线，
@@ -293,14 +294,16 @@ sequenceDiagram
   键弦驱动改从控制台记录的虚拟键码 + 修饰位合成规范键名。
 - **屏保**：`services/idle_tracker.py::IdleTracker` 由 `YateApp.on_event`
   打点、`poll_idle`（每秒轮询）判满 `screen_saver.interval` 后执行
-  `toggle_screensaver` action；画面由 `editor_view/screensaver.py::ScreensaverScreen`
+  `toggle_screensaver` action；画面由 `editor_components/screensaver.py::ScreensaverScreen`
   调度，精灵位图来自 `editor_sprites/`。
 
 ## 7. 测试与工具链
 
-- **`tests/`**：pytest，93 个 `test_*.py`（2026-10-14 实测）按模块一一对应，
-  含 `test_architecture.py`（31 个用例，守护 R1–R14 + 命名/T1/T2 +
-  回调别名/绝对导入/文件体量等约束，2026-10-14 实测全绿）；
+- **`tests/`**：pytest，`test_*.py` 按模块一一对应（数量随测试面增长，
+  以 `python -m pytest tests/ --collect-only -q` 实测为准），
+  含 `test_architecture.py`（架构守卫：R1–R14 + 命名/T1/T2 +
+  回调别名/绝对导入/文件体量等约束，用例数以
+  `python -m pytest tests/test_architecture.py -q` 实测为准）；
   另有主题断言（如 `test_theme_palettes.py`）与扩展系统专项
   （事件枢纽、状态段、Lua 运行时、回滚作用域等）。
 - **`tools/`**：独立 CLI 工具集——`changelog/`（git + Gitee 生成双语

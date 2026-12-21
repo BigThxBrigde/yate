@@ -94,11 +94,13 @@ against the diff. Non-negotiable highlights:
 ### 6. Hard Gates (repo-specific)
 Run these commands and report real exit codes; never guess results:
 ```
-python -m pyright yate/ tests/ tools/ pack/
-python -m pytest tests/ -q
+.venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/
+.venv\Scripts\python.exe -m pytest tests/ -q -n auto
 ```
-Coverage gate: `pytest --cov --cov-fail-under=75` when test coverage of
-touched modules is in question. A red gate is `[BLOCKER]`.
+Coverage gate: `pytest --cov --cov-fail-under=75 -n auto` when test coverage of
+touched modules is in question. A red gate is `[BLOCKER]`.  The `-n auto`
+parallel form and the worktree venv interpreter are the repo-wide single
+source (`misc-rules.md` section 2); do not run the suite serially here.
 
 ## Step 4: Output Format
 

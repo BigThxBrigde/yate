@@ -172,7 +172,7 @@ Four traps that cost real time when writing scenarios (all hit in the
 #   $env:PATH = "$env:LOCALAPPDATA\pyright-python\nodeenv\Scripts;$env:PATH"
 $env:PYTHONDONTWRITEBYTECODE='1'
 .venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/
-.venv\Scripts\python.exe -m pytest tests -q
+.venv\Scripts\python.exe -m pytest tests -q -n auto
 ```
 
 If a smoke check proves durable behavior, add it to `tests/test_app_textual.py`

@@ -923,6 +923,11 @@ def test_keymaps_services_and_models_stay_ui_free() -> None:
         targets.extend(
             p for p in (YATE / package).rglob("*.py")
             if "__pycache__" not in p.parts
+            # services/extensions/ ranks L3 by _LAYER_RANKS (R14 extension
+            # machinery); the R11 widget-coupling rules govern it there, not
+            # the blanket UI-free ban (arch-review P2-2: the two rules gave
+            # the same directory opposite verdicts before this carve-out).
+            and "services/extensions" not in p.relative_to(YATE).parts[:2]
         )
     targets.extend(YATE / name for name in UI_FREE_FILES)
     for path in targets:
@@ -1150,6 +1155,50 @@ def test_rule_size_exemption_carries_no_line_count_table() -> None:
     start = text.index("7. **文件体量阈值处置")
     end = text.index("8. **新增 L3 流程模块接入清单", start)
     assert not re.findall(r"\|\s*`[^`]+\.py`\s*\|\s*\d+\s*\|", text[start:end])
+
+
+def test_layer_ranks_keys_appear_in_rule_text() -> None:
+    """Every ``_LAYER_RANKS`` key is named in the rule text (arch-review P1-2).
+
+    ``session_snapshot.py`` was registered in the guard tables in December
+    2026 yet appeared zero times in the 900-line rule -- the exact
+    "guard registered, rule silent" one-way drift the repo already fixed
+    once for ``file_manager_flows.py``.  A new layer-rank key without a
+    rule-text presence now fails here, which ends that drift class.
+    """
+    text = RULES.read_text(encoding="utf-8")
+    missing = [key for key, _ in _LAYER_RANKS if key not in text]
+    assert missing == [], f"layer-rank keys absent from architecture-boundaries.md: {missing}"
+
+
+def test_rule_guard_table_covers_collected_cases() -> None:
+    """The rule-text guard table and the live tests stay in lockstep (P1-1).
+
+    The section 6 table is the human index of the enforcement surface; hand-
+    written counts drifted from reality six times before (49 vs 51, 6/7 vs 8,
+    31 vs 51).  Instead of re-deriving numbers, this guard compares the table
+    row names against the ``test_*`` functions actually collected from this
+    file (both directions) and pins the row numbering to be gap-free, so a
+    guard added without its rule row -- or a row without a guard -- fails.
+    """
+    text = RULES.read_text(encoding="utf-8")
+    start = text.index("## 六、防回归")
+    end = text.index("架构测试失败 = 阻塞合并", start)
+    rows = re.findall(r"\|\s*(\d+)\s*\|\s*`([A-Za-z_][\w]*)`\s*\|", text[start:end])
+    table_names = {name for _, name in rows}
+    table_ids = [int(num) for num, _ in rows]
+    live = {
+        item.name
+        for item in _parsed_tree(_SELF).body
+        if isinstance(item, ast.FunctionDef) and item.name.startswith("test_")
+    }
+    assert table_names == live, (
+        f"guards missing from the table: {sorted(live - table_names)} | "
+        f"table rows without a guard: {sorted(table_names - live)}"
+    )
+    assert table_ids == list(range(1, len(table_ids) + 1)), (
+        "guard-table numbering must be gap-free from 1"
+    )
 
 
 def test_pane_model_lives_in_l1_session() -> None:
@@ -1552,6 +1601,157 @@ def test_flow_modules_hold_no_app_handle() -> None:
             continue
         lines = _self_app_accesses(path)
         assert lines == [], (path, lines)
+
+
+#: Bare ``run_worker(...)`` call sites frozen on 2026-12-20 (arch-review
+#: P0-1, ``test_worker_spawns_go_through_the_gated_spawn``).  The teardown
+#: gate (``YateApp.run_worker`` override) only sees workers started through
+#: the injected ``spawn=app.run_worker`` verb; every widget- or command-level
+#: ``self.run_worker(...)`` bypasses it.  New sites are forbidden: converge
+#: onto the injected spawn verb instead.  Repayment targets for the legacy
+#: widget-level entries (first convergence batch named by the 2026-12-16
+#: smoke review): ``manual.py``, ``palette.py``, ``find_replace.py``,
+#: ``terminal.py``, ``highlighting.py``, ``file_manager/screen.py``.
+#: ``app.py`` is the L4 gate owner itself (its override calls
+#: ``super().run_worker`` once to reach Textual).
+WORKER_SPAWN_LEGACY_SITES: dict[str, int] = {
+    "app.py": 1,
+    "commands.py": 1,
+    "editor.py": 1,
+    "editor_components/file_manager/screen.py": 1,
+    "editor_components/find_replace.py": 2,
+    "editor_components/highlighting.py": 1,
+    "editor_components/manual.py": 4,
+    "editor_components/palette.py": 2,
+    "editor_components/terminal.py": 1,
+}
+
+
+def _bare_run_worker_calls(path: Path) -> int:
+    """Count ``.run_worker(...)`` *calls* in one module.
+
+    Passing the method as an injected verb (``spawn=ed.app.run_worker`` in
+    ``editor_compose.py``) is an attribute reference, not a call, so it is
+    naturally excluded -- those sites are the gated path.
+    """
+    tree = _parsed_tree(path)
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "run_worker"
+    )
+
+
+def test_worker_spawns_go_through_the_gated_spawn() -> None:
+    """Every ``run_worker`` call site is registered (arch-review P0-1).
+
+    The teardown-window spawn gate is selective today: injected ``spawn=``
+    callers pass through it, widget-level ``self.run_worker`` calls do not.
+    The same defect class has recurred five times since 2026-09-23, so the
+    invariant is now enforced: a bare call site may only exist where this
+    registry says so, and the registry is checked both ways (unknown file or
+    drifted count fails).  Convergence onto the injected ``spawn`` verb
+    shrinks the registry in the same change that removes the calls.
+    """
+    found: dict[str, int] = {}
+    for path in YATE.rglob("*.py"):
+        count = _bare_run_worker_calls(path)
+        if count:
+            key = path.relative_to(YATE).as_posix()
+            found[key] = count
+    assert found == WORKER_SPAWN_LEGACY_SITES, (
+        f"bare run_worker sites drifted from the frozen registry: "
+        f"new={ {k: v for k, v in found.items() if WORKER_SPAWN_LEGACY_SITES.get(k) != v} } "
+        f"dead={sorted(set(WORKER_SPAWN_LEGACY_SITES) - set(found))}"
+    )
+
+
+#: Component ids the shell CSS references (R9).  ``app.tcss`` is the shell
+#: stylesheet; every ``#id`` selector in it must be attached by the shell
+#: composition layer itself, so renaming an id without syncing the CSS (or
+#: editing the CSS without the composer) fails the build.
+R9_SHELL_CSS: str = "app.tcss"
+R9_SHELL_COMPOSERS: tuple[str, ...] = ("editor.py", "editor_compose.py", "app.py")
+
+
+def _ids_in_source(text: str) -> set[str]:
+    """Collect ``id="..."`` / ``id='...'`` widget-id literals from source."""
+    return set(re.findall(r'id="([A-Za-z][\w-]*)"', text)) | set(
+        re.findall(r"id='([A-Za-z][\w-]*)'", text)
+    )
+
+
+def _tcss_ids(name: str) -> set[str]:
+    """Collect ``#id`` selectors from one ``yate/resources`` stylesheet."""
+    return set(re.findall(r"#([A-Za-z][\w-]*)", (YATE / "resources" / name).read_text(encoding="utf-8")))
+
+
+def test_r9_widget_ids_and_tcss_are_in_sync() -> None:
+    """Shell CSS ids are attached by the shell composers; tcss ids resolve.
+
+    Two-direction drift guard for R9 (arch-review P0-2 -- the rule already
+    produced one real contradiction, the stale ``#file-manager-head`` entry):
+
+    1. every ``#id`` selector in the shell stylesheet ``app.tcss`` must be
+       attached by ``editor.py`` / ``editor_compose.py`` / ``app.py``;
+    2. every ``#id`` selector in any component stylesheet must be attached
+       somewhere in ``yate/`` -- a selector no Python code creates is dead
+       styling and fails here.
+
+    Both checks are subset checks on purpose: stylesheets legitimately use
+    tag/class/pseudo selectors this guard does not parse.
+    """
+    shell_ids: set[str] = set()
+    for name in R9_SHELL_COMPOSERS:
+        shell_ids |= _ids_in_source((YATE / name).read_text(encoding="utf-8"))
+    orphan_shell = _tcss_ids(R9_SHELL_CSS) - shell_ids
+    assert not orphan_shell, f"{R9_SHELL_CSS} references ids the shell never attaches: {sorted(orphan_shell)}"
+
+    defined: set[str] = set()
+    for path in YATE.rglob("*.py"):
+        defined |= _ids_in_source(path.read_text(encoding="utf-8"))
+    for css in sorted((YATE / "resources").glob("*.tcss")):
+        if css.name == R9_SHELL_CSS:
+            continue
+        orphan = _tcss_ids(css.name) - defined
+        assert not orphan, f"{css.name} references ids no widget attaches: {sorted(orphan)}"
+
+
+def test_key_dispatch_stops_after_handling() -> None:
+    """``EditorView.on_key`` stops the event so keys dispatch once (R10).
+
+    The view is the end of the keyboard line: it forwards to the dispatcher
+    and then stops the event whether or not the key was consumed, so an
+    unconsumed key never bubbles up to the shell for a second dispatch.
+    AST form follows ``test_support_mouse_gate_lives_in_app_on_event``:
+    locate ``EditorView.on_key`` in ``view.py`` and require both the
+    ``event.stop()`` and the ``event.prevent_default()`` calls in its body.
+    """
+    tree = _parsed_tree(YATE / "editor_components" / "view.py")
+    method: ast.FunctionDef | ast.AsyncFunctionDef | None = None
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.ClassDef)
+            and node.name == "EditorView"
+        ):
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == "on_key":
+                    method = item
+        if method is not None:
+            break
+    assert method is not None, "EditorView.on_key not found in view.py"
+    called: set[str] = set()
+    for node in ast.walk(method):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and isinstance(node.func.value, ast.Name)
+            and node.func.value.id == "event"
+        ):
+            called.add(node.func.attr)
+    assert {"stop", "prevent_default"} <= called, f"on_key must stop + prevent_default, found {sorted(called)}"
 
 
 #: Constructor parameter budget for flow classes (audit IL3XKW M1): the
@@ -2493,3 +2693,87 @@ def test_any_registry_has_no_dead_entries() -> None:
     """
     dead = set(ANY_REGISTRY) - _all_any_annotation_keys()
     assert dead == set(), sorted(dead)
+
+
+#: Frozen ``# type: ignore`` registrations (arch-review P1-5).  The CI lint
+#: job pins ``--pythonplatform Windows`` (typeshed gates Win32 stubs by the
+#: analysis platform, pipeline #145), so the POSIX branch of ``pty_proc.py``
+#: is genuinely unresolvable and the ctypes ``WinDLL`` handle is invisible
+#: to the analyzer.  Section 3.3 bans both ``Any`` and ``# type: ignore``;
+#: ``Any`` has ``ANY_REGISTRY`` and so must the suppression form, or the
+#: ban only binds people who remember to check the rule text.  Keys are
+#: ``<relative path>#<error code>``; values are non-empty English reasons.
+TYPE_IGNORE_REGISTRY: dict[str, str] = {
+    "editor_term/pty_proc.py#import-not-found": (
+        "pyright analyzes as Windows (CI pins --pythonplatform Windows): "
+        "fcntl/pty/signal/struct/termios of the POSIX branch are import-not-found"
+    ),
+    "editor_term/pty_proc.py#attr-defined": (
+        "pyright analyzes as Windows: ctypes.WinDLL / ctypes.get_last_error "
+        "are invisible to the analyzer on the POSIX analysis platform"
+    ),
+}
+
+
+def _type_ignore_sites() -> set[tuple[str, str]]:
+    """``<relative path>#<code>`` pairs of every ``# type: ignore[...]``.
+
+    Bare ``# type: ignore`` (no code) counts as its own pseudo-code so the
+    untargeted form cannot sneak past the registry either.
+    """
+    hits: set[tuple[str, str]] = set()
+    for path in YATE.rglob("*.py"):
+        if "__pycache__" in path.parts:
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "# type: ignore" not in line:
+                continue
+            code = "bare"
+            match = re.search(r"# type: ignore\[([\w,\-\s]+)\]", line)
+            if match:
+                code = match.group(1).strip()
+            hits.add((path.relative_to(YATE).as_posix(), code))
+    return hits
+
+
+def test_type_ignores_are_registered() -> None:
+    """Every ``# type: ignore`` in ``yate/`` lands in ``TYPE_IGNORE_REGISTRY``.
+
+    Section 3.3 bans suppressions exactly like ``Any``; this guard plus its
+    reverse twin give the ban an enforcement surface instead of relying on
+    reviewers remembering the rule text (arch-review P1-5).
+    """
+    hits = _type_ignore_sites()
+    registered = {tuple(key.split("#", 1)) for key in TYPE_IGNORE_REGISTRY}
+    assert hits <= registered, sorted(hits - registered)
+
+
+def test_type_ignore_registry_has_no_dead_entries() -> None:
+    """Every ``TYPE_IGNORE_REGISTRY`` entry still matches a live suppression.
+
+    A stale entry would claim a suppression exists where the code moved on;
+    the registry must stay in lockstep with the surviving ignores.
+    """
+    registered = {tuple(key.split("#", 1)) for key in TYPE_IGNORE_REGISTRY}
+    dead = registered - _type_ignore_sites()
+    assert dead == set(), sorted(dead)
+
+
+def test_ts_and_dev_grammar_groups_match() -> None:
+    """``dev`` and ``ts`` extras declare the identical tree-sitter set (E5).
+
+    The 25-line grammar list used to be duplicated in pyproject.toml with
+    only a ``keep in sync`` comment holding the two copies together -- the
+    two-place-sync pattern the rule text elsewhere outlaws.  A grammar added
+    to one group but not the other fails here.
+    """
+    import tomllib
+
+    data = tomllib.loads((PROJECT / "pyproject.toml").read_text(encoding="utf-8"))
+    optional = data["project"]["optional-dependencies"]
+
+    def grammar_specs(group: str) -> set[str]:
+        return {dep for dep in optional[group] if dep.startswith("tree-sitter")}
+
+    dev, ts = grammar_specs("dev"), grammar_specs("ts")
+    assert dev == ts, f"dev-only: {sorted(dev - ts)} | ts-only: {sorted(ts - dev)}"

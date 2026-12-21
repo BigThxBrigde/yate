@@ -125,7 +125,8 @@ tools: Glob, Grep, Read, Edit, Write, Bash
 
 ## 上下文管理（context 压缩）
 
-- 持续关注 context 占用，**超过 75% 立即压缩**，宁早勿满：
+- 持续关注 context 占用，**达到 90% 才压缩**（与 `task-orchestration.md` §四 同一阈值，
+  arch-review P2-6 收口，不再各自定 75%）：
   1. 先落盘进度——已完成的调研结论（文件:行号级事实）、已写好的方案段落、
      未完成事项与下一步，写入 `.trae/documents/**` 方案文档，
      确保压缩后可无损续作；

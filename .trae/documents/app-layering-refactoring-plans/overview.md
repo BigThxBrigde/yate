@@ -181,8 +181,9 @@ L0 叶子   editor_core / editor_lsp / editor_syntax / editor_term / services / 
 断言 `app.py` 含 `populate(self.editor.actions, self.editor)` /
 `register_commands(self.editor.commands, self.editor)`，且 `actions.py` / `commands.py` 只被 `app.py` 导入。
 
-> **R8 / R9 / R10 仍无自动守护**（R8 仅被 R2 的协议守卫间接覆盖）：依赖代码评审与
-> [Plan F](app-layering-refactoring-gate-docs-plan-f.md) 冒烟清单。
+> **R8 / R9 / R10 守护现状**：R8 由 R2 的 `test_no_new_protocols` 覆盖（规则正文
+> 已注记）；R9 / R10 已于 2026-12-20 落守卫 `test_r9_widget_ids_and_tcss_are_in_sync`
+> / `test_key_dispatch_stops_after_handling`（`tests/test_architecture.py`）。
 
 ---
 
