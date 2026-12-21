@@ -22,8 +22,8 @@ Link resolution rules (deterministic, documented):
   references are repository-root relative by convention (doc-conventions
   section 5 bans that form) and resolve from the repo root.
 - Anchors (``#...``) and GitHub-style ``:NN`` / ``:NN-NN`` line suffixes
-  are stripped before resolution; external URL schemes and pure anchors
-  are skipped.
+  (comma-chained segments included) are stripped before resolution;
+  external URL schemes and pure anchors are skipped.
 - Inline-code spans containing whitespace, ``*`` / ``?`` globs or
   ``<placeholder>`` angle brackets are commands, glob patterns or naming
   templates, not links.
@@ -72,8 +72,9 @@ REGISTRY_ROW_RE = re.compile(
     r"^\|\s*\d+\s*\|\s*\[`[^`]+`\]\(([^)\s]+)[^)]*\)", re.MULTILINE
 )
 
-#: Trailing GitHub-style line anchors: ``py:106``, ``py:12-19,33-40``.
-LINE_SUFFIX_RE = re.compile(r"(?::\d+(?:-\d+)?)+$")
+#: Trailing GitHub-style line anchors: ``py:106``, ``py:12-19``,
+#: ``py:12-19,33-40`` (comma-chained segments after the first colon form).
+LINE_SUFFIX_RE = re.compile(r"(?::\d+(?:-\d+)?)+(?:,\d+(?:-\d+)?)*$")
 
 #: URL schemes that are never filesystem-relative.
 EXTERNAL_SCHEMES = ("http://", "https://", "mailto:", "file://")
@@ -200,7 +201,10 @@ def resolve_target(base_dir: Path, repo_root: Path, target: str) -> Path:
     stripped = stripped.rstrip("/")
     if not stripped:
         return base_dir
-    if stripped.startswith(".trae"):
+    # ``.trae``-prefixed references are repository-root relative; anchor the
+    # check on the path segment so a hypothetical sibling like ``.trae-x``
+    # still resolves relative to the document.
+    if stripped == ".trae" or stripped.startswith(".trae/"):
         return repo_root / stripped
     return base_dir / stripped
 
