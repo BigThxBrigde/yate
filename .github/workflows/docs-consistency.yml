@@ -18,9 +18,9 @@
 # (no paths filter) -- it stays as-is: it is the post-merge backstop.
 #
 # Reproduce locally:
-#   python -m pip install -e .
-#   python -m pytest tests/test_architecture.py -q
-#   python -m tools.docs.index --check
+#   python -m pip install -e ".[dev]"
+#   python -m pytest tests/test_architecture.py tests/test_docs_index.py -q
+#   python -m tools.docs.index
 
 name: yate-docs-consistency
 
@@ -56,12 +56,13 @@ jobs:
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
 
-      - name: Install package (runtime deps only)
-        # The guard suite imports a few yate modules (facade / keymaps /
-        # devtools bridge) through importlib, so the runtime dependencies are
-        # needed; the dev extra (tree-sitter grammars, xdist) is not -- the
-        # guarded source files are scanned, not executed.
-        run: python -m pip install -e .
+      - name: Install package and dependencies
+        # The guard suite *runs* under pytest (declared in the dev extra), and
+        # setup-python does not preinstall pytest on a clean runner.  Install
+        # the full dev extra -- same as the main test.yml -- so the job does
+        # not fail at its first step; the guard files are scanned, not executed,
+        # but pytest itself must be importable.
+        run: python -m pip install -e ".[dev]"
 
       - name: Architecture guard suite
         env:

@@ -18,6 +18,9 @@ from typing import cast
 PROJECT_ROOT: Path = Path(__file__).resolve().parent.parent
 PYPROJECT: Path = PROJECT_ROOT / "pyproject.toml"
 WORKFLOW: Path = PROJECT_ROOT / ".github" / "workflows" / "test.yml"
+#: The docs-only consistency workflow: a third CI front that runs the guard
+#: suite on ``.trae/**`` changes (arch-review C1 / P0-3).
+DOCS_WORKFLOW: Path = PROJECT_ROOT / ".github" / "workflows" / "docs-consistency.yml"
 #: The Gitee pipeline: a second CI front with its own copy of the commands.
 GITEE_WORKFLOW: Path = PROJECT_ROOT / ".workflow" / "test.yml"
 SMOKE_PACKAGE: Path = PROJECT_ROOT / "tools" / "smoke_test"
@@ -156,3 +159,27 @@ def test_ci_workflow_runs_the_ui_smoke_suite() -> None:
         )
     )
     assert in_run_step, "tools.smoke_test appears in comments only, not in a run step"
+
+
+def test_docs_consistency_workflow_installs_pytest() -> None:
+    """The docs-only CI job must install pytest before running the guard suite.
+
+    ``docs-consistency.yml`` runs ``python -m pytest`` but used to install only
+    ``-e .`` (runtime deps: textual + pyperclip).  pytest lives in the ``dev``
+    extra and ``setup-python`` does not preinstall it, so the job failed at its
+    first step on a clean runner (pr-review 2026-12-21 BLOCKER).  Assert the
+    install step carries ``[dev]`` -- the same requirement as the main workflow
+    -- so a future "runtime deps only" optimization cannot silently disable the
+    entire docs-change validation line again.
+    """
+    assert DOCS_WORKFLOW.is_file(), "docs-consistency workflow is gone"
+    lines = DOCS_WORKFLOW.read_text(encoding="utf-8").splitlines()
+    install_lines = [
+        line for line in lines
+        if "pip install" in line and "pip install --upgrade pip" not in line
+    ]
+    assert install_lines, "no package install step found in docs-consistency.yml"
+    assert any(".[dev]" in line for line in install_lines), (
+        "docs-consistency.yml must install the dev extra (pytest is not a "
+        "runtime dependency): use `python -m pip install -e \".[dev]\"`"
+    )
