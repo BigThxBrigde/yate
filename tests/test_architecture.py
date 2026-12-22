@@ -281,10 +281,10 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
     ),
     "flows/completion_flows.py": (
         "by design the completion UI orchestrator, but repay partially: "
-        "buffer_completions is a pure text helper that moves to L0/L1, and "
-        "popup/view handles become injected verbs in a follow-up wave "
-        "(plan-h landed without touching this key); the stale theme "
-        "allowance was dropped in the 2026-12-20 pr-review fix wave"
+        "buffer_completions and the row-word cache moved to L0 "
+        "yate.editor_core.completion (2026-12-22); the remaining "
+        "CompletionPopup/EditorView handles become injected verbs in a "
+        "follow-up wave (plan-h landed without touching this key)"
     ),
     "flows/hover_flows.py": (
         "repay with plan-h-style verb seams (follow-up wave, not yet "

@@ -19,7 +19,8 @@ from yate.editor_core.buffer import TextBuffer
 from yate.editor_lsp.manager import LspManager
 from yate.editor_lsp.client import Completion
 from yate.editor_components.commandline import PromptBar
-from yate.editor_components.completion import CompletionPopup, buffer_completions
+from yate.editor_core.completion import buffer_completions
+from yate.editor_components.completion import CompletionPopup
 from yate.editor_components.panes import PaneManager
 from yate.editor_components.view import EditorView
 from yate.flows import SpawnFn, StateQuery, arm_debounce, cancel_debounce
