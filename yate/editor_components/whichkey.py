@@ -33,24 +33,16 @@ Ownership notes:
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 
 from rich.text import Text
 from textual.containers import Vertical
 from textual.widget import Widget
 from textual.widgets import Static
 
+from yate.keymaps.base import ChordEntry
 from yate.paths import load_tcss
 
 from yate.editor_components import theme
-
-
-#: One row of the which-key grid: a display key label and its description.
-@dataclass(frozen=True)
-class ChordEntry:
-    key: str  # display label, e.g. "dd" or "<ctrl-d>"
-    desc: str  # short description
-    category: str = ""  # group header in pinned-sheet mode
 
 
 #: Maximum rendered rows before the overflow hint line kicks in.

@@ -643,7 +643,8 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         keymaps=ed.keymaps,
         window_pending=lambda: ed.window_flows.window_pending,
         window_chord_hints=ed.window_flows.window_chord_hints,  # IKQ3IT
-        panel=ed.which_key_panel,
+        panel_show=ed.which_key_panel.show_entries,
+        panel_clear=ed.which_key_panel.clear,
         message=ed.message,
         which_key_enabled=lambda: ed.config.which_key,
         which_key_auto_enabled=lambda: ed.config.which_key_auto,

@@ -262,10 +262,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.commandline",
         "yate.editor_components.panes",
     },
-    "flows/whichkey_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.whichkey",
-    },
     "flows/file_manager_flows.py": {
         "yate.editor_components.commandline",
         "yate.editor_components.explorer",
@@ -332,11 +328,6 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "scheduled): PromptBar/PaneManager are annotation-only "
         "injected collaborators; the prompt verbs already flow through "
         "editor.py, so the widget imports can be dropped"
-    ),
-    "flows/whichkey_flows.py": (
-        "repay by relocating ChordEntry (a pure display-row dataclass) out "
-        "of the widget package to L1 and injecting the panel update as a "
-        "verb; the whichkey import then disappears"
     ),
     "flows/file_manager_flows.py": (
         "repay by moving FileManagerScreen construction behind an injected "
