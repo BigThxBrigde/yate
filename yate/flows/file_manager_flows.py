@@ -16,8 +16,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 from yate.config import YateConfig
-from yate.editor_components.commandline import PromptBar
-from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.file_manager.screen import FileManagerScreen
 from yate.flows import (
     MessageFn,
@@ -34,6 +32,13 @@ from yate.session import EditorSession
 
 log = tracing.get_logger(__name__)
 
+#: ``explorer_refresh()`` -- repaint the explorer tree (R11 repayment verb:
+#: the flow only ever refreshed it; the tree stays with the editor).
+type ExplorerRefreshFn = Callable[[], None]
+
+#: ``prompt_idle()`` -- reset the prompt bar to idle (R11 repayment verb).
+type PromptIdleFn = Callable[[], None]
+
 
 class FileManagerFlows:
     """Opens the file manager and orchestrates the workspace switch."""
@@ -44,9 +49,9 @@ class FileManagerFlows:
         stack: ScreenStackUi,
         session: EditorSession,
         workspace: Workspace,
-        explorer_tree: ExplorerTree,
+        explorer_refresh: ExplorerRefreshFn,
         documents: DocumentFlows,
-        prompt_bar: PromptBar,
+        prompt_idle: PromptIdleFn,
         message: MessageFn,
         report: MessageFn,
         refresh_ui: Callable[[], None],
@@ -64,9 +69,11 @@ class FileManagerFlows:
         self._pop_screen = stack.pop
         self._session = session
         self._workspace = workspace
-        self._explorer_tree = explorer_tree
+        # Explorer / prompt verbs injected by the shell (R11 repayment):
+        # the flow only ever refreshed the tree and idled the bar.
+        self._explorer_refresh = explorer_refresh
         self._documents = documents
-        self._prompt_bar = prompt_bar
+        self._prompt_idle = prompt_idle
         self._message = message
         self._report = report
         self._refresh_ui = refresh_ui
@@ -100,7 +107,7 @@ class FileManagerFlows:
         """Open the file manager as a modal overlay over the editor."""
         if not self._mounted():
             return
-        self._prompt_bar.idle()
+        self._prompt_idle()
         self._push_screen(
             self._build_screen(
                 fullscreen=False, initial_dir=None, close=self._pop_screen_call
@@ -134,7 +141,7 @@ class FileManagerFlows:
             close: Callable[[], None] = self._pop_screen_call
         else:
             close = self._exit_app
-        self._prompt_bar.idle()
+        self._prompt_idle()
         self._push_screen(
             self._build_screen(fullscreen=True, initial_dir=initial_dir, close=close)
         )
@@ -178,7 +185,7 @@ class FileManagerFlows:
         listing the stale name (explorer.py ``submit_rename``).
         """
         self._session.retarget(old, new)
-        self._explorer_tree.refresh_tree()
+        self._explorer_refresh()
 
     def _on_deleted(self, path: Path) -> None:
         """Keep tabs and the file tree in sync after a delete (M2).
@@ -188,7 +195,7 @@ class FileManagerFlows:
         (explorer.py ``submit_delete`` precedent).
         """
         self._session.close_under(path)
-        self._explorer_tree.refresh_tree()
+        self._explorer_refresh()
 
     def _on_show_hidden_changed(self, value: bool) -> None:
         """Refresh the file tree after the hidden-files toggle (m5).
@@ -197,7 +204,7 @@ class FileManagerFlows:
         explorer; *value* is the new state, the tree just needs a reload
         to drop or pick up hidden entries.
         """
-        self._explorer_tree.refresh_tree()
+        self._explorer_refresh()
 
     def _pop_screen_call(self) -> None:
         """Call the injected pop verb, dropping its awaitable result."""

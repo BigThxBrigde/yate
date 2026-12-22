@@ -258,8 +258,7 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.panes",
     },
     "flows/file_manager_flows.py": {
-        "yate.editor_components.commandline",
-        "yate.editor_components.explorer",
+        "yate.editor_components",
         "yate.editor_components.file_manager.screen",
     },
 }
@@ -299,9 +298,12 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "verbs editor.py owns and drop the three widget imports"
     ),
     "flows/mouse_flows.py": (
-        "repay by relocating LEFT_BUTTON (a plain button-number constant) to "
-        "L0 keyproto and typing the view parameter through the injected "
-        "seam, dropping the view import"
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): the flow makes real buffer-cursor and hit-test calls "
+        "on the view, so the annotation is not the coupling; the "
+        "LEFT_BUTTON-to-keyproto relocation was re-assessed and dropped "
+        "(the constant describes Textual mouse-button indexing, keyproto "
+        "owns the key-chord model)"
     ),
     "flows/overlay_flows.py": (
         "by design: this flow IS the overlay UI orchestrator (screens are "
@@ -320,9 +322,11 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "editor.py, so the widget imports can be dropped"
     ),
     "flows/file_manager_flows.py": (
-        "repay by moving FileManagerScreen construction behind an injected "
-        "factory verb and typing the explorer/prompt handles as callables; "
-        "orchestration stays, the widget imports go"
+        "partially repaid 2026-12-22: explorer / prompt handles became "
+        "injected verbs (refresh_tree / idle); the remaining screen "
+        "coupling is real -- the flow constructs, retains and repaints the "
+        "screen (git colors) -- so it stays frozen until a follow-up wave "
+        "splits screen ownership"
     ),
 }
 

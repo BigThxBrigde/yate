@@ -18,8 +18,6 @@ from typing import cast
 from textual.screen import Screen
 
 from yate.config import YateConfig
-from yate.editor_components.commandline import PromptBar
-from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.file_manager.screen import FileManagerScreen
 from yate.flows import ScreenStackUi
 from yate.flows.document_flows import DocumentFlows
@@ -144,9 +142,9 @@ class _FlowsFixture:
             ),
             session=cast(EditorSession, self.session),
             workspace=cast(Workspace, self.workspace),
-            explorer_tree=cast(ExplorerTree, self.explorer),
+            explorer_refresh=self.explorer.refresh_tree,
             documents=cast(DocumentFlows, self.documents),
-            prompt_bar=cast(PromptBar, self.prompt),
+            prompt_idle=self.prompt.idle,
             message=lambda text, kind: self.messages.append((text, kind)),
             report=lambda text, kind: self.messages.append((text, kind)),
             refresh_ui=lambda: self.refresh_calls.append(1),
