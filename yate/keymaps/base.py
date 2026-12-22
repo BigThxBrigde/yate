@@ -41,6 +41,7 @@ class ChordEntry:
     desc: str  # short description
     category: str = ""  # group header in pinned-sheet mode
 
+
 #: What a direct (name-less) binding calls: the action body itself, handed the
 #: :class:`ActionContext`.  A PEP 695 alias is lazily evaluated, so it may
 #: precede the class it names.

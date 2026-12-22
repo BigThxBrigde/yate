@@ -27,6 +27,7 @@ from yate.editor_core.buffer import TextBuffer
 from yate.editor_core.chunked import ChunkedFallback, ChunkedTextFile
 from yate.editor_core.document import Document
 from yate.flows.chunked_flows import ChunkedFlows
+from yate.session import Leaf
 
 
 def _write(path: Path, text: str) -> Path:
@@ -241,6 +242,46 @@ def test_chunked_flows_ensure_row_fills_requested_chunk(tmp_path: Path) -> None:
     # already-loaded rows are a cheap no-op
     flows.ensure_row(doc, last_row)
     assert doc.buffer.line(last_row) == "line 399"
+
+
+def test_ensure_row_for_leaf_guard_branches(tmp_path: Path) -> None:
+    """The leaf-routing wrapper no-ops on unwired / missing leaves.
+
+    Direct coverage of the two guard branches (S-3, review 2026-12-22);
+    the wired happy path is covered by the real-app chunked view tests.
+    """
+    path = _write(tmp_path / "big.txt", _lines(40))
+    doc = Document.open_chunked(path, chunk_size=16)
+    chunked = cast(ChunkedTextFile, doc.chunked)
+    last_row = chunked.row_count() - 1
+
+    def _routed(leaf_for: Callable[[int], Leaf | None]) -> ChunkedFlows:
+        def _spawn(fn: Callable[..., object], **kwargs: object) -> object:
+            return _run_inline(fn)
+
+        flows = ChunkedFlows(
+            ensure_view_refresh=lambda: None,
+            message=lambda text, kind="info": None,
+            spawn=cast(Callable[..., Worker[object]], _spawn),
+            active_doc=lambda: doc,
+            mounted=lambda: True,
+            leaf_for=leaf_for,
+        )
+        flows.attach(doc)
+        return flows
+
+    # unwired pane registry (``leaf_for=None``, the test seam): no-op
+    unwired = _routed(lambda _leaf_id: None)
+    unwired.ensure_row_for_leaf(0, last_row)
+    assert not doc.buffer.rows_loaded(last_row, 1)
+
+    # wired registry reporting a leaf that has left the tree: no-op
+    def _missing_leaf(_leaf_id: int) -> Leaf | None:
+        return None
+
+    missing = _routed(_missing_leaf)
+    missing.ensure_row_for_leaf(3, last_row)
+    assert not doc.buffer.rows_loaded(last_row, 1)
 
 
 def test_ensure_row_fills_only_the_owning_chunk(tmp_path: Path) -> None:

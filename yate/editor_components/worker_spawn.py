@@ -26,6 +26,8 @@ with ``functools.partial(gated_widget_spawn, app)`` (constructor
 injection, R3/R8 -- components never reach for the App themselves).
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable
 
 from textual.widget import Widget
