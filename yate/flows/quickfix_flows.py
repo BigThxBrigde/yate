@@ -13,15 +13,20 @@ switches -- the editor owns the widget, no App handle is held here
 from __future__ import annotations
 
 from collections.abc import Callable
+from pathlib import Path
 
-from yate.editor_components.find_replace import RevealFn
-from yate.editor_components.quickfix_panel import QuickFixPanel
 from yate.editor_core.project_search import FileMatch
 from yate.flows import MessageFn
 from yate.logs import tracing
 from yate.session import EditorSession, QuickFixEntry, QuickFixList
 
 log = tracing.get_logger(__name__)
+
+#: Reveal callback: focus (path, row, col) after the document opens.
+#: Returns ``True`` on success; ``False`` when the target could not be
+#: opened.  The flows-package home of the alias (R11 repayment): the
+#: widget package keeps its own identical spelling for the screen ctor.
+type RevealFn = Callable[[Path, int, int], bool]
 
 # ``show()`` / ``hide()`` -- the docked panel display switches (R13: the
 # editor owns the widget and only flips ``display``; no styling here).
@@ -41,7 +46,7 @@ class QuickFixFlows:
     def __init__(
         self,
         session: EditorSession,
-        panel: QuickFixPanel,
+        panel_repaint: Callable[[], None],
         *,
         entries: QuickFixList,
         reveal: RevealFn,
@@ -51,11 +56,13 @@ class QuickFixFlows:
         refresh: Callable[[], None],
     ) -> None:
         self._session = session
-        self._panel = panel
-        # The panel shares this same instance (single source of truth);
-        # it is built before the flow because the panel callbacks resolve
-        # the flow lazily, so the list is created by the assembly factory
-        # and handed to both.
+        # The panel repaint verb, injected by the shell (R11 repayment: the
+        # flow holds no widget handle; the single repaint call was the only
+        # widget touch).  The panel shares this same list instance (single
+        # source of truth); it is built before the flow because the panel
+        # callbacks resolve the flow lazily, so the list is created by the
+        # assembly factory and handed to both.
+        self._panel_repaint = panel_repaint
         self._list = entries
         self._reveal = reveal
         self._show = show
@@ -187,4 +194,4 @@ class QuickFixFlows:
 
     def _repaint(self) -> None:
         """Repaint the panel body from the current result set."""
-        self._panel.repaint()
+        self._panel_repaint()

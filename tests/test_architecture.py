@@ -271,13 +271,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.explorer",
         "yate.editor_components.file_manager.screen",
     },
-    # quickfix-nav wave-c: registered (R11) BEFORE the flow gained its
-    # editor_components import -- quickfix panel coupling is frozen up front.
-    "flows/quickfix_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.find_replace",
-        "yate.editor_components.quickfix_panel",
-    },
 }
 
 #: Repayment paths for every frozen UI-coupling key (R11 time-boxed
@@ -349,11 +342,6 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "repay by moving FileManagerScreen construction behind an injected "
         "factory verb and typing the explorer/prompt handles as callables; "
         "orchestration stays, the widget imports go"
-    ),
-    "flows/quickfix_flows.py": (
-        "repay by relocating the RevealFn type alias (a plain Callable, not "
-        "a widget) into the flows package and injecting the panel handle as "
-        "verbs; both editor_components imports then drop"
     ),
 }
 

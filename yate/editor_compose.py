@@ -443,7 +443,7 @@ def _build_pane_flows(ed: yate.editor.Editor) -> None:
     # this flow by name through late-bound adapters.
     ed.quickfix_flows = QuickFixFlows(
         ed.session,
-        ed.quickfix_panel,
+        ed.quickfix_panel.repaint,
         entries=ed.quickfix,
         reveal=ed.reveal_match,
         show=ed.show_quickfix,
