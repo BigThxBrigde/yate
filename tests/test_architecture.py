@@ -236,11 +236,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components",
         "yate.editor_components.view",
     },
-    "flows/shell_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.commandline",
-        "yate.editor_components.modals",
-    },
     "flows/overlay_flows.py": {
         "yate.editor_components",
         "yate.editor_components.commandline",
@@ -307,11 +302,6 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "repay by relocating LEFT_BUTTON (a plain button-number constant) to "
         "L0 keyproto and typing the view parameter through the injected "
         "seam, dropping the view import"
-    ),
-    "flows/shell_flows.py": (
-        "repay by moving OutputScreen construction behind an injected "
-        "screen-factory verb (the push_overlay seam already exists) and "
-        "typing the prompt handle as a callable; both imports then drop"
     ),
     "flows/overlay_flows.py": (
         "by design: this flow IS the overlay UI orchestrator (screens are "

@@ -31,6 +31,7 @@ from yate.editor_components.completion import CompletionPopup
 from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.hover_popup import HoverPopup
 from yate.editor_components.lsp_chooser import LspChooserScreen, LspRow
+from yate.editor_components.modals import OutputScreen
 from yate.editor_components.panes import PaneHost, PaneManager
 from yate.editor_components.quickfix_panel import QuickFixPanel
 from yate.editor_components.statusbar import StatusBar
@@ -586,11 +587,21 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         # (wave d); the overlay output screen is gone.
         set_quickfix=ed.quickfix_flows.set_results,
     )
+    def _activate_shell_prompt(on_submit: Callable[[str], None]) -> None:
+        # PromptBar.activate returns bool (False when unmounted); the verb
+        # is fire-and-forget, so the result is discarded here.
+        ed.prompt_bar.activate(
+            "shell", placeholder="shell command", on_submit=on_submit
+        )
+
     ed.shell = ShellFlows(
         spawn=ed.app.run_worker,
         session=ed.session,
         workspace=ed.workspace,
-        prompt=ed.prompt_bar,
+        prompt_active_mode=lambda: ed.prompt_bar.active_mode,
+        prompt_idle=ed.prompt_bar.idle,
+        prompt_activate_shell=_activate_shell_prompt,
+        output_screen=OutputScreen,
         message=ed.message,
         mounted=lambda: ed.mounted,
         focus_editor=ed.focus_editor,

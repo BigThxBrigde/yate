@@ -19,10 +19,9 @@ from typing import cast
 import pytest
 
 from yate.config import YateConfig
-from yate.editor_components.commandline import PromptBar
 from yate.flows import OverlayPusher, SpawnFn
 from yate.flows import shell_flows
-from yate.flows.shell_flows import ShellFlows
+from yate.flows.shell_flows import OutputScreenFactory, ShellFlows
 from yate.services.fonts import FontStatus
 from yate.services.shell import ShellResult
 from yate.services.workspace import Workspace
@@ -85,7 +84,10 @@ def _make_flows() -> tuple[
         spawn=cast(SpawnFn, spawn),
         session=session,
         workspace=Workspace(),
-        prompt=cast(PromptBar, prompt),
+        prompt_active_mode=lambda: prompt.active_mode,
+        prompt_idle=prompt.idle,
+        prompt_activate_shell=prompt.activate,
+        output_screen=cast(OutputScreenFactory, _output_screen_factory),
         message=lambda text, kind: messages.append((text, kind)),
         mounted=lambda: mounted_state["value"],
         focus_editor=lambda: None,
@@ -93,6 +95,11 @@ def _make_flows() -> tuple[
         push_overlay=cast(OverlayPusher, overlay),
     )
     return flows, spawn, prompt, overlay, messages, mounted_state
+
+
+def _output_screen_factory(title: str, output: str, returncode: int) -> object:
+    """Recording-friendly output-screen factory (mirrors OutputScreen)."""
+    return (title, output, returncode)
 
 
 def _fake_run_shell(command: str, cwd: Path | None = None) -> ShellResult:
