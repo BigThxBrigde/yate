@@ -232,11 +232,12 @@ flowchart TD
   机械替换会突破 #55 参数预算（每流程需 8–12 个动词 → 必须 `*Ui` 记录化重构），
   属重设计波次。它们带具体偿还路径 + "not yet scheduled" 明文标记，按用户排除条款
   维持登记；登记文本中的 "annotation-only" 失真随本次修正。
-- **可机械执行的 R11 键（本轮执行）**：mouse（LEFT_BUTTON 常量迁 L0 keyproto）、
-  whichkey（ChordEntry 数据类迁 L1）、quickfix（RevealFn 别名迁 flows 包）；
-  completion 按 "repay partially" 执行 `buffer_completions` 迁 L0/L1（键保留、
-  偿还文本更新）。shell / navigation / file_manager 三个键经用法核实后按同判据决定
-  执行或维持登记（逐项实证，见执行记录）。
+- **可机械执行的 R11 键（本轮执行）**：whichkey（ChordEntry 数据类迁 L1）、
+  quickfix（RevealFn 别名迁 flows 包）、shell（prompt 三动词 + OutputScreen
+  屏幕工厂）；completion 按 "repay partially" 执行 `buffer_completions` 迁 L0
+  （键保留、偿还文本更新）。mouse / file_manager / navigation 三个键经用法核实
+  后按同判据决定执行或维持登记（逐项实证，见 §8.4 执行记录——mouse 的
+  LEFT_BUTTON 迁移复判不成立，file_manager 为部分偿还）。
 - **维持不动**：overlay（by design 明文）、§七 W2/W4/W5 全部终态登记、B3/C6/E4/P2-3
   等既有裁定项。
 
@@ -264,3 +265,75 @@ flowchart TD
 
 逐项小步提交（每键/每组件一笔或一组）；每步 `pytest tests/test_architecture.py -q` 绿；
 收尾全量门禁 + code-review-expert 自动评审 + 回填本节。执行记录随提交登记在 §8.4。
+
+### 8.4 执行记录（2026-12-22 实测回填）
+
+#### W-R1 worker 偿还（提交 `c53b31c0`）
+
+- `yate/editor_components/worker_spawn.py`（新）：`gated_widget_spawn` +
+  `plain_widget_spawn`（unwired 回落）两个闭包，内层显式 `Widget.run_worker`
+  全参签名（**晚绑定**属性解析——测试类级 monkeypatch `run_worker` 的既有模式不受影响）；
+  `type WorkerSpawn` / `type WidgetSpawnFactory`（#26 PEP 695 形态）。
+- **偏离 1（gate 形态）**：§8.2 设计的 `gated_widget_spawn(app, widget)` 不可行——
+  L2 注解 `App[None]` 无 `is_shutting_down`（属性在 YateApp），且 R3 禁
+  editor_components import `yate.app`。改为 gate 注入 `Callable[[], bool]`：
+  shell 构造期把 `is_shutting_down` 查询方法绑定到 Editor
+  （`bind_shutdown_gate`，`bind_file_manager_exit` 先例），compose 注入
+  `ed.is_shutting_down`（规则 §四「状态查询 = Editor 语义 Callable」形态）。
+- **偏离 2（app.py 形态）**：`is_shutting_down` 落为**查询方法**而非 property
+  （§三.4 读/查询分离两者皆合规；方法形态才能被绑定为零参 Callable）。
+- **偏离 3（回落形态）**：组件注入参数 `make_spawn: WidgetSpawnFactory | None = None`，
+  缺省回落 `plain_widget_spawn`（无 App 即无拆除窗口可闸）——沿用 view.py
+  可选协作者的 headless-tests 模式，生产接线点（editor.py / editor_compose /
+  overlay_flows / file_manager_flows）全部显式注入，测试构造面零改动。
+- 六组件替换 11 处裸调用；`WORKER_SPAWN_LEGACY_SITES` 收缩为 4 键
+  （app.py / commands.py / editor.py 各 1 + worker_spawn.py 2——gated 与 plain
+  两个已登记闭包），登记注释与规则 §四、§六 #57 行同步改写。
+- 新测试 `tests/test_worker_spawn_gate.py`：① node 所有权（run_test 实测）；
+  ② shutdown 后 spawn 无任务（经真实 `on_unmount` 路径武装闸门，
+  `test_lsp_worker_teardown` 先例）；③ 守卫计数负向演练（裸调用 vs 动词引用）。
+- **editor.py M1.3 冻结处置**：新增接线触发行数增长 → 按「增长须先拆分」执行——
+  `Editor._ensure_chunked_row` 整体迁入属主 `ChunkedFlows.ensure_row_for_leaf`
+  （leaf 解析经新注入 `leaf_for` 回调，惰性解析 pane registry），editor.py 实测
+  回到冻结值 1016 行（`_ensure_chunked_row` 曾在迁移途中出现重复副本，已清理）。
+- 曾尝试 `make_view` 构造体迁 editor_compose（`_build_view` 工厂），被三面守卫
+  拦下后放弃：pyright `reportPrivateUsage`（`ed._*` 跨模块访问零先例）、
+  compose 单一入口守卫（精确 import 行钉死）、compose 800 行非豁免上限。
+  最终形态：make_view 内联保留 + chunked 迁移抵偿。
+
+#### W-R2 R11 机械偿还（逐键提交：quickfix `5d041abf` / whichkey `c337d421` /
+shell `6af4bf9f` / completion `3d3a511f` / file_manager+mouse `f42ae5a9`）
+
+- **quickfix_flows：全量偿还，键出名单**。`RevealFn` 别名在 flows 包获得自己的
+  PEP 695 定义（screen 保留同形定义，L2 不能反向 import flows）；唯一 widget 触点
+  `repaint()` → 注入 `panel_repaint` 动词。
+- **whichkey_flows：全量偿还，键出名单**。`ChordEntry` 迁 L1 `keymaps/base.py`
+  （纯展示行数据类，panel/flow 双侧改 import）；`panel` 手柄 → `panel_show` /
+  `panel_clear` 两动词（流内全部触点即 clear/show_entries 两种）；
+  `test_macro_whichkey` 构造参数钉子同步更新。
+- **shell_flows：全量偿还，键出名单**。`prompt` 手柄 → 三动词
+  （active_mode 查询 / idle / shell 模式 activate——compose 侧包一层丢弃
+  `activate` 的 bool 返回值）；`OutputScreen` 构造 → 注入屏幕工厂
+  （**类对象即工厂**，`Callable[[str, str, int], Screen[None]]`）。
+- **completion_flows：部分偿还，键保留**。`buffer_completions` + 逐行词缓存
+  （row_words / scan_row_words / clear_row_word_cache）+ 路径补全助手整体迁入
+  新 L0 模块 `yate/editor_core/completion.py`（纯文本机件零 widget 依赖；
+  popup 保留 MAX_VISIBLE 与 glyph 表）；`test_completion_popup` 改双模块导入。
+- **file_manager_flows：部分偿还，键保留**。explorer / prompt 手柄动词化
+  （refresh_tree / idle，冻结集 3 模块 → 1）；其余耦合为真实——流程构造、保留
+  并重绘屏幕（git colors），屏幕句柄保留是结构性的，维持登记。
+- **mouse_flows：零代码，登记文本修正**。§8.1 的 LEFT_BUTTON 迁 keyproto
+  复判不成立：该常量描述 Textual 鼠标键位序号，keyproto 只辖键弦模型；且流程对
+  view 有 17 处真实缓冲光标/命中测试调用，注解非耦合本体。按 window/hover/
+  lsp_sync/prompt 同判据维持登记（follow-up wave，not yet scheduled）。
+- 登记表现状：UI_FROZEN_FILES 12 键 → 8 键（-4），冻结边 44 → 34。
+
+#### W-R3 计划修正
+
+§七 W3 回填中「机械替换会引入回归 / 存量 14 处不强行清零」的论证与代码不符
+（见 §8.1 复判），本节为最终事实记录；§七原文保留不删（只读事实文档惯例），
+以此节为准。
+
+### 8.5 收尾门禁（并行口径，主代理亲跑）
+
+见文末「最终门禁」表（W-R4 执行后回填）。
