@@ -46,6 +46,11 @@ from yate.editor_components.preview import (
     load_preview_worker,
     preview_text,
 )
+from yate.editor_components.worker_spawn import (
+    WidgetSpawnFactory,
+    WorkerSpawn,
+    plain_widget_spawn,
+)
 
 #: maximum number of result rows rendered under the input
 MAX_VISIBLE: int = 12
@@ -166,6 +171,7 @@ class PaletteScreen(ModalScreen[None]):
         refresh: Callable[[], None],
         preview: FilePreviewConfig,
         recent: RecentFiles | None = None,
+        make_spawn: WidgetSpawnFactory | None = None,
         # Named screen params (mirrors textual.screen.Screen.__init__ as of
         # 8.2.8); construction sites pass only ``id=`` through here (plan R9).
         name: str | None = None,
@@ -194,6 +200,11 @@ class PaletteScreen(ModalScreen[None]):
         self.preview = preview
         self.recent = recent
         self.mode = mode  # "files" | "commands" | "recent"
+        # Teardown-gated widget spawn (worker_spawn.py); production wiring
+        # injects the app-scoped factory, headless tests keep the plain verb.
+        self._spawn: WorkerSpawn = (
+            plain_widget_spawn(self) if make_spawn is None else make_spawn(self)
+        )
         #: files-like modes share the file-entry pipeline (worker index,
         #: path payloads, file icons, preview pane); commands mode does not
         self._files_like: bool = self.mode in ("files", "recent")
@@ -557,7 +568,7 @@ class PaletteScreen(ModalScreen[None]):
                 self._render_preview(cached)
                 return
         self._show_loading()
-        self.run_worker(
+        self._spawn(
             # coroutine *function*: an eager coroutine would leak if
             # the worker never starts (closing pump)
             partial(self._load_preview_worker, path), group="palette-preview",
@@ -643,7 +654,7 @@ class PaletteScreen(ModalScreen[None]):
             self._render_results()
             if self.preview.enable:
                 self._update_preview()
-            self.run_worker(
+            self._spawn(
                 # coroutine *function*: an eager coroutine would leak if
                 # the worker never starts (closing pump)
                 self._index_files, group="palette-index",

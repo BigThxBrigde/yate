@@ -4,8 +4,8 @@ Extracted from :mod:`yate.editor_components.view` (big-module-split wave c): the
 mixin owns the ``_hl_*`` token cache, the trailing debounce window, the
 background tokenize worker and the synchronous edited-row resync.  It is
 combined into :class:`EditorView` (``EditorView(ScrollView, HighlightMixin)``),
-which supplies the ``doc`` property and the render-path consumers; this module
-imports nothing else from its package.
+which supplies the ``doc`` property and the render-path consumers; the only
+other package import is the gated spawn alias (``worker_spawn.WorkerSpawn``).
 """
 
 from __future__ import annotations
@@ -16,13 +16,13 @@ from typing import Self
 
 from textual.geometry import Region
 from textual.timer import Timer, TimerCallback
-from textual.worker import WorkType, Worker
 
 from yate.editor_core.document import Document
 from yate.editor_core.search import Match
 from yate.editor_syntax.engine import tokenize_document_with_states_incremental
 from yate.editor_syntax.engine import tokenize_line_sync
 from yate.editor_syntax.tokens import Token
+from yate.editor_components.worker_spawn import WorkerSpawn
 from yate.logs import tracing
 
 log = tracing.get_logger(__name__)
@@ -136,19 +136,12 @@ class HighlightMixin:
         """Arm a debounce timer on the host widget (mirrors ``set_timer``)."""
         raise NotImplementedError
 
-    def run_worker[ResultType](
-        self,
-        work: WorkType[ResultType],
-        name: str | None = "",
-        group: str = "default",
-        description: str = "",
-        exit_on_error: bool = True,
-        start: bool = True,
-        exclusive: bool = False,
-        thread: bool = False,
-    ) -> Worker[ResultType]:
-        """Start a worker on the host widget (mirrors ``DOMNode.run_worker``)."""
-        raise NotImplementedError
+    # The gated widget spawn, bound by the host at construction
+    # (``EditorView`` applies its injected ``WidgetSpawnFactory``; see
+    # ``worker_spawn.py``).  Replaces the former host-surface
+    # ``run_worker`` stub: tokenize passes go through the teardown gate
+    # now, the widget keeps worker ownership (node / group unchanged).
+    _spawn: WorkerSpawn
 
     def _init_highlight_state(self) -> None:
         """Initialize the token cache and search-match bucket fields."""
@@ -421,7 +414,7 @@ class HighlightMixin:
         # *function* is passed, not an eager coroutine: if the pump is
         # closing, the worker never starts and an eager coroutine would
         # leak ("was never awaited" RuntimeWarning).
-        self.run_worker(
+        self._spawn(
             self._highlight_later, group="highlight",
             exclusive=True, exit_on_error=False,
         )

@@ -13,11 +13,9 @@ from __future__ import annotations
 import ast
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import cast
 
 import pytest
 
-from yate.editor_components.whichkey import ChordEntry, WhichKeyPanel
 from yate.flows import StateQuery
 from yate.flows.whichkey_flows import WhichKeyFlows, WindowChordHintsFn
 from yate.flows.window_flows import (
@@ -26,6 +24,7 @@ from yate.flows.window_flows import (
     WINDOW_KEY_ALIASES,
     WINDOW_SECOND_KEYS,
 )
+from yate.keymaps.base import ChordEntry
 from yate.keymaps.registry import KeymapSet
 from yate.keymaps.vim import RESERVED_KEYS, VimKeymap
 from yate.keymaps.vsc import VscKeymap
@@ -69,7 +68,8 @@ def _make_flows(
         keymaps=keymaps,
         window_pending=window_pending,
         window_chord_hints=window_chord_hints,
-        panel=cast(WhichKeyPanel, panel),
+        panel_show=panel.show_entries,
+        panel_clear=panel.clear,
         message=lambda _text, _kind: None,
         which_key_enabled=which_key_enabled,
         which_key_auto_enabled=which_key_auto_enabled,

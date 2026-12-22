@@ -1,6 +1,10 @@
 # 全仓库多维度评审方案（full-repo-review-plan）
 
-> **状态**：🔄 评审阶段执行中 —— 2026-11-26（只读评审 + 记录落盘；**修复阶段待用户批准，批准前零代码改动**）
+> **状态**：✅ 全部闭环 —— 评审（2026-11-26）+ 修复（S1–S4 / G1–G13 / D-11，提交
+> `6dc894e3` / `c96bd5f8` / `e016f197`）+ 账本 21/21 销账；详见
+> [post-merge-followup-fixes-plan.md](post-merge-followup-fixes-plan.md) 与
+> [2026-11-30-post-merge-review.md](../reviews/2026-11-30-post-merge-review.md)。
+> 2026-12-22 回填终态（原「修复阶段待用户批准」为评审时点快照，已失效）。
 >
 > **任务 worktree**：`yate-full-repo-review`，分支 `feature/enh-full-repo-review`
 > （parent = `master` `b97a695c` = `origin/master`，`v0.2.18-268`）

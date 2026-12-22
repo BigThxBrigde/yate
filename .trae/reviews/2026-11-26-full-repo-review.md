@@ -358,6 +358,10 @@ Fix: 同步措辞；D9 与守卫范围二选一对齐。
 
 ## 四、Suggestions / Deferred
 
+> 2026-12-22 清零复核：`tools/lint_lua.py` CRLF 误报 trailing-space 已修复并补回归用例；
+> 其余均维持既有登记（裸 assert 属 #23 类既有裁定、性能项需 profiler、工具取舍项），
+> 逐项依据见 `../documents/open-issues-closure-plan.md` §七 W2。
+
 - `[SUGGESTION]` 冒烟场景中 26 处裸 `assert`（11 个文件）在 `python -O` 下被剥离；改 `Check`
   或显式 `raise`（先例 #23）。
 - `[SUGGESTION]` 产品代码 12 处裸 `assert`（`editor_core/buffer.py` ×6、`editor_components/panes.py`

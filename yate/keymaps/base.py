@@ -30,6 +30,18 @@ from yate.session import EditorSession
 
 log = tracing.get_logger(__name__)
 
+
+#: One row of the which-key grid: a display key label and its description.
+#: Pure display data over keymap bindings (L1), relocated out of the widget
+#: package in the 2026-12-22 R11 repayment: both the panel (L2) and the
+#: flow module (L3) import it from here.
+@dataclass(frozen=True)
+class ChordEntry:
+    key: str  # display label, e.g. "dd" or "<ctrl-d>"
+    desc: str  # short description
+    category: str = ""  # group header in pinned-sheet mode
+
+
 #: What a direct (name-less) binding calls: the action body itself, handed the
 #: :class:`ActionContext`.  A PEP 695 alias is lazily evaluated, so it may
 #: precede the class it names.

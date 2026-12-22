@@ -12,11 +12,9 @@ import ast
 import re
 from collections.abc import Sequence
 from pathlib import Path
-from typing import cast
 
-from yate.editor_components.whichkey import ChordEntry, WhichKeyPanel
 from yate.flows.whichkey_flows import WhichKeyFlows
-from yate.keymaps.base import Keymap
+from yate.keymaps.base import ChordEntry, Keymap
 from yate.keymaps.keys import (
     MACRO_PLAY_KEY,
     MACRO_RECORD_KEY,
@@ -73,7 +71,8 @@ def _sheet_entries_for(keymap: Keymap) -> list[ChordEntry]:
         keymaps=KeymapSet({"active": keymap}, "active"),
         window_pending=lambda: False,
         window_chord_hints=lambda: (),
-        panel=cast(WhichKeyPanel, panel),
+        panel_show=panel.show_entries,
+        panel_clear=panel.clear,
         message=lambda _text, _kind: None,
         which_key_enabled=lambda: True,
         which_key_auto_enabled=lambda: False,
@@ -254,12 +253,13 @@ def test_whichkey_flows_source_is_unchanged_by_macro_work() -> None:
         "keymaps",
         "window_pending",
         "window_chord_hints",
-        "panel",
+        "panel_show",
+        "panel_clear",
         "message",
         "which_key_enabled",
         "which_key_auto_enabled",
     }
-    assert len(params) == 7
+    assert len(params) == 8
 
 
 def test_whichkey_docs_contain_no_machine_local_paths() -> None:

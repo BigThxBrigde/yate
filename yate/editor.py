@@ -62,6 +62,7 @@ from yate.editor_components.terminal import TerminalPanel
 from yate.editor_components.view import EditorView
 from yate.editor_components.welcome import WelcomeData
 from yate.editor_components.whichkey import EditorColumn, WhichKeyPanel
+from yate.editor_components.worker_spawn import gated_widget_spawn
 from yate.flows.chunked_flows import ChunkedFlows
 from yate.flows.completion_flows import CompletionFlows
 from yate.flows.document_flows import DocumentFlows
@@ -186,6 +187,9 @@ class Editor:
         self._file_watch_timer: Timer | None = None
         # ``--readonly``: only the *file* argument opens read-only (dirs normal).
         self.startup_readonly = readonly
+        # Shell shutdown query: YateApp binds its is_shutting_down here
+        # (bind_file_manager_exit precedent); unwired reads as False.
+        self._shutdown_gate: Callable[[], bool] = lambda: False
         self._ext_messages: list[str] = [
             f"yaterc: {err}" for err in self.config.errors
         ]
@@ -194,6 +198,14 @@ class Editor:
         compose_editor(self, keymap, target)
 
     # ================================================================ wiring
+
+    def bind_shutdown_gate(self, gate: Callable[[], bool]) -> None:
+        """Bind the shell's shutdown query (bind_file_manager_exit precedent)."""
+        self._shutdown_gate = gate
+
+    def is_shutting_down(self) -> bool:
+        """Whether the shell has begun teardown (semantic capability query)."""
+        return self._shutdown_gate()
 
     def bind_file_manager_exit(self, exit_app: Callable[[], None]) -> None:
         """Forward the app-exit verb to the file manager flows (L4 on_mount)."""
@@ -296,16 +308,18 @@ class Editor:
         """Build the :class:`EditorView` widget for one pane leaf."""
         return EditorView(
             leaf_id,
-            panes=self.panes,
-            session=self.session,
+            panes=self.panes, session=self.session,
             lsp=self.lsp,
             keymaps=self.keymaps,
             handle_key=self.handle_key,
             handle_mouse=partial(self._on_view_mouse, leaf_id),
-            ensure_row=partial(self._ensure_chunked_row, leaf_id),
+            # Chunked-row routing lives with its owner (ChunkedFlows;
+            # IL3XKW M1.3: editor.py growth must split -- this is the split).
+            ensure_row=partial(self.chunked_flows.ensure_row_for_leaf, leaf_id),
             wrap_enabled=lambda: self.config.wrap,
             git_marks=self.git_flows.line_marks_read_only,
             welcome_data=self._welcome_data,
+            make_spawn=partial(gated_widget_spawn, self.is_shutting_down),
         )
 
     def _welcome_data(self) -> WelcomeData:
@@ -319,20 +333,6 @@ class Editor:
             sessions=tuple(self.session_flows.list_sessions()),
             files=self.session.recent.items(),
         )
-
-    def _ensure_chunked_row(self, leaf_id: int, row: int) -> None:
-        """Route a rendered row of leaf *leaf_id* to the chunked flows.
-
-        Installed as every view's ``ensure_row`` callback; a no-op unless
-        the leaf's document is a chunked one (the O(1) document check keeps
-        the per-row render cost flat for plain documents).
-        """
-        leaf = self.panes.leaf_for(leaf_id)
-        if leaf is None:
-            return
-        doc = leaf.doc
-        if doc.chunked is not None:
-            self.chunked_flows.ensure_row(doc, row)
 
     def compose(self) -> ComposeResult:
         """The widget tree the application mounts."""

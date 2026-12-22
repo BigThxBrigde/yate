@@ -14,8 +14,8 @@ from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 
-from yate.editor_components.commandline import PromptBar
-from yate.editor_components.modals import OutputScreen
+from textual.screen import Screen
+
 from yate.flows import MessageFn, OverlayPusher, SpawnFn, StateQuery
 from yate.logs import tracing
 from yate.services import fonts
@@ -24,6 +24,20 @@ from yate.services.workspace import Workspace
 from yate.session import EditorSession
 
 log = tracing.get_logger(__name__)
+
+#: ``prompt_active_mode()`` -- the prompt bar's current mode query (the
+#: ``str | None`` attribute read at call time).
+type PromptModeFn = Callable[[], str | None]
+
+#: ``prompt_activate_shell(on_submit)`` -- open the prompt in shell mode
+#: with the standard placeholder (R11 repayment verb: the flow holds no
+#: widget handle; the bar owns the rendering).
+type PromptActivateShellFn = Callable[[Callable[[str], None]], None]
+
+#: ``output_screen(title, output, returncode)`` -- the output overlay
+#: factory (R11 repayment verb: the shell injects the screen class; the
+#: flow only sequences it behind ``push_overlay``).
+type OutputScreenFactory = Callable[[str, str, int], Screen[None]]
 
 
 class ShellFlows:
@@ -34,7 +48,10 @@ class ShellFlows:
         spawn: SpawnFn,
         session: EditorSession,
         workspace: Workspace,
-        prompt: PromptBar,
+        prompt_active_mode: PromptModeFn,
+        prompt_idle: Callable[[], None],
+        prompt_activate_shell: PromptActivateShellFn,
+        output_screen: OutputScreenFactory,
         message: MessageFn,
         mounted: StateQuery,
         focus_editor: Callable[[], None],
@@ -44,7 +61,13 @@ class ShellFlows:
         self._spawn = spawn
         self.session = session
         self.workspace = workspace
-        self.prompt = prompt
+        # Prompt verbs injected by the shell (R11 repayment): the flow
+        # queries the mode, idles the bar and opens the shell prompt
+        # without holding the widget handle.
+        self._prompt_mode = prompt_active_mode
+        self._prompt_idle = prompt_idle
+        self._prompt_activate_shell = prompt_activate_shell
+        self._output_screen = output_screen
         self._message = message
         self._mounted = mounted
         self._focus_editor = focus_editor
@@ -75,8 +98,8 @@ class ShellFlows:
         # the prompt bar stays in its active mode until a command messages
         # back; the background job only reports when it finishes, so close
         # the prompt up front (otherwise focus vanishes when it hides)
-        if self.prompt.active_mode in ("shell", "command"):
-            self.prompt.idle()
+        if self._prompt_mode() in ("shell", "command"):
+            self._prompt_idle()
             self._focus_editor()
             self._refresh()
         self._spawn(
@@ -86,9 +109,7 @@ class ShellFlows:
 
     def open_prompt(self) -> None:
         """Open the shell prompt (``:!`` / F2)."""
-        self.prompt.activate(
-            "shell", placeholder="shell command", on_submit=self.run_later,
-        )
+        self._prompt_activate_shell(self.run_later)
 
     async def run_async(
         self, command: str, show_output: bool = True
@@ -118,7 +139,9 @@ class ShellFlows:
             f"(cwd: {cwd} · {shell_name()})\n\n"
             f"{result.output or '(no output)'}"
         )
-        self._push_overlay(OutputScreen(f"$ {command}", body, result.returncode))
+        self._push_overlay(
+            self._output_screen(f"$ {command}", body, result.returncode)
+        )
 
     def install_font(self) -> None:
         """``:font``: install the bundled Nerd Font (off the event loop)."""

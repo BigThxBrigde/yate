@@ -62,6 +62,11 @@ from yate.editor_components.preview import (
     preview_text,
 )
 from yate.editor_components.scrollbars import apply_scrollbar_theme, apply_slim_scrollbars
+from yate.editor_components.worker_spawn import (
+    WidgetSpawnFactory,
+    WorkerSpawn,
+    plain_widget_spawn,
+)
 
 log = tracing.get_logger(__name__)
 
@@ -167,6 +172,7 @@ class FileManagerScreen(ModalScreen[None]):
         fullscreen: bool = False,
         initial_dir: Path | None = None,
         git_kind: Callable[[Path], GitFileKind | None] | None = None,
+        make_spawn: WidgetSpawnFactory | None = None,
     ) -> None:
         """Store collaborators (R3: concrete collaborators and callbacks only).
 
@@ -188,6 +194,11 @@ class FileManagerScreen(ModalScreen[None]):
         self.on_deleted = on_deleted
         self.on_show_hidden_changed = on_show_hidden_changed
         self.git_kind = git_kind
+        # Teardown-gated widget spawn (worker_spawn.py); production wiring
+        # injects the app-scoped factory, headless tests keep the plain verb.
+        self._spawn: WorkerSpawn = (
+            plain_widget_spawn(self) if make_spawn is None else make_spawn(self)
+        )
         if fullscreen:
             self.add_class("fullscreen")
         root = workspace.root
@@ -549,7 +560,7 @@ class FileManagerScreen(ModalScreen[None]):
                 return
         pane.clear()
         pane.write(Text("loading…", style=theme.active().fg_dim))
-        self.run_worker(
+        self._spawn(
             # coroutine *function*: an eager coroutine would leak if
             # the worker never starts (closing pump)
             partial(self._load_preview_worker, path),

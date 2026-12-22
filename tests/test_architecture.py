@@ -236,11 +236,6 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components",
         "yate.editor_components.view",
     },
-    "flows/shell_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.commandline",
-        "yate.editor_components.modals",
-    },
     "flows/overlay_flows.py": {
         "yate.editor_components",
         "yate.editor_components.commandline",
@@ -262,21 +257,9 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.commandline",
         "yate.editor_components.panes",
     },
-    "flows/whichkey_flows.py": {
-        "yate.editor_components",
-        "yate.editor_components.whichkey",
-    },
     "flows/file_manager_flows.py": {
-        "yate.editor_components.commandline",
-        "yate.editor_components.explorer",
-        "yate.editor_components.file_manager.screen",
-    },
-    # quickfix-nav wave-c: registered (R11) BEFORE the flow gained its
-    # editor_components import -- quickfix panel coupling is frozen up front.
-    "flows/quickfix_flows.py": {
         "yate.editor_components",
-        "yate.editor_components.find_replace",
-        "yate.editor_components.quickfix_panel",
+        "yate.editor_components.file_manager.screen",
     },
 }
 
@@ -297,10 +280,10 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
     ),
     "flows/completion_flows.py": (
         "by design the completion UI orchestrator, but repay partially: "
-        "buffer_completions is a pure text helper that moves to L0/L1, and "
-        "popup/view handles become injected verbs in a follow-up wave "
-        "(plan-h landed without touching this key); the stale theme "
-        "allowance was dropped in the 2026-12-20 pr-review fix wave"
+        "buffer_completions and the row-word cache moved to L0 "
+        "yate.editor_core.completion (2026-12-22); the remaining "
+        "CompletionPopup/EditorView handles become injected verbs in a "
+        "follow-up wave (plan-h landed without touching this key)"
     ),
     "flows/hover_flows.py": (
         "repay with plan-h-style verb seams (follow-up wave, not yet "
@@ -315,14 +298,12 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "verbs editor.py owns and drop the three widget imports"
     ),
     "flows/mouse_flows.py": (
-        "repay by relocating LEFT_BUTTON (a plain button-number constant) to "
-        "L0 keyproto and typing the view parameter through the injected "
-        "seam, dropping the view import"
-    ),
-    "flows/shell_flows.py": (
-        "repay by moving OutputScreen construction behind an injected "
-        "screen-factory verb (the push_overlay seam already exists) and "
-        "typing the prompt handle as a callable; both imports then drop"
+        "repay with plan-h-style verb seams (follow-up wave, not yet "
+        "scheduled): the flow makes real buffer-cursor and hit-test calls "
+        "on the view, so the annotation is not the coupling; the "
+        "LEFT_BUTTON-to-keyproto relocation was re-assessed and dropped "
+        "(the constant describes Textual mouse-button indexing, keyproto "
+        "owns the key-chord model)"
     ),
     "flows/overlay_flows.py": (
         "by design: this flow IS the overlay UI orchestrator (screens are "
@@ -340,20 +321,12 @@ UI_FROZEN_REPAYMENT: dict[str, str] = {
         "injected collaborators; the prompt verbs already flow through "
         "editor.py, so the widget imports can be dropped"
     ),
-    "flows/whichkey_flows.py": (
-        "repay by relocating ChordEntry (a pure display-row dataclass) out "
-        "of the widget package to L1 and injecting the panel update as a "
-        "verb; the whichkey import then disappears"
-    ),
     "flows/file_manager_flows.py": (
-        "repay by moving FileManagerScreen construction behind an injected "
-        "factory verb and typing the explorer/prompt handles as callables; "
-        "orchestration stays, the widget imports go"
-    ),
-    "flows/quickfix_flows.py": (
-        "repay by relocating the RevealFn type alias (a plain Callable, not "
-        "a widget) into the flows package and injecting the panel handle as "
-        "verbs; both editor_components imports then drop"
+        "partially repaid 2026-12-22: explorer / prompt handles became "
+        "injected verbs (refresh_tree / idle); the remaining screen "
+        "coupling is real -- the flow constructs, retains and repaints the "
+        "screen (git colors) -- so it stays frozen until a follow-up wave "
+        "splits screen ownership"
     ),
 }
 
@@ -522,8 +495,8 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 #: backfills only this map (guard ``test_size_exemption_line_counts_match_source``).
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
-    "editor_components/file_manager/screen.py": 1051,
-    "editor_components/view.py": 977,
+    "editor_components/file_manager/screen.py": 1062,
+    "editor_components/view.py": 989,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1008,
@@ -1603,27 +1576,24 @@ def test_flow_modules_hold_no_app_handle() -> None:
         assert lines == [], (path, lines)
 
 
-#: Bare ``run_worker(...)`` call sites frozen on 2026-12-20 (arch-review
-#: P0-1, ``test_worker_spawns_go_through_the_gated_spawn``).  The teardown
-#: gate (``YateApp.run_worker`` override) only sees workers started through
-#: the injected ``spawn=app.run_worker`` verb; every widget- or command-level
-#: ``self.run_worker(...)`` bypasses it.  New sites are forbidden: converge
-#: onto the injected spawn verb instead.  Repayment targets for the legacy
-#: widget-level entries (first convergence batch named by the 2026-12-16
-#: smoke review): ``manual.py``, ``palette.py``, ``find_replace.py``,
-#: ``terminal.py``, ``highlighting.py``, ``file_manager/screen.py``.
-#: ``app.py`` is the L4 gate owner itself (its override calls
-#: ``super().run_worker`` once to reach Textual).
+#: Frozen ``.run_worker(...)`` call sites (arch-review P0-1,
+#: ``test_worker_spawns_go_through_the_gated_spawn``; repayment completed
+#: 2026-12-22).  Widget-level spawns converge onto the gated factory in
+#: ``editor_components/worker_spawn.py``: components bind it via constructor
+#: injection (``make_spawn``), so a debounced spawn firing mid-teardown is
+#: registered with ``start=False`` instead of starting a task.  The four
+#: remaining sites are all sanctioned gate paths, never bypasses:
+#: ``app.py`` is the gate owner itself (its override calls
+#: ``super().run_worker`` once to reach Textual); ``editor.py`` /
+#: ``commands.py`` are app-level calls that pass through the gate; and
+#: ``worker_spawn.py`` hosts the one widget-level call site (gated + the
+#: plain unwired-test fallback).  New widget-level ``.run_worker`` call
+#: sites are forbidden: inject ``make_spawn`` instead.
 WORKER_SPAWN_LEGACY_SITES: dict[str, int] = {
     "app.py": 1,
     "commands.py": 1,
     "editor.py": 1,
-    "editor_components/file_manager/screen.py": 1,
-    "editor_components/find_replace.py": 2,
-    "editor_components/highlighting.py": 1,
-    "editor_components/manual.py": 4,
-    "editor_components/palette.py": 2,
-    "editor_components/terminal.py": 1,
+    "editor_components/worker_spawn.py": 2,
 }
 
 
@@ -1647,13 +1617,16 @@ def _bare_run_worker_calls(path: Path) -> int:
 def test_worker_spawns_go_through_the_gated_spawn() -> None:
     """Every ``run_worker`` call site is registered (arch-review P0-1).
 
-    The teardown-window spawn gate is selective today: injected ``spawn=``
-    callers pass through it, widget-level ``self.run_worker`` calls do not.
-    The same defect class has recurred five times since 2026-09-23, so the
-    invariant is now enforced: a bare call site may only exist where this
-    registry says so, and the registry is checked both ways (unknown file or
-    drifted count fails).  Convergence onto the injected ``spawn`` verb
-    shrinks the registry in the same change that removes the calls.
+    The gate is selective by construction: injected ``spawn=`` / injected
+    ``make_spawn`` callers pass through it, a bare ``self.run_worker`` call
+    does not.  The same defect class had recurred five times since
+    2026-09-23, so the invariant is enforced: a call site may only exist
+    where the registry says so, and the registry is checked both ways
+    (unknown file or drifted count fails).  The 2026-12-22 repayment
+    converged every widget-level spawn onto
+    ``editor_components/worker_spawn.py``; the remaining four entries are
+    sanctioned gate paths (see the registry comment), and the set only
+    shrinks -- never grows.
     """
     found: dict[str, int] = {}
     for path in YATE.rglob("*.py"):

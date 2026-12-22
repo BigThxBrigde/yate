@@ -21,7 +21,8 @@ from yate.app import YateApp
 from yate.editor_core import Document
 from yate.editor_core.buffer import TextBuffer
 from yate.editor_lsp.client import Completion
-from yate.editor_components import completion
+from yate.editor_core import completion
+from yate.editor_components.completion import CompletionPopup, MAX_VISIBLE
 
 from conftest import wait_until
 
@@ -58,9 +59,9 @@ def _item(label: str, detail: str = "", kind: int = 0) -> Completion:
     return Completion(label=label, insert_text=label, detail=detail, kind=kind)
 
 
-def _popup() -> completion.CompletionPopup:
+def _popup() -> CompletionPopup:
     """A popup in its post-mount state (no app needed for these code paths)."""
-    widget = completion.CompletionPopup()
+    widget = CompletionPopup()
     widget.on_mount()
     return widget
 
@@ -69,7 +70,7 @@ def _text(strip: Any) -> str:
     return "".join(segment.text for segment in strip)
 
 
-def _box_size(popup: completion.CompletionPopup) -> tuple[float, float]:
+def _box_size(popup: CompletionPopup) -> tuple[float, float]:
     """The popup's (width, height) in cells, as ``show`` left them."""
     width = popup.styles.width
     height = popup.styles.height
@@ -77,7 +78,7 @@ def _box_size(popup: completion.CompletionPopup) -> tuple[float, float]:
     return width.value, height.value
 
 
-def _box_origin(popup: completion.CompletionPopup) -> tuple[float, float]:
+def _box_origin(popup: CompletionPopup) -> tuple[float, float]:
     """The popup's (x, y) offset in cells, as ``show`` left it."""
     x = popup.styles.offset.x.value
     y = popup.styles.offset.y.value
@@ -122,7 +123,7 @@ def test_show_caps_the_visible_rows() -> None:
     popup = _popup()
     popup.show([_item(f"item{i}") for i in range(20)], "i", (0, 0), (80, 40), 0)
     assert popup.item_count == 20
-    assert _box_size(popup)[1] == completion.MAX_VISIBLE + 2
+    assert _box_size(popup)[1] == MAX_VISIBLE + 2
 
 
 def test_compute_width_clamps_between_the_minimum_and_maximum() -> None:

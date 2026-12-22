@@ -3,7 +3,8 @@
 The editor constructs this module with the active :class:`KeymapSet`, a
 read-only probe of the vim ``ctrl+w`` chord state, a source of canonical
 ``ctrl+w`` chord rows (single-sourced in :mod:`yate.flows.window_flows`),
-the which-key panel, the message line and two constructor-injected
+the panel update verbs (R11 repayment: clear / show_entries injected by
+the shell), the message line and two constructor-injected
 predicates: the ``which_key`` master switch and the ``which_key_auto``
 auto-trigger switch.  :meth:`WhichKeyFlows.refresh` recomputes
 the panel after every dispatch: pinned full sheet, the auto-trigger gate,
@@ -20,10 +21,10 @@ IKJB0Q).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
-from yate.editor_components.whichkey import ChordEntry, WhichKeyPanel
 from yate.flows import MessageFn, StateQuery
+from yate.keymaps.base import ChordEntry
 from yate.keymaps.conflicts import find_key_conflicts, format_conflicts
 from yate.keymaps.keys import key_name
 from yate.keymaps.registry import KeymapSet
@@ -43,6 +44,14 @@ log = tracing.get_logger(__name__)
 #: suppresses only the ``ctrl+w`` chord / pending-candidate branches,
 #: while ``toggle()`` and the pinned sheet are unaffected.
 type EnabledPredicate = Callable[[], bool]
+
+#: ``panel_show(header, entries)`` -- push one which-key grid onto the
+#: panel (R11 repayment verb: the flow holds no widget handle; the panel
+#: owns the rendering).
+type PanelShowFn = Callable[[str, Sequence[ChordEntry]], None]
+
+#: ``panel_clear()`` -- hide the which-key panel.
+type PanelClearFn = Callable[[], None]
 
 
 #: Source of the canonical ctrl+w chord rows; backed by the single-source
@@ -70,7 +79,8 @@ class WhichKeyFlows:
         keymaps: KeymapSet,
         window_pending: StateQuery,
         window_chord_hints: WindowChordHintsFn,
-        panel: WhichKeyPanel,
+        panel_show: PanelShowFn,
+        panel_clear: PanelClearFn,
         message: MessageFn,
         which_key_enabled: EnabledPredicate,
         which_key_auto_enabled: EnabledPredicate,
@@ -81,7 +91,10 @@ class WhichKeyFlows:
         # Canonical ctrl+w chord rows (single source: window_flows' table);
         # the panel entry construction stays local to this module.
         self._window_chord_hints = window_chord_hints
-        self._panel = panel
+        # Panel verbs injected by the shell (R11 repayment): the flow
+        # sequences clear / show, the panel owns the rendering.
+        self._panel_show = panel_show
+        self._panel_clear = panel_clear
         # Editor-owned message line, injected for user-facing notices.
         self._message = message
         # Master switch predicate (lambda over ``editor.config.which_key``).
@@ -106,22 +119,22 @@ class WhichKeyFlows:
         none of them the panel hides.
         """
         if not self._enabled():
-            self._panel.clear()
+            self._panel_clear()
             return
         if self._pinned:
-            self._panel.show_entries(self.keymaps.name, self._sheet_entries())
+            self._panel_show(self.keymaps.name, self._sheet_entries())
             return
         if not self._auto_enabled():
-            self._panel.clear()
+            self._panel_clear()
             return
         if self._window_pending():
             entries = [ChordEntry(k, d) for k, d in self._window_chord_hints()]
-            self._panel.show_entries("ctrl+w", tuple(entries))
+            self._panel_show("ctrl+w", tuple(entries))
             return
         if pending := self.keymaps.active.pending_prefix():
-            self._panel.show_entries(pending, self._candidates(pending))
+            self._panel_show(pending, self._candidates(pending))
             return
-        self._panel.clear()
+        self._panel_clear()
 
     def toggle(self) -> None:
         """Pin / unpin the full keymap sheet (the <f9> / action entry).
@@ -143,7 +156,7 @@ class WhichKeyFlows:
         panel without reaching for ``panel`` (the flow module owns the panel
         reference).
         """
-        self._panel.clear()
+        self._panel_clear()
 
     def conflicts_report(self) -> str:
         """The :check-keys report body for the active keymap.

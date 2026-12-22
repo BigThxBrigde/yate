@@ -31,11 +31,13 @@ from yate.editor_components.completion import CompletionPopup
 from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.hover_popup import HoverPopup
 from yate.editor_components.lsp_chooser import LspChooserScreen, LspRow
+from yate.editor_components.modals import OutputScreen
 from yate.editor_components.panes import PaneHost, PaneManager
 from yate.editor_components.quickfix_panel import QuickFixPanel
 from yate.editor_components.statusbar import StatusBar
 from yate.editor_components.terminal import TerminalPanel
 from yate.editor_components.whichkey import EditorColumn, WhichKeyPanel
+from yate.editor_components.worker_spawn import gated_widget_spawn
 from yate.editor_core import Document
 from yate.editor_lsp.manager import LspManager
 from yate.flows import ScreenStackUi
@@ -95,6 +97,8 @@ def _build_models(ed: yate.editor.Editor, keymap: str | None) -> None:
         spawn=ed.app.run_worker,
         active_doc=lambda: ed.session.doc,
         mounted=lambda: ed.mounted,
+        # panes does not exist yet at this build step: resolve lazily
+        leaf_for=lambda leaf_id: ed.panes.leaf_for(leaf_id),
     )
     ed.workspace = Workspace()
     # propagate the yaterc show_hidden default to the workspace
@@ -229,7 +233,9 @@ def _build_widgets(ed: yate.editor.Editor) -> None:
     )
     ed.terminal_panel = TerminalPanel(
         ed.config, ed.workspace, ed.prompt_bar,
-        focus_editor=ed.focus_editor, id="terminal-dock",
+        focus_editor=ed.focus_editor,
+        make_spawn=partial(gated_widget_spawn, ed.is_shutting_down),
+        id="terminal-dock",
     )
     ed.explorer_tree = ExplorerTree(
         ed.session,
@@ -411,6 +417,7 @@ def _build_pane_flows(ed: yate.editor.Editor) -> None:
         session=ed.session,
         workspace=ed.workspace,
         prompt=ed.prompt_bar,
+        make_spawn=partial(gated_widget_spawn, ed.is_shutting_down),
         # Find & replace results mirror into the quickfix list (wave d):
         # ``ed.quickfix_flows`` is built further down, so the callback
         # resolves the flow lazily (same shape as the panel callbacks).
@@ -437,7 +444,7 @@ def _build_pane_flows(ed: yate.editor.Editor) -> None:
     # this flow by name through late-bound adapters.
     ed.quickfix_flows = QuickFixFlows(
         ed.session,
-        ed.quickfix_panel,
+        ed.quickfix_panel.repaint,
         entries=ed.quickfix,
         reveal=ed.reveal_match,
         show=ed.show_quickfix,
@@ -554,9 +561,9 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         ),
         session=ed.session,
         workspace=ed.workspace,
-        explorer_tree=ed.explorer_tree,
+        explorer_refresh=ed.explorer_tree.refresh_tree,
         documents=ed.document_flows,
-        prompt_bar=ed.prompt_bar,
+        prompt_idle=ed.prompt_bar.idle,
         message=ed.message,
         report=ed.report,
         refresh_ui=ed.refresh_ui,
@@ -564,6 +571,7 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         focus_editor=ed.focus_editor,
         config=ed.config,
         git_kind=lambda path: ed.git_flows.kind_for(path),
+        make_spawn=partial(gated_widget_spawn, ed.is_shutting_down),
     )
     ed.lsp_sync = LspSync(
         spawn=ed.app.run_worker,
@@ -579,11 +587,21 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         # (wave d); the overlay output screen is gone.
         set_quickfix=ed.quickfix_flows.set_results,
     )
+    def _activate_shell_prompt(on_submit: Callable[[str], None]) -> None:
+        # PromptBar.activate returns bool (False when unmounted); the verb
+        # is fire-and-forget, so the result is discarded here.
+        ed.prompt_bar.activate(
+            "shell", placeholder="shell command", on_submit=on_submit
+        )
+
     ed.shell = ShellFlows(
         spawn=ed.app.run_worker,
         session=ed.session,
         workspace=ed.workspace,
-        prompt=ed.prompt_bar,
+        prompt_active_mode=lambda: ed.prompt_bar.active_mode,
+        prompt_idle=ed.prompt_bar.idle,
+        prompt_activate_shell=_activate_shell_prompt,
+        output_screen=OutputScreen,
         message=ed.message,
         mounted=lambda: ed.mounted,
         focus_editor=ed.focus_editor,
@@ -636,7 +654,8 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         keymaps=ed.keymaps,
         window_pending=lambda: ed.window_flows.window_pending,
         window_chord_hints=ed.window_flows.window_chord_hints,  # IKQ3IT
-        panel=ed.which_key_panel,
+        panel_show=ed.which_key_panel.show_entries,
+        panel_clear=ed.which_key_panel.clear,
         message=ed.message,
         which_key_enabled=lambda: ed.config.which_key,
         which_key_auto_enabled=lambda: ed.config.which_key_auto,

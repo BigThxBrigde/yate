@@ -80,7 +80,7 @@ class _Harness:
         self.hide_calls: list[None] = []
         self.flow = QuickFixFlows(
             self.session,
-            self.panel,
+            self.panel.repaint,
             entries=self.entries,
             reveal=reveal if reveal is not None else self._reveal,
             show=self._show,

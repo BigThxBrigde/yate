@@ -40,6 +40,11 @@ from yate.editor_components.welcome import (
     welcome_rows,
 )
 from yate.editor_components.wrap_layout import WrapLayout
+from yate.editor_components.worker_spawn import (
+    WidgetSpawnFactory,
+    WorkerSpawn,
+    plain_widget_spawn,
+)
 
 #: Textual mouse button index for the primary (left) button, shared by the
 #: mouse-aware views in this package and the L3 mouse dispatch.
@@ -112,6 +117,7 @@ class EditorView(ScrollView, HighlightMixin):
         wrap_enabled: Callable[[], bool] | None = None,
         git_marks: Callable[[Document], LineMarks | None] | None = None,
         welcome_data: Callable[[], WelcomeData] | None = None,
+        make_spawn: WidgetSpawnFactory | None = None,
         # Named widget params (mirrors textual.scroll_view.ScrollView.__init__
         # as of 8.2.8); construction sites pass only ``id=`` through here
         # (plan R9).
@@ -160,6 +166,12 @@ class EditorView(ScrollView, HighlightMixin):
         self._wrap = WrapLayout()
         self.scroll_col = 0
         self._init_highlight_state()
+        # Teardown-gated widget spawn (worker_spawn.py) for the highlight
+        # mixin; production wiring injects the app-scoped factory, headless
+        # tests keep the plain verb.
+        self._spawn: WorkerSpawn = (
+            plain_widget_spawn(self) if make_spawn is None else make_spawn(self)
+        )
         # Welcome rows cached by (theme name, vim_keys, data snapshot): the
         # rows embed theme colors, keymap-dependent hints and the recent
         # sessions/files sections, so any of those changing the key forces a

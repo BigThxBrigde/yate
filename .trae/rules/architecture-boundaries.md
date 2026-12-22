@@ -314,7 +314,7 @@ flowchart TD
 | L0 需要 UI 能力 | 构造参数注入 `Callable`（N30 模式：`load_config(register_theme=..., load_theme_paths=...)`，由 L4 `cli.py` 传入 `editor_components.theme` 同名函数；缺省 `None` = headless） |
 | L3 需要外壳能力 | 语义能力注入（issue IKJB0Q）：**动词**=绑定方法注入（`spawn=app.run_worker` / `push_screen=app.push_screen`），pyright 在接线处自动推导完整签名；**状态查询**=Editor 语义 `Callable`（`has_modal_screen` / `explorer_focused` / `current_screen`）。`editor.py` 是 L3 唯一 `App[None]` 持有者与能力分发点，流程模块不得持有 App 句柄（守卫：§六 #21-#23） |
 | UI 事件 | Textual messages（`on_key` / `Input.Submitted` / `MouseDown` 等） |
-| 异步任务 | Textual `App.run_worker(...)`；调度层提供 `*_later` 便捷入口（如 `open_path_later`）；防抖定时用 `asyncio.get_running_loop().call_later`；起 worker 一律经注入的 `spawn=app.run_worker` 动词（拆解窗口闸门唯一入口，widget 级裸 `self.run_worker` 存量冻结于 `WORKER_SPAWN_LEGACY_SITES`、只减不增，守卫 §六 #57） |
+| 异步任务 | Textual `App.run_worker(...)`；调度层提供 `*_later` 便捷入口（如 `open_path_later`）；防抖定时用 `asyncio.get_running_loop().call_later`。**app 级**起 worker 经注入的 `spawn=app.run_worker` 动词；**widget 级**（2026-12-22 偿还后）一律经构造注入的 `make_spawn`（`editor_components/worker_spawn.py` 的 `gated_widget_spawn`，gate 为 Editor 绑定的 shell 拆除查询 `ed.is_shutting_down`；拆解窗口内登记为 `start=False`，worker 所有权仍归 widget）。`.run_worker(` 调用点冻结于 `WORKER_SPAWN_LEGACY_SITES`（4 键：app.py 闸门自身、editor.py / commands.py app 级、worker_spawn.py 唯一 widget 级），只减不增，守卫 §六 #57 |
 | 日志（含无 App 上下文的线程/worker/回调） | 模块级 `log = tracing.get_logger(__name__)`（R12）；devtools 可见性由 L4 `TextualHandler` 桥提供，业务代码不直连 `app.log` / `self.log` |
 | 插件注册 | `ActionRegistry` / `CommandRegistry` / `Keymap.add_binding`（经 `ExtensionContext` 暴露）；`setup` 失败由 loader 统一快照-恢复回滚（A13 定案：registries 的 `unregister` / Keymap 的 `remove_binding` + `ExtensionAPI` 作用域记录） |
 
@@ -416,7 +416,7 @@ flowchart TD
 | 54 | `test_rule_size_exemption_carries_no_line_count_table` | §三.7 行数表防回潮（M5 红线自动化：豁免名单区段不得出现「反引号 `.py` 路径 + 纯数字」的表格计数行，行数只活在 `SIZE_EXEMPT_LINE_COUNTS`） |
 | 55 | `test_flow_constructors_within_param_budget` | M1 构造参数预算（AST 扫 `yate/flows/*.py` 全部 `*Flows`/`LspSync` 的 `__init__`，除 self 参数 ≤ 14；越线须先按主题打包 frozen `*Ui` 记录或拆分注入面） |
 | 56 | `test_assembly_order_matches_steps` | M1/m8 组装顺序即数据（AST 比对 `compose_editor` 体内调用序与 `ASSEMBLY_STEPS` 逐项一致并钉工厂身份，`name` 标签唯一） |
-| 57 | `test_worker_spawns_go_through_the_gated_spawn` | worker 生命周期不变式（arch-review P0-1：AST 逐文件计数裸 `.run_worker(` 调用，须与 `WORKER_SPAWN_LEGACY_SITES` 冻结登记双向一致；新站点先收敛到注入的 `spawn=` 闸门动词，登记只减不增，偿还目标 manual / palette / find_replace / terminal / highlighting / file_manager screen） |
+| 57 | `test_worker_spawns_go_through_the_gated_spawn` | worker 生命周期不变式（arch-review P0-1；**2026-12-22 偿还完成**：widget 级 spawn 收敛到 `editor_components/worker_spawn.py` 的 `gated_widget_spawn`，六组件构造注入 `make_spawn`、gate 为 Editor 绑定的 `ed.is_shutting_down`，生命周期测试见 `tests/test_worker_spawn_gate.py`。AST 逐文件计数 `.run_worker(` 调用须与 `WORKER_SPAWN_LEGACY_SITES`（4 键：app.py / commands.py / editor.py app 级走闸门 + worker_spawn.py 唯一 widget 级闸门路径，含 unwired 回落）双向一致；新 widget 级调用一律禁止，须注入 `make_spawn`，登记只减不增） |
 | 58 | `test_r9_widget_ids_and_tcss_are_in_sync` | R9 id ↔ CSS 同步（arch-review P0-2：`app.tcss` 的 `#id` 选择器 ⊆ `editor.py` / `editor_compose.py` / `app.py` 传入的 id；其余组件 `.tcss` 的 `#id` 须在 `yate/` 某处有 `id="..."` 定义点，双向防漂移） |
 | 59 | `test_key_dispatch_stops_after_handling` | R10 单次派发（arch-review P0-2：AST 取 `EditorView.on_key` 方法体，断言 `event.stop()` 与 `event.prevent_default()` 双调用在位，未消费键不得冒泡二次派发） |
 | 60 | `test_type_ignores_are_registered` | P1-5 抑制登记（AST/tokenize 扫 `yate/**` 全部 `# type: ignore[...]`，`(路径#错误码)` 二元组须落 `TYPE_IGNORE_REGISTRY`，未登记即红） |

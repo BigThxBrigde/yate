@@ -27,6 +27,7 @@ from yate.editor_core.chunked import ChunkedTextFile
 from yate.editor_core.document import Document
 from yate.flows import MessageFn, SpawnFn, StateQuery
 from yate.logs import tracing
+from yate.session import Leaf
 
 log = tracing.get_logger(__name__)
 
@@ -41,12 +42,16 @@ class ChunkedFlows:
         spawn: SpawnFn,
         active_doc: Callable[[], Document],
         mounted: StateQuery,
+        leaf_for: Callable[[int], Leaf | None] | None = None,
     ) -> None:
         self._ensure_view_refresh = ensure_view_refresh
         self._message = message
         self._spawn = spawn
         self._active_doc = active_doc
         self._mounted = mounted
+        #: Pane-leaf lookup for :meth:`ensure_row_for_leaf` (the shell's
+        #: pane registry); ``None`` keeps the render hook unwired in tests.
+        self._leaf_for = leaf_for
         #: Documents whose background scan worker has been spawned (by
         #: document uid -- :meth:`start_scan` is idempotent, and the
         #: pre-mount flush in ``Editor.on_mount`` re-runs it safely).
@@ -82,6 +87,24 @@ class ChunkedFlows:
         )
 
     # ------------------------------------------------------------ row access
+
+    def ensure_row_for_leaf(self, leaf_id: int, row: int) -> None:
+        """Route a rendered row of leaf *leaf_id* into :meth:`ensure_row`.
+
+        Installed as every view's ``ensure_row`` callback (the routing
+        lived on ``Editor._ensure_chunked_row`` before the 2026-12-22
+        worker-spawn repayment split it out here, its owner); a no-op
+        when the leaf left the tree, the leaf's document is a plain one,
+        or the pane registry is not wired (``leaf_for=None`` in tests).
+        """
+        if self._leaf_for is None:
+            return
+        leaf = self._leaf_for(leaf_id)
+        if leaf is None:
+            return
+        doc = leaf.doc
+        if doc.chunked is not None:
+            self.ensure_row(doc, row)
 
     def ensure_row(self, doc: Document, row: int) -> None:
         """Fill the content for a rendered row of a chunked document.

@@ -34,6 +34,11 @@ from yate.editor_core.project_search import FileMatch, LineMatch
 from yate.editor_components import theme
 from yate.editor_components.icons import icon_color, icon_for_path
 from yate.editor_components.scrollbars import apply_scrollbar_theme, apply_slim_scrollbars
+from yate.editor_components.worker_spawn import (
+    WidgetSpawnFactory,
+    WorkerSpawn,
+    plain_widget_spawn,
+)
 from yate.logs import tracing
 from yate.paths import load_tcss
 from yate.services.workspace import Workspace
@@ -147,6 +152,7 @@ class FindReplaceScreen(ModalScreen[None]):
         readonly_notice: Callable[[], None],
         refresh: Callable[[], None],
         on_results: SearchResultsFn | None = None,
+        make_spawn: WidgetSpawnFactory | None = None,
     ) -> None:
         """Store the injected collaborators (no App handle reaches here).
 
@@ -169,6 +175,11 @@ class FindReplaceScreen(ModalScreen[None]):
         self._refresh_ui = refresh
         # quickfix mirror hook: fired on every successful scan and clear
         self._on_results = on_results
+        # Teardown-gated widget spawn (worker_spawn.py); production wiring
+        # injects the app-scoped factory, headless tests keep the plain verb.
+        self._spawn: WorkerSpawn = (
+            plain_widget_spawn(self) if make_spawn is None else make_spawn(self)
+        )
         self._case = False
         self._word = False
         self._regex = False
@@ -373,7 +384,7 @@ class FindReplaceScreen(ModalScreen[None]):
         if self._query() == "":
             self._clear_results()
             return
-        self.run_worker(
+        self._spawn(
             # coroutine *function* via partial, palette precedent: an eager
             # coroutine would leak if the worker never starts (closing pump)
             partial(self._search_worker, self._query()),
@@ -558,7 +569,7 @@ class FindReplaceScreen(ModalScreen[None]):
         engine.case_sensitive = self._case
         engine.use_regex = self._regex
         engine.whole_word = self._word
-        self.run_worker(
+        self._spawn(
             partial(
                 self._replace_worker, paths, pattern, engine, find, replacement,
             ),
