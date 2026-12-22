@@ -45,6 +45,11 @@ from yate.services.workspace import Workspace
 from yate.editor_components import theme
 from yate.editor_components.commandline import PromptBar
 from yate.editor_components.theme import Theme
+from yate.editor_components.worker_spawn import (
+    WidgetSpawnFactory,
+    WorkerSpawn,
+    plain_widget_spawn,
+)
 
 log = tracing.get_logger(__name__)
 
@@ -534,6 +539,7 @@ class TerminalPanel(Vertical):
         prompt: PromptBar,
         *,
         focus_editor: Callable[[], None],
+        make_spawn: WidgetSpawnFactory | None = None,
         # Named widget params (mirrors textual.containers.Vertical.__init__
         # as of 8.2.8); construction sites pass only ``id=`` through here
         # (plan R9).
@@ -547,6 +553,11 @@ class TerminalPanel(Vertical):
         self.workspace = workspace
         self.prompt = prompt
         self.focus_editor = focus_editor
+        # Teardown-gated widget spawn (worker_spawn.py); production wiring
+        # injects the app-scoped factory, headless tests keep the plain verb.
+        self._spawn: WorkerSpawn = (
+            plain_widget_spawn(self) if make_spawn is None else make_spawn(self)
+        )
         #: Fake-PTY hook injected by the test-suite (``None`` in production).
         self.view_factory: Callable[..., object] | None = None
         self.header = Static("", id="terminal-title")
@@ -660,7 +671,7 @@ class TerminalPanel(Vertical):
         # Hand the worker the coroutine *function*: an eagerly built coroutine
         # would live outside the worker's lifecycle and leak "never awaited"
         # if the worker never starts (app quitting).
-        self.run_worker(_start, group="terminal", exit_on_error=False)
+        self._spawn(_start, group="terminal", exit_on_error=False)
 
     def header_text(self) -> str:
         """Current header caption (name, title and shell state)."""

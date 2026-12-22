@@ -28,6 +28,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from textual.screen import Screen
+from textual.widget import Widget
 from textual.worker import Worker
 
 from yate.session import QuickFixEntry
@@ -40,6 +41,11 @@ type MessageFn = Callable[[str, str], None]
 #: Bound ``App.run_worker``: the background-work verb injected by the editor.
 #: Flows never hold the App handle themselves (R11 / capability injection).
 type SpawnFn = Callable[..., Worker[object]]
+
+#: Builds the teardown-gated widget spawn for one widget (mirror of
+#: ``editor_components.worker_spawn.WidgetSpawnFactory``, spelled here so
+#: the pass-through flow parameters need no editor_components import).
+type WidgetSpawnFactory = Callable[[Widget], Callable[..., Worker[object]]]
 
 #: ``push_overlay(screen)`` -- mount a modal overlay on the screen stack
 #: (every yate overlay is a ``ModalScreen[None]``, hence the precise result

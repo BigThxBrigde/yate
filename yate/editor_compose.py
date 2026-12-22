@@ -36,6 +36,7 @@ from yate.editor_components.quickfix_panel import QuickFixPanel
 from yate.editor_components.statusbar import StatusBar
 from yate.editor_components.terminal import TerminalPanel
 from yate.editor_components.whichkey import EditorColumn, WhichKeyPanel
+from yate.editor_components.worker_spawn import gated_widget_spawn
 from yate.editor_core import Document
 from yate.editor_lsp.manager import LspManager
 from yate.flows import ScreenStackUi
@@ -95,6 +96,8 @@ def _build_models(ed: yate.editor.Editor, keymap: str | None) -> None:
         spawn=ed.app.run_worker,
         active_doc=lambda: ed.session.doc,
         mounted=lambda: ed.mounted,
+        # panes does not exist yet at this build step: resolve lazily
+        leaf_for=lambda leaf_id: ed.panes.leaf_for(leaf_id),
     )
     ed.workspace = Workspace()
     # propagate the yaterc show_hidden default to the workspace
@@ -229,7 +232,9 @@ def _build_widgets(ed: yate.editor.Editor) -> None:
     )
     ed.terminal_panel = TerminalPanel(
         ed.config, ed.workspace, ed.prompt_bar,
-        focus_editor=ed.focus_editor, id="terminal-dock",
+        focus_editor=ed.focus_editor,
+        make_spawn=partial(gated_widget_spawn, ed.is_shutting_down),
+        id="terminal-dock",
     )
     ed.explorer_tree = ExplorerTree(
         ed.session,
@@ -411,6 +416,7 @@ def _build_pane_flows(ed: yate.editor.Editor) -> None:
         session=ed.session,
         workspace=ed.workspace,
         prompt=ed.prompt_bar,
+        make_spawn=partial(gated_widget_spawn, ed.is_shutting_down),
         # Find & replace results mirror into the quickfix list (wave d):
         # ``ed.quickfix_flows`` is built further down, so the callback
         # resolves the flow lazily (same shape as the panel callbacks).
@@ -564,6 +570,7 @@ def _build_shell_flows_and_late_bindings(ed: yate.editor.Editor) -> None:
         focus_editor=ed.focus_editor,
         config=ed.config,
         git_kind=lambda path: ed.git_flows.kind_for(path),
+        make_spawn=partial(gated_widget_spawn, ed.is_shutting_down),
     )
     ed.lsp_sync = LspSync(
         spawn=ed.app.run_worker,

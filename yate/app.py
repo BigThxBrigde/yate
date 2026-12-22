@@ -190,6 +190,10 @@ class YateApp(App[None]):
             ext_dirs=ext_dirs,
             restore_session=restore_session,
         )
+        # Bind the shutdown query onto the editor (bind_file_manager_exit
+        # precedent): the editor owns the semantic callable the widget
+        # factories inject as the gated-spawn gate (worker_spawn.py).
+        self.editor.bind_shutdown_gate(self.is_shutting_down)
         # --file-manager suppresses the one-time welcome page from the very
         # first frame: the fullscreen FM screen is the first visible frame;
         # the flag governs what the base screen shows after the FM pops and
@@ -311,6 +315,16 @@ class YateApp(App[None]):
             )
         except TimeoutError:
             log.warning("timed out draining %d worker(s)", len(workers))
+
+    def is_shutting_down(self) -> bool:
+        """Whether teardown has begun (``on_unmount`` arms the gate).
+
+        Public query method (rules section 3.4 read/query split), bound
+        onto the editor at construction for the L2 gated widget spawn
+        (``editor_components.worker_spawn``): lower layers must not read
+        the private ``_shutdown_started`` directly.
+        """
+        return self._shutdown_started
 
     @override
     def run_worker[ResultType](

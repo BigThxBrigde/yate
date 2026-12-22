@@ -58,6 +58,11 @@ from yate.paths import load_tcss
 from yate.editor_components import theme
 from yate.editor_components.scrollbars import apply_scrollbar_theme, apply_slim_scrollbars
 from yate.editor_components.theme import Theme
+from yate.editor_components.worker_spawn import (
+    WidgetSpawnFactory,
+    WorkerSpawn,
+    plain_widget_spawn,
+)
 from yate.logs import tracing
 
 log = tracing.get_logger(__name__)
@@ -381,11 +386,19 @@ class MarkdownDocScreen(ModalScreen[None]):
 
     DEFAULT_CSS = load_tcss("markdown-doc-screen.tcss")
 
-    def __init__(self, *, kind: str, lang: str, title: str) -> None:
+    def __init__(
+        self, *, kind: str, lang: str, title: str,
+        make_spawn: WidgetSpawnFactory | None = None,
+    ) -> None:
         super().__init__()
         self._kind = kind
         self._lang = lang
         self._title = title
+        # Teardown-gated widget spawn (worker_spawn.py); production wiring
+        # injects the app-scoped factory, headless tests keep the plain verb.
+        self._spawn: WorkerSpawn = (
+            plain_widget_spawn(self) if make_spawn is None else make_spawn(self)
+        )
         # (row, column, query length) over the rendered rows, document order
         self._hits: list[tuple[int, int, int]] = []
         self._hit_index = -1
@@ -427,7 +440,7 @@ class MarkdownDocScreen(ModalScreen[None]):
         """Start the background loader and follow theme switches."""
         # coroutine *function*: an eager coroutine would leak if the
         # worker never starts (closing pump)
-        self.run_worker(
+        self._spawn(
             self._load_doc, group="doc-load", exclusive=True,
             exit_on_error=False,
         )
@@ -540,7 +553,7 @@ class MarkdownDocScreen(ModalScreen[None]):
             return
         width = body.size.width
         if width > 0 and width != body.render_width:
-            self.run_worker(
+            self._spawn(
                 partial(self._rerender, width), group="doc-load", exclusive=True
             )
 
@@ -562,7 +575,7 @@ class MarkdownDocScreen(ModalScreen[None]):
         # dropped, leaving both colors and wrapping unrefreshed).
         width = self._body_width()
         self._pending_width = width
-        self.run_worker(
+        self._spawn(
             partial(self._rerender, width),
             group="doc-load", exclusive=True,
         )
@@ -593,7 +606,7 @@ class MarkdownDocScreen(ModalScreen[None]):
         self._pending_width = width
         if width == body.render_width:
             return
-        self.run_worker(
+        self._spawn(
             partial(self._rerender, width), group="doc-load", exclusive=True
         )
 

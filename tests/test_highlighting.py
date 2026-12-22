@@ -30,6 +30,7 @@ from yate.editor_syntax.engine import (
 )
 from yate.editor_syntax.tokens import Token
 from yate.editor_components.highlighting import HighlightMixin, HighlightProbe
+from yate.editor_components.worker_spawn import plain_widget_spawn
 
 
 class _HostWidget(Widget, HighlightMixin):
@@ -39,6 +40,8 @@ class _HostWidget(Widget, HighlightMixin):
         super().__init__()
         self._document = document
         self._init_highlight_state()
+        # plain verb: a bare host has no app-scoped factory to inject
+        self._spawn = plain_widget_spawn(self)
 
     @property
     @override
@@ -291,6 +294,8 @@ class _SwitchableHost(Widget, HighlightMixin):
         super().__init__()
         self._document = document
         self._init_highlight_state()
+        # plain verb: a bare host has no app-scoped factory to inject
+        self._spawn = plain_widget_spawn(self)
 
     @property
     @override

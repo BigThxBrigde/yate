@@ -19,7 +19,13 @@ from yate.config import YateConfig
 from yate.editor_components.commandline import PromptBar
 from yate.editor_components.explorer import ExplorerTree
 from yate.editor_components.file_manager.screen import FileManagerScreen
-from yate.flows import MessageFn, OpenSelectedFn, ScreenStackUi, StateQuery
+from yate.flows import (
+    MessageFn,
+    OpenSelectedFn,
+    ScreenStackUi,
+    StateQuery,
+    WidgetSpawnFactory,
+)
 from yate.flows.document_flows import DocumentFlows
 from yate.logs import tracing
 from yate.services.git import GitFileKind
@@ -48,6 +54,7 @@ class FileManagerFlows:
         focus_editor: Callable[[], None],
         config: YateConfig,
         git_kind: Callable[[Path], GitFileKind | None] | None = None,
+        make_spawn: WidgetSpawnFactory | None = None,
     ) -> None:
         # Screen-stack verbs and the mount query, injected as bound methods
         # / callables by the editor (no App handle is held here); the record
@@ -69,6 +76,10 @@ class FileManagerFlows:
         #: Git status lookup handed to the screen's rows (``None`` = no
         #: coloring; the editor wires ``ed.git_flows.kind_for``).
         self._git_kind = git_kind
+        #: Gated widget-spawn factory for the file manager screen; injected
+        #: by the shell composer (worker_spawn.py), ``None`` keeps the
+        #: plain verb in tests.
+        self._make_spawn = make_spawn
         #: Most recently built screen, used for lightweight git repaints.
         #: Staleness is guarded by the screen's own ``is_attached`` check.
         self._screen: FileManagerScreen | None = None
@@ -148,6 +159,7 @@ class FileManagerFlows:
             fullscreen=fullscreen,
             initial_dir=initial_dir,
             git_kind=self._git_kind,
+            make_spawn=self._make_spawn,
         )
         self._screen = screen
         return screen

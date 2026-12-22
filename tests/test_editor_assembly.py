@@ -149,7 +149,7 @@ def test_assembly_survives_without_widgets() -> None:
 
 
 def test_overlay_ctor_takes_stack_and_verbs() -> None:
-    """``OverlayFlows.__init__`` is the bundled 10-parameter M1 shape."""
+    """``OverlayFlows.__init__`` is the bundled M1 shape + spawn factory."""
     params = list(inspect.signature(OverlayFlows.__init__).parameters)
     assert set(params) == {
         "self",
@@ -162,9 +162,10 @@ def test_overlay_ctor_takes_stack_and_verbs() -> None:
         "session",
         "workspace",
         "prompt",
+        "make_spawn",
         "on_search_results",
     }
-    assert len(params) == 11
+    assert len(params) == 12
 
 
 def test_screen_stack_ui_is_frozen() -> None:

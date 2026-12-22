@@ -33,7 +33,7 @@ from yate.editor_components.manual import MarkdownDocScreen
 from yate.editor_components.modals import HelpScreen, OutputScreen
 from yate.editor_components.palette import PaletteScreen
 from yate.editor_components.screensaver import ScreensaverScreen
-from yate.flows import MessageFn, ScreenStackUi, StateQuery
+from yate.flows import MessageFn, ScreenStackUi, StateQuery, WidgetSpawnFactory
 from yate.keymaps.base import ActionRunner
 from yate.keymaps.registry import KeymapSet
 from yate.registries import ActionRegistry, CommandRegistry
@@ -70,6 +70,7 @@ class OverlayFlows:
         session: EditorSession,
         workspace: Workspace,
         prompt: PromptBar,
+        make_spawn: WidgetSpawnFactory | None = None,
         on_search_results: SearchResultsFn | None = None,
     ) -> None:
         # Screen-stack verbs and the top-screen query, injected as bound
@@ -84,6 +85,10 @@ class OverlayFlows:
         self.session = session
         self.workspace = workspace
         self.prompt = prompt
+        # Gated widget-spawn factory for the overlay screens it builds
+        # (markdown docs, find & replace, palette); injected by the shell
+        # composer (worker_spawn.py), ``None`` keeps the plain verb in tests.
+        self._make_spawn = make_spawn
         # Editor-owned verbs, unpacked from the frozen record (M1); the
         # attribute names are unchanged, so every method body stays verbatim.
         self._message = verbs.message
@@ -136,7 +141,9 @@ class OverlayFlows:
         """Push a markdown document screen unless one is already up."""
         if not self._mounted() or isinstance(self._current_screen(), MarkdownDocScreen):
             return
-        self.push(MarkdownDocScreen(kind=kind, lang=lang, title=title))
+        self.push(MarkdownDocScreen(
+            kind=kind, lang=lang, title=title, make_spawn=self._make_spawn,
+        ))
 
     def open_file_palette(self) -> None:
         """Quick file open: fuzzy palette over the workspace files (ctrl+p)."""
@@ -337,6 +344,7 @@ class OverlayFlows:
             readonly_notice=self._readonly_notice,
             refresh=self._refresh,
             on_results=self._on_search_results,
+            make_spawn=self._make_spawn,
         ))
 
     def _palette(self, mode: str) -> PaletteScreen:
@@ -354,6 +362,7 @@ class OverlayFlows:
             refresh=self._refresh,
             preview=self.config.file_preview,
             recent=self.session.recent,
+            make_spawn=self._make_spawn,
         )
 
     def toggle_screensaver(self) -> None:

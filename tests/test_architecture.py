@@ -522,8 +522,8 @@ SIZE_EXEMPT_FILES: frozenset[str] = frozenset({
 #: backfills only this map (guard ``test_size_exemption_line_counts_match_source``).
 SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
-    "editor_components/file_manager/screen.py": 1051,
-    "editor_components/view.py": 977,
+    "editor_components/file_manager/screen.py": 1062,
+    "editor_components/view.py": 989,
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1008,
@@ -1603,27 +1603,24 @@ def test_flow_modules_hold_no_app_handle() -> None:
         assert lines == [], (path, lines)
 
 
-#: Bare ``run_worker(...)`` call sites frozen on 2026-12-20 (arch-review
-#: P0-1, ``test_worker_spawns_go_through_the_gated_spawn``).  The teardown
-#: gate (``YateApp.run_worker`` override) only sees workers started through
-#: the injected ``spawn=app.run_worker`` verb; every widget- or command-level
-#: ``self.run_worker(...)`` bypasses it.  New sites are forbidden: converge
-#: onto the injected spawn verb instead.  Repayment targets for the legacy
-#: widget-level entries (first convergence batch named by the 2026-12-16
-#: smoke review): ``manual.py``, ``palette.py``, ``find_replace.py``,
-#: ``terminal.py``, ``highlighting.py``, ``file_manager/screen.py``.
-#: ``app.py`` is the L4 gate owner itself (its override calls
-#: ``super().run_worker`` once to reach Textual).
+#: Frozen ``.run_worker(...)`` call sites (arch-review P0-1,
+#: ``test_worker_spawns_go_through_the_gated_spawn``; repayment completed
+#: 2026-12-22).  Widget-level spawns converge onto the gated factory in
+#: ``editor_components/worker_spawn.py``: components bind it via constructor
+#: injection (``make_spawn``), so a debounced spawn firing mid-teardown is
+#: registered with ``start=False`` instead of starting a task.  The four
+#: remaining sites are all sanctioned gate paths, never bypasses:
+#: ``app.py`` is the gate owner itself (its override calls
+#: ``super().run_worker`` once to reach Textual); ``editor.py`` /
+#: ``commands.py`` are app-level calls that pass through the gate; and
+#: ``worker_spawn.py`` hosts the one widget-level call site (gated + the
+#: plain unwired-test fallback).  New widget-level ``.run_worker`` call
+#: sites are forbidden: inject ``make_spawn`` instead.
 WORKER_SPAWN_LEGACY_SITES: dict[str, int] = {
     "app.py": 1,
     "commands.py": 1,
     "editor.py": 1,
-    "editor_components/file_manager/screen.py": 1,
-    "editor_components/find_replace.py": 2,
-    "editor_components/highlighting.py": 1,
-    "editor_components/manual.py": 4,
-    "editor_components/palette.py": 2,
-    "editor_components/terminal.py": 1,
+    "editor_components/worker_spawn.py": 2,
 }
 
 
@@ -1647,13 +1644,16 @@ def _bare_run_worker_calls(path: Path) -> int:
 def test_worker_spawns_go_through_the_gated_spawn() -> None:
     """Every ``run_worker`` call site is registered (arch-review P0-1).
 
-    The teardown-window spawn gate is selective today: injected ``spawn=``
-    callers pass through it, widget-level ``self.run_worker`` calls do not.
-    The same defect class has recurred five times since 2026-09-23, so the
-    invariant is now enforced: a bare call site may only exist where this
-    registry says so, and the registry is checked both ways (unknown file or
-    drifted count fails).  Convergence onto the injected ``spawn`` verb
-    shrinks the registry in the same change that removes the calls.
+    The gate is selective by construction: injected ``spawn=`` / injected
+    ``make_spawn`` callers pass through it, a bare ``self.run_worker`` call
+    does not.  The same defect class had recurred five times since
+    2026-09-23, so the invariant is enforced: a call site may only exist
+    where the registry says so, and the registry is checked both ways
+    (unknown file or drifted count fails).  The 2026-12-22 repayment
+    converged every widget-level spawn onto
+    ``editor_components/worker_spawn.py``; the remaining four entries are
+    sanctioned gate paths (see the registry comment), and the set only
+    shrinks -- never grows.
     """
     found: dict[str, int] = {}
     for path in YATE.rglob("*.py"):
