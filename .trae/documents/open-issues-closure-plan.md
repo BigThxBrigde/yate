@@ -336,4 +336,32 @@ shell `6af4bf9f` / completion `3d3a511f` / file_manager+mouse `f42ae5a9`）
 
 ### 8.5 收尾门禁（并行口径，主代理亲跑）
 
-见文末「最终门禁」表（W-R4 执行后回填）。
+| 门禁 | 结果 |
+|---|---|
+| pyright strict（yate/ tests/ tools/ pack/） | 0 errors / 0 warnings |
+| pytest 全量（`-n auto`，评审修复后复跑） | 全绿（10 skipped），exit 0 |
+| 架构测试 + 新增 spawn 闸门测试 | 67 passed（64 守卫 + 3 生命周期/演练） |
+| 覆盖率（`--cov=yate`） | 92.82% ≥ 75 |
+| 冒烟（`tools.smoke_test run`） | 129/129 scenarios，1579/1579 checks |
+
+### 8.6 自动评审闭环（code-review-expert，2026-12-22）
+
+**Overall: APPROVE**——0 BLOCKER / 0 MAJOR。六个指定风险点（spawn 闭包签名 vs
+Textual 8.2.8、`EditorView.__init__` 赋值时序、`on_unmount`-in-run_test 模式、
+chunked 路由惰性 `leaf_for`、shell prompt 动词逐参等价、ChordEntry 迁移无环）
+全部实证核验通过；生产 6 个 `make_spawn` 构造点 grep 全量取证无遗漏。
+
+处置记录：
+
+| 发现 | 处置 | 提交 |
+|---|---|---|
+| MINOR-1 worker_spawn.py 缺 future annotations | 已修 | `9d05149d` |
+| MINOR-2 keymaps/base.py E305 空行 | 已修 | `9d05149d` |
+| MINOR-3 `ref(...)` 提交类型不在规则清单 | 修订规则文本收录为 `refactor` 许可缩写（master 既有史一致使用） | `9d05149d` + `70a94223`（首笔误入主 worktree，已撤销重提） |
+| S-3 `ensure_row_for_leaf` 卫语句未覆盖 | 补两条直调断言 | `9d05149d` |
+| S-1 prompt 字面量无测试钉扎 | 不采纳（真实 app 断言面另行波次） | — |
+| S-2 None 回落静默绕过面 | 不采纳加固（6/6 生产接线已实证；漏注会即时大声失败于测试宿主） | — |
+| S-4 闸门生效无日志 | 不采纳（与 app 级闸门同一静默语义） | — |
+| S-5 editor.py `panes/session` 并行 | **有意保留**：该合并行是 editor.py 1016 行冻结值（M1.3）的承重压缩，还原即越线 | — |
+
+评审修复后复跑全量门禁全绿（见 §8.5）。分支未推送、未合流 master。
