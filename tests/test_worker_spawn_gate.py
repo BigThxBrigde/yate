@@ -17,6 +17,7 @@ their own lifecycle coverage here:
 
 from __future__ import annotations
 
+import ast
 import asyncio
 from collections.abc import Callable
 from pathlib import Path
@@ -33,6 +34,44 @@ from yate.editor_components.worker_spawn import gated_widget_spawn
 _bare_run_worker_calls = cast(
     "Callable[[Path], int]", getattr(arch, "_bare_run_worker_calls")
 )
+
+_PROJECT: Path = Path(__file__).resolve().parent.parent
+_YATE: Path = _PROJECT / "yate"
+
+#: The widgets that spawn through the injected gated factory (the six
+#: components of the 2026-12-22 repayment plus the per-pane view).
+_SPAWN_OWNERS: frozenset[str] = frozenset({
+    "EditorView",
+    "MarkdownDocScreen",
+    "PaletteScreen",
+    "FindReplaceScreen",
+    "TerminalPanel",
+    "FileManagerScreen",
+})
+
+
+def test_production_constructions_wire_the_gated_spawn() -> None:
+    """Every production construction of the spawn owners injects make_spawn.
+
+    Guard for review S-2: ``make_spawn`` is optional (the unwired fallback
+    serves headless test constructions), so the frozen ``.run_worker``
+    registry cannot catch a *future production construction site* that
+    forgets the factory -- it would silently bypass the teardown gate.
+    This AST scan can: every constructor call of the six spawn-owning
+    widgets under ``yate/`` must pass a ``make_spawn`` keyword.
+    """
+    missing: list[str] = []
+    for path in sorted(_YATE.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in _SPAWN_OWNERS
+                and not any(kw.arg == "make_spawn" for kw in node.keywords)
+            ):
+                missing.append(f"{path.relative_to(_PROJECT)}:{node.lineno}")
+    assert not missing, f"production constructions missing make_spawn: {missing}"
 
 
 def test_gated_widget_spawn_keeps_widget_ownership() -> None:

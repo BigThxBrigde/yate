@@ -33,6 +33,10 @@ from collections.abc import Callable
 from textual.widget import Widget
 from textual.worker import Worker, WorkType
 
+from yate.logs import tracing
+
+log = tracing.get_logger(__name__)
+
 #: A bound spawn for one widget -- same signature as ``Widget.run_worker``.
 type WorkerSpawn = Callable[..., Worker[object]]
 
@@ -69,6 +73,8 @@ def gated_widget_spawn(gate: Callable[[], bool], widget: Widget) -> WorkerSpawn:
     ) -> Worker[ResultType]:
         if gate():
             start = False
+            # teardown forensics: the worker is registered but never starts
+            log.debug("gated widget spawn held unstarted: group=%s", group)
         return widget.run_worker(
             work,
             name=name,

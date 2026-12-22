@@ -792,6 +792,9 @@ def test_shell_command_runs_without_freezing_ui() -> None:
                 # F2 opens the shell prompt in vsc mode (":" is vim-only)
                 await pilot.press("f2")
                 assert prompt_bar.active_mode == "shell"
+                # pin the activation literals the compose closure passes
+                # (review S-1: the verb lost the literals to the wiring)
+                assert prompt_bar.input.placeholder == "shell command"
                 for ch in "echo hi":
                     await pilot.press(ch)
                 await pilot.press("enter")
