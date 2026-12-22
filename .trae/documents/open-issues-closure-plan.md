@@ -212,3 +212,55 @@ flowchart TD
 | 冒烟 | 129/129 scenarios，1579/1579 checks |
 
 工作区洁净，逐波提交（W1 `e29fd3ef`；W2–W5 见后续提交）。未推送、未合流 master。
+
+## 八、偿还执行波（2026-12-22 续作，用户指令「应修尽修」）
+
+用户 2026-12-22 指令：开放项当修尽修，**不含**有明文"暂不修复"标记者。据此复核 §七
+的终态登记，两处修正后继续执行：
+
+### 8.1 范围复核结论（实测取证）
+
+- **W3 偿还复判为"应修"**：§七 W3 的"机械替换会引入回归"论证不成立——`Widget.run_worker`
+  内部自行构造 `Worker(node=self)`（Textual 8.2.8），闸门旁路的根源只是没有先查
+  `_shutdown_started`。保所有权过闸门无需 Textual 私有 API：注入的 spawn 闭包先查
+  App 公开只读面再委托 `widget.run_worker(..., start=False)`，node / group / exclusive
+  语义逐参保留。§七 W3 登记的 `highlighting.py:419`（禁 app 级分组）与 `terminal.py:663`
+  （PTY 悬挂）两项担忧在 node 保留方案下消解。
+- **R11 四个 "annotation-only" 键复判为"维持登记"**：window / hover / lsp_sync / prompt
+  四流程正文实为真实协作者调用（window_flows 10+ 个 `self.panes.*` 操作、
+  prompt_flows 12 个 `self.prompt.*` 调用），偿还文本"annotation-only"陈述与代码不符；
+  机械替换会突破 #55 参数预算（每流程需 8–12 个动词 → 必须 `*Ui` 记录化重构），
+  属重设计波次。它们带具体偿还路径 + "not yet scheduled" 明文标记，按用户排除条款
+  维持登记；登记文本中的 "annotation-only" 失真随本次修正。
+- **可机械执行的 R11 键（本轮执行）**：mouse（LEFT_BUTTON 常量迁 L0 keyproto）、
+  whichkey（ChordEntry 数据类迁 L1）、quickfix（RevealFn 别名迁 flows 包）；
+  completion 按 "repay partially" 执行 `buffer_completions` 迁 L0/L1（键保留、
+  偿还文本更新）。shell / navigation / file_manager 三个键经用法核实后按同判据决定
+  执行或维持登记（逐项实证，见执行记录）。
+- **维持不动**：overlay（by design 明文）、§七 W2/W4/W5 全部终态登记、B3/C6/E4/P2-3
+  等既有裁定项。
+
+### 8.2 W-R1：worker 偿还执行设计（gate 在 app、所有权在 node）
+
+1. `yate/app.py`：新增公开只读 property `is_shutting_down -> bool`（读
+   `_shutdown_started`；L3/L2 禁读 L4 私有态，§四）。
+2. 新模块 `yate/editor_components/worker_spawn.py`：PEP 695 别名
+   `type WorkerSpawn = Callable[..., Worker[object]]`（#26 守卫形态）+
+   `gated_widget_spawn(app, widget) -> WorkerSpawn` 工厂：闭包内
+   `if app.is_shutting_down: kwargs["start"] = False` 后委托
+   `widget.run_worker(work, **kwargs)`。该模块是 widget 级唯一 `.run_worker(` 调用点
+   （与 editor_compose 的 `spawn=ed.app.run_worker` 属性引用同构，均为闸门路径）。
+3. 六个组件（manual ×4 / palette ×2 / find_replace ×2 / terminal / highlighting /
+   file_manager screen）构造注入 `spawn: WorkerSpawn`，正文 `self.run_worker(` →
+   `self._spawn(`；editor_compose 工厂接线 `gated_widget_spawn(ed.app, w)`。
+4. `WORKER_SPAWN_LEGACY_SITES` 收缩为 `{"app.py": 1, "editor_components/worker_spawn.py": 1}`
+   （闸门自身 + 唯一 widget 级闸门路径）；规则 §六 #57 行与登记注释同步；editor.py / commands.py
+   两处 app 级调用已走闸门，不在收缩面。
+5. 生命周期测试（新 `tests/test_worker_spawn_gate.py`，pilot 载荷）：
+   ① 注入 spawn 产生的 `Worker.node is widget`（所有权保留）；② shutdown 后 spawn
+   返回 `start=False` 的未启动 worker；③ 守卫负向演练（新裸调用判红）。
+
+### 8.3 执行与验收
+
+逐项小步提交（每键/每组件一笔或一组）；每步 `pytest tests/test_architecture.py -q` 绿；
+收尾全量门禁 + code-review-expert 自动评审 + 回填本节。执行记录随提交登记在 §8.4。
