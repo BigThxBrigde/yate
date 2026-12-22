@@ -101,6 +101,10 @@ L3→L2 注入回调命中 detached DOM（`_render_list` 的 `query_one`、`_ref
 
 ## 五、Suspects（需 profiler 或设计裁决，不影响 verdict）
 
+> 2026-12-22 清零复核：本节 5 条与 §六 1 条均维持登记（constant-factor / 非热路径 /
+> 纯读，需 profiler 或设计裁决，无实测不优化），逐项依据见
+> `../documents/open-issues-closure-plan.md` §七 W2。
+
 - [SUSPECT] `yate/editor.py:592` `_refresh_chrome` 每击键全量重绘（constant-factor）；
 - [SUSPECT] `yate/editor_lsp/manager.py:641` 补全请求两次全文 `list()` 拷贝（worker + 0.12s 防抖）；
 - [SUSPECT] `yate/editor_components/diff/screen.py:356` `_nearest_region` O(R) 扫描 + 每次分配（非热路径）；

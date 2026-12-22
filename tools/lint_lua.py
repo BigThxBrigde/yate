@@ -295,7 +295,11 @@ def check_source(
     for number, raw in enumerate(raw_lines, start=1):
         if "\t" in raw:
             issues.append(Issue(path, number, "tab", "tab character"))
-        if raw != raw.rstrip():
+        # Strip the CR that ``crlf`` already reports before checking trailing
+        # whitespace, so a CRLF file does not produce one trailing-space
+        # finding per line; a real trailing space/tab still trips this rule.
+        body = raw.removesuffix("\r")
+        if body != body.rstrip():
             issues.append(Issue(path, number, "trailing-space", "trailing whitespace"))
         if len(raw) > MAX_LINE_LENGTH:
             issues.append(

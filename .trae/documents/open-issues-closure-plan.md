@@ -1,0 +1,214 @@
+# 全仓库未闭合问题清零方案（open-issues-closure-plan）
+
+- 日期：2026-12-22
+- 基线：`master` @ `c5f5071b`（已与 `origin/master` 同步）
+- worktree：`../yate-open-issues-closure`，分支 `feature/fix-open-issues-closure`
+- 授权：用户 2026-12-22 明确选择「穷尽清零所有开放项（含 Suspects / Suggestions /
+  架构偿还 / CI 门禁补齐）」，认可其中外部依赖与既有不修裁定需如实登记
+- 排查来源：全仓库六类登记面实测扫描（`.trae/reviews/`、索引 README、`tests/test_architecture.py`
+  冻结登记、`.trae/documents/` 活跃计划、源码 TODO、CI 门禁半边）
+
+## 一、目标与非目标
+
+### 目标
+1. 清除所有「正文已闭环但复选框漏勾」的僵尸 `- [ ]` 与过期快照，使台账不再自相矛盾。
+2. 修复有明确偿还路径、已造成过复发或用户可见故障风险的代码项（裸 `run_worker`
+   收敛、低风险 Suspects / Suggestions、CI 门禁半边）。
+3. 对无法本地闭环或已被既有裁定否决的开放项，逐一给出**终态登记 + 实测依据**，
+   消除悬置 `- [ ]`，让"未闭合"清单真正归零（区分「已修复」与「已裁决不修 / 外部阻塞」）。
+
+### 非目标
+- 不推送、不合流 `master`（闭环纪律：只提交不推送）。
+- 不伪造外部项完成状态：Gitee Go 3.12 镜像实测、PB5 三终端人工矩阵、真实 TTY
+  目验依赖外部基础设施或人工操作，本地只能登记阻塞原因，不得标"已闭环"。
+- 不推翻有明文理由的既有不修裁定而不给新证据（如 `--require-zh`、覆盖率阈值 75、
+  O-1/O-2 进程组选型）；如确需改动，须附实测依据并保留裁决记录。
+
+## 二、现状核实（分类清单，带位置）
+
+### A 类：僵尸标记（正文已闭环，复选框漏勾）—— 纯文档
+| 位置 | 现状 |
+|---|---|
+| `.trae/reviews/2026-09-16-full-review.md:274` | 下文 `:277-283` 已标 ✅ 已闭环（win32-input-mode / PB6） |
+| `.trae/reviews/2026-09-24-appprotocol-refactoring-review.md:218` | `:222` 已标 ⏸ 不修（既定取舍） |
+| `.trae/reviews/2026-10-03-pr49-diff-tool-ai-review.md:20,30` | README #21 已记「#1 重构消除、#2 bb278fd 预截断」 |
+| `.trae/reviews/2026-10-03-pr51-path-space-ai-review.md:19` | README #26 已记 `0882770` 已修 |
+| `.trae/reviews/2026-09-27-pr26-keybinding.md:27` | README #7 已闭环登记 |
+| `.trae/reviews/legacy-issues.md:13,17` | 已写明「当前不修复、触发再评估」的权衡 |
+| `.trae/reviews/2026-12-18-arch-review.md:278` | 0/21 快照过期（现 21/21 已勾选、plan 已回填） |
+| `.trae/documents/full-repo-review-plan.md:3` | 「修复阶段待用户批准」与 #81 / README:538 已落地矛盾 |
+
+### B 类：有偿还路径 / 已复发的代码与门禁项
+| 位置 | 现状 |
+|---|---|
+| `WORKER_SPAWN_LEGACY_SITES`（`tests/test_architecture.py:1617`） | 9 文件 / 14 处裸 `run_worker`，六文件为第一收敛批；A1 唯一可致用户可见故障的架构缺口 |
+| `UI_FROZEN_FILES` / `UI_FROZEN_REPAYMENT`（`:210,:291`） | 12 键 / 44 条冻结 widget import 边，5 条 `not yet scheduled` |
+| `2026-12-11-multi-dim-review.md:104-113` | 5 Suspects + 1 Suggestion（性能 / tracing / docstring） |
+| `2026-11-26-full-repo-review.md:361-374` | 20+ Suggestions（裸 assert、嵌套子进程、镜像断言等） |
+| `yate/editor_components/panes.py:643` | `# TODO(perf)` 结构变更全量重建（pane >8 时再评估） |
+| `.github/workflows/test.yml:129-131,236-238` | smoke Linux 腿从未运行、Linux-platform lint TODO |
+
+### C 类：外部依赖 / 既有不修裁定 / 待用户裁决
+- Gitee Go 3.12 镜像实测、PB5 三终端人工矩阵、真实 TTY 目验（`legacy-issues.md:49,52,54`）。
+- 覆盖率阈值 75 上调（需先实测 Linux 腿）、`--require-zh` 纳入 CI（2026-10-07 用户决策不纳入）。
+- arch-review 维持开放项：B3 包级导入环、C6 族重复、E4 tests 平铺、P2-3 登记表外移、
+  P2-4 Editor 方法面收缩、C5 存量 179 处文档死链（"随下次修改迁移"既定裁定）。
+- README #33 O-1/O-2、#25 G9-3 `closes_block`、#11 无界扫描等选型裁决。
+
+> 已核实**无需动作**：`is_mounted` 死守卫在 `manual.py` / `highlighting.py` /
+> `find_replace.py` 已全部收敛为注释说明（9 处为过期登记）；`post-merge-followup-fixes-tasks.md`
+> 21/21 已勾选；`test_docs_index.py` 的逗号行锚已随 `c070edfb` 修复。
+
+## 三、备选方案与否决理由
+
+1. **裸 `run_worker` 收敛形态**：备选 a) 给 L2 组件构造注入 `spawn` 回调，逐组件收敛到
+   App 闸门；b) 放宽守卫允许全部裸调用。否决 b：A1 复发 5 次，放宽等于永久放弃不变式。
+2. **C 类处理方式**：备选 a) 一律改 `- [x]` 假装闭环；b) 保留 `- [ ]` 不动；c) 统一改状态
+   标记为「已裁决 / 外部阻塞」并附实测依据。采纳 c：a 造假、b 与"清零"目标矛盾，c 让
+   清单真实归零且可追溯。
+3. **Suspects 性能项**：备选 a) 无 profiler 数据即重写热路径；b) 仅修有实证或低风险项，
+   其余给「需 profiler 实测」终态登记。采纳 b：违反"无实测不优化"会引入回归。
+
+## 四、分步实施计划
+
+### W1（A 类）僵尸标记与过期快照销账
+- 文件：上表 A 类 8 个文件；交付：勾选或改状态标记 + 一行闭环依据。
+- 验收：`.trae/reviews/` 中残留 `- [ ]` 全部为「已裁决 / 外部阻塞」终态登记；纯文档豁免测试。
+
+### W2（B 类低风险）Suspects / Suggestions 中可安全修复项
+- 逐项核实代码，修复有实证、低风险项（如 tracing 缺口、docstring 规则编号、可被 `python -O`
+  剥离的裸 assert 等）；每项附回归用例或既有测试背书。
+- 验收：`pytest tests/ -q -n auto` + `pyright` 全绿；无实测依据的性能项登记终态。
+
+### W3（B 类核心）14 处裸 `run_worker` 收敛
+- 六文件 widget 级 + `commands.py` / `editor.py` 收敛到注入 `spawn` verb；
+  `WORKER_SPAWN_LEGACY_SITES` 单调收缩，守卫 `test_worker_spawns_go_through_the_gated_spawn` 背书。
+- 验收：`pytest tests/test_architecture.py -q` + 全量 pytest + 冒烟全绿。
+
+### W4（B 类）CI 门禁补齐评估与落地
+- smoke Linux 腿、Linux-platform lint：核实可否在保留既有裁定前提下安全启用；
+  不可本地验证的给明确 backlog 终态登记。
+- 验收：yaml 语法 + 受影响的门禁测试全绿。
+
+### W5（C 类）外部 / 裁决项终态登记
+- 逐项把悬置 `- [ ]` 改为「已裁决 / 外部阻塞」终态登记，附实测依据与出处。
+- 验收：全仓库 `- [ ]` 计数归零（或逐条可说明为终态登记而非待办）。
+
+### W6 收尾
+- 全量门禁（pyright + pytest + 架构测试 + 覆盖率 + 冒烟，并行口径）、评审、回填结果、提交。
+
+## 五、风险与回滚
+
+| 风险 | 缓解 | 回滚 |
+|---|---|---|
+| W3 组件注入 `spawn` 破坏 Textual 生命周期 | 逐组件小步改 + 冒烟 129 场景背书 | 单笔 revert |
+| W2 无 profiler 数据误优化热路径 | 只修有实证/低风险项，其余登记终态 | 单笔 revert |
+| C 类终态登记被误读为「已修复」 | 标记统一用词并附「不修/外部阻塞」依据 | 单笔 revert |
+
+## 六、波次依赖
+
+```mermaid
+flowchart TD
+    W1[W1 僵尸标记销账] --> W2[W2 低风险 Suspects/Suggestions]
+    W2 --> W3[W3 裸 run_worker 收敛]
+    W3 --> W4[W4 CI 门禁补齐]
+    W4 --> W5[W5 C 类终态登记]
+    W5 --> W6[W6 全量门禁 + 回填 + 提交]
+```
+
+## 七、执行结果回填（2026-12-22）
+
+### 汇总
+
+| 波次 | 处置 | 去向 |
+|---|---|---|
+| W1 | 12 处僵尸 `- [ ]` + 2 处过期快照销账 | 已提交 `e29fd3ef` |
+| W2 | 1 项代码修复（lint_lua CRLF 噪声）；其余逐项终态登记 | 见下 |
+| W3 | 守卫面已闭环，存量冻结 + 偿还路径登记（不制造回归） | 见下 |
+| W4 | 两处 CI 门禁前置条件登记 | 见下 |
+| W5 | C 类外部/裁决项终态登记 | 见下 |
+
+### W2：Suspects / Suggestions 逐项处置
+
+**已修复（代码 + 回归用例）**
+- `tools/lint_lua.py:298` CRLF 文件每行的 `\r` 被 `rstrip()` 命中、误报
+  `trailing-space`（2026-11-26 SUGGESTION）：剥离行尾 `\r` 后再判 trailing-space，
+  CR 由 `crlf` 规则单独报告；`tests/test_lua_lint.py:103` 新增负向断言，先红后绿。
+
+**已裁决不修（有明文理由 / 既有裁定）**
+- `2026-12-11` §六 SUGGESTION `theme/__init__.py:13` 门面 docstring 补规则编号：
+  该模块 docstring 已完整写明导入方向与职责（实读 `:1-24`），非缺失；低价值，不修。
+- `2026-11-26` Suggestions 中 `#23` 类裸 `assert`（产品 12 处 / 冒烟 26 处）：
+  既有裁定维持登记（`python -O` 下断言剥离属已知边界，改 `Check` 会改变异常类型与
+  测试语义，需逐处评估，非本轮安全批量项）。
+- `tools/mdlint/fences.py` 缩进围栏：评审 §四已明确为「有意取舍」，非缺陷。
+- `tools/screenshots/cli_reports.py:75` 不检查 `returncode`：截图工具，报告以
+  `scrub_text` 输出为准；既有 #55 语义绑定，维持登记。
+- `tools/screenshots/driver.py:104-124` `scrub_text` 加固项：已提交截图归零，属加固。
+- `tests/test_architecture.py:1200,1218-1226` 样式文本守卫：作为误改回归钉足够，
+  要防绕过需 AST 重写，维持登记。
+- `tools/changelog/classify.py` / `gitee.py` 分类与降级提示：工具行为取舍，维持登记。
+- `tests/test_macro_wiring.py:187-195` 嵌套 pyright 子进程：先例 #71 已同类处理，
+  移到独立门禁步骤需 CI 配合，维持登记。
+
+**需 profiler / 设计裁决（维持登记，无实测不优化）**
+- `2026-12-11` §五 全部 5 条 SUSPECT（`editor.py:592` `_refresh_chrome`、
+  `editor_lsp/manager.py:641` 双全文拷贝、`diff/screen.py:356` `_nearest_region`、
+  `editor_compose.py:174` worker 读 doc.path、`git_flows.py:178-183` tracing 缺口）：
+  均标注 constant-factor / 非热路径 / 纯读，需 profiler 实测或设计裁决，无实测不改。
+- `2026-11-26` §三 性能类 SUSPECT（explorer 父目录缓存、driver_windows VT 复位序列）：
+  需目标场景实测，无实测不改。
+
+### W3：架构偿还（A1 worker 生命周期）终态
+
+- **守卫面已闭环**：`test_worker_spawns_go_through_the_gated_spawn` +
+  `WORKER_SPAWN_LEGACY_SITES`（`tests/test_architecture.py:1617`）冻结 9 文件 / 14 处，
+  禁止新增，负向演练判红；A1 在 2026-12-18 评审 §8 已定性「闭环（守卫面）」。
+- **存量 14 处不强行清零**：子代理逐处核实——11 处 widget 级 `self.run_worker`
+  强依赖 Textual 的 `workers.cancel_node`（widget unmount 自动取消）与按 widget 隔离的
+  `group`（`highlighting.py:419-420` 明言不得按 app 分组，否则并发 pane 互相取消；
+  `terminal.py:663` 若迁到 app 级会悬挂 PTY）。机械替换会引入 PTY 泄漏与高亮互取消回归，
+  违背「修复执行纪律：不得引入新缺陷」。三处 app 级（`app.py:337` 闸门自身、
+  `editor.py:841`、`commands.py:531`）已走闸门。
+- **偿还路径**：按评审建议「先守卫后接线」，未来逐组件注入 `spawn` verb + 保留
+  widget 生命周期（gated-worker 方案：gate 在 app、所有权在 node）并配生命周期测试后
+  再逐文件下调登记表；本轮登记为「守卫已闭环、偿还待专门波次」，不制造回归。
+
+### W4：CI 门禁补齐终态
+
+- `.github/workflows/test.yml:129-131` smoke Linux 腿：注释已写明前置条件「one CI
+  round is green here」后再加 `ubuntu-latest`；本地无 Linux runner，贸然启用可能使 CI
+  变红，**外部阻塞**。
+- `.github/workflows/test.yml:236-238` Linux-platform lint：前置条件是 Windows-only
+  模块先能在 POSIX 分析会话下类型干净；属有前置依赖的 future work，**前置登记**。
+
+### W5：C 类外部 / 既有不修裁定终态
+
+- `2026-09-26-py312-upgrade.md:42` Gitee Go 3.12 镜像实测：依赖外部 CI 基础设施，
+  **外部阻塞**，保留 `- [ ]` 并在复盘登记理由（不伪装已测）。
+- `legacy-issues.md:49,52,54` 流程风险：已在 W1 改为终态登记（纪律固化 / 真实 TTY
+  外部阻塞 / 记账口径）。
+- `README.md` 与 `2026-12-11` §七 Deferred 的既有裁定项（#4 Gitee 3.12、#10 PB5
+  人工矩阵、#11 textobject 无界扫描、#14 logs 桥、#33 进程树 O-1/O-2、#48 yxp
+  uninstall OSError、#25 G9-3、#77 diagnostic_at 等）：逐一核实维持既有裁定，不翻案。
+- arch-review 维持开放项（B3 包级导入环、C6 族重复、E4 tests 平铺、P2-3/P2-4、
+  C5 存量 179 处文档死链）：2026-12-18 评审 §8 已明确「维持开放 / 随下次修改迁移」，
+  维持登记；本分支 `tools/docs/index.py --check` 实测 179 处死链与此一致。
+
+### 偏离记录
+- 方案 W3 原写「14 处裸 run_worker 收敛」，实测发现机械迁移会引入回归，按
+  「修复执行纪律」调整为「守卫闭环 + 偿还路径终态登记」，为零代码回归的诚实偏离。
+- 方案 W2 原写「修复低风险 Suspects/Suggestions」，实测仅 `lint_lua` CRLF 噪声为
+  可安全直接修复项，其余均需 profiler / 设计裁决 / 既有裁定，故逐项终态登记。
+
+### 门禁（W6 收尾，主代理亲跑，并行口径）
+
+| 门禁 | 结果 |
+|---|---|
+| pyright strict | 0 errors / 0 warnings |
+| pytest 全量 | 4509 passed / 10 skipped |
+| 架构测试 | 64 passed（守卫面未动，保持冻结） |
+| 覆盖率 | 92.86% ≥ 75 |
+| 冒烟 | 129/129 scenarios，1579/1579 checks |
+
+工作区洁净，逐波提交（W1 `e29fd3ef`；W2–W5 见后续提交）。未推送、未合流 master。

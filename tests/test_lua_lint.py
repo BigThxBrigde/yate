@@ -112,7 +112,11 @@ def test_crlf_file_is_reported(tmp_path: Path) -> None:
 
     issues = lint_lua.check_paths([path], set(), lambda source, name: None)
 
-    assert "crlf" in {issue.rule for issue in issues}
+    rules = {issue.rule for issue in issues}
+    assert "crlf" in rules
+    # The CR is already reported by the crlf rule; trailing-space must not
+    # double-report every line of a CRLF file (2026-11-26 SUGGESTION).
+    assert "trailing-space" not in rules
 
 
 def test_invalid_utf8_file_is_reported_as_a_read_issue(tmp_path: Path) -> None:
