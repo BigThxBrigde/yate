@@ -277,6 +277,7 @@ assert set(parsed) == SIZE_EXEMPT_FILES
 
 `../documents/post-merge-followup-fixes-tasks.md` 实测：`- [ ]` **21 条**、`- [x]` **0 条**。
 `post-merge-followup-fixes-plan.md` 头部状态仍写"待执行"，基线记为 `feature/enh-full-repo-review` @ `8da5ef11`，用户授权写的是"全部修复"。
+*（2026-12-22 现状核注：以上为本评审时点快照，现已闭环——任务清单 21/21 勾选，plan 头部回填"全部完成"，见 §8 C4 行；此处保留原始实测数字不改写历史事实。）*
 
 ⚠️ 但 `.trae/reviews/2026-11-30-post-merge-review.md:63-84` 已逐条标注 S1/S2 定案、S3/G1–G13 已修、D-11 定案；对应实现提交（`6dc894e3` / `c96bd5f8` / `e016f197`）⚠️ 据称为 HEAD 祖先。
 

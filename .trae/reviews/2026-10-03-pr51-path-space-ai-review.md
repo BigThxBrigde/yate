@@ -16,7 +16,7 @@
 
 ### AI 发现逐条登记与处置
 
-- [ ] **改进项 1：`_saveas` / `_split` / `_vsplit` 的 `_strip_quotes` 调用缺
+- [x] **改进项 1：`_saveas` / `_split` / `_vsplit` 的 `_strip_quotes` 调用缺
   前置 `.strip()`**（可维护性）—
   [yate/commands.py](../../yate/commands.py) 三处直接 `_strip_quotes(args)`
   而未先 strip，审查者指出 args 含尾部空白时首尾字符不匹配、引号静默不剥，

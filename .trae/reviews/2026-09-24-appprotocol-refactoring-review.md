@@ -215,7 +215,7 @@ explorer `Optional[X]`；palette 用 `cell_len`；`document.py` 新文件按 uma
   **修复**：改 `theme.cell_len(display)`。
   *✅ 已修复（2026-09-24）：改用 `theme.cell_len(display)`。*
 
-- [ ] **Windows `os.replace` 对外部占用句柄的兼容面变窄** —
+- [x] **Windows `os.replace` 对外部占用句柄的兼容面变窄** —
   [`document.py:149`](../../yate/editor_core/document.py#L149)
   需 `FILE_SHARE_DELETE`；杀软/预览器持句柄时旧版能存、新版抛 `PermissionError`
   （错误路径安全，无数据丢失，Windows 限定）。

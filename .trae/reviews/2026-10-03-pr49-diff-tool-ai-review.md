@@ -17,7 +17,7 @@
 
 ### AI 发现逐条登记与处置
 
-- [ ] **改进项 1：含 tab 的行上 inline diff 高亮偏移**（功能性与逻辑）—
+- [x] **改进项 1：含 tab 的行上 inline diff 高亮偏移**（功能性与逻辑）—
   [`yate/editor_view/diffview.py`](../../yate/editor_view/diffview.py)
   `render_line` 的字符索引 `span` 计数器把 tab 展开的每个空格 cell 都计入
   （非空 cell 即 `span += 1`），`diff_words` 返回的 char-based 范围映射到
@@ -27,7 +27,7 @@
   *核对结论（2026-10-03）：未复核——本次登记不修，后续修复时先复现
   含 tab 行的高亮偏移再定修法。*
 
-- [ ] **改进项 2：超长行全量展开的性能浪费**（性能）— `render_line` 先对整行
+- [x] **改进项 2：超长行全量展开的性能浪费**（性能）— `render_line` 先对整行
   `expand_char` 构建完整 cells 列表、渲染只取前 `text_w` 个 cell，终端 80 列 /
   行长 200+ 字符时一半以上展开计算被浪费。审查者建议展开前按
   `min(len(line), text_w * 2 + buf.tab_width)` 预截断输入。
