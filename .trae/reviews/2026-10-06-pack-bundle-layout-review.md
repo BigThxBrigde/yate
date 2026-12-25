@@ -34,7 +34,6 @@
 | R-07 | SUGGESTION | 清单条目断言强度低于用例名：`"PIL."`、`"PIL Image"`、`"pil"` 都能通过 | 拼错的条目会静默不生效（PyInstaller 按模块名区分大小写匹配） | ✅ 已修（`a0d1813`：每段须为合法标识符 + 拒绝大小写变体重复）。**残余局限**：单条仅大小写错误在 CI 无法判定（`build` extra 不含 Pillow，无法探测可导入性），已在用例 docstring 与本表标注 |
 | R-08 | SUGGESTION | `Analysis(excludes=...)` 守卫只查属性名不查宿主，`excludes=other.excludes` 也能通过 | 清单转发链被换对象时守卫漏报 | ✅ 已修（`a0d1813`：断言 `.value` 是 `Name` 且 `id == "inputs"`；负向演练确认被拦） |
 | R-09 | SUGGESTION | `pack/_common.py` `EXCLUDES` 注释 13 行，把体积数字与 import 链路压在代码上 | issue 关闭后数字腐化；三处副本漂移 | ✅ 已修（`a0d1813`：压缩为前提 + 指向守卫用例与 `xref`/`warn` 取证报告；数字只留在 plan §7.2 与 README 双语） |
-
 | R-10 | WARNING | R-02 新增守卫只扫 `*.py`，漏掉随包分发、运行时由 `importlib.util.spec_from_file_location` 导入的 `yate/extensions/*.py.example` | 冻结产物可用性（扩展示例 import 被排除包 → 用户侧 ImportError） | ✅ 已修（`cb082c2`：`_yate_sources()` 纳入 `extensions/*.py.example`，实测扫描面 120 个文件 / 其中 10 个扩展） |
 | R-11 | WARNING | R-02 新增守卫的动态 import 分支只匹配裸 `__import__` 名称，`importlib.import_module("PIL")`（`ast.Attribute`）与 `from importlib import import_module` 形式漏检 | 同上，守卫可被绕过 | ✅ 已修（`cb082c2`：新增 `_dynamic_import_name` 覆盖三种写法；负向演练确认三种全部被拦） |
 | R-12 | SUGGESTION | `pack/*.spec` 仍无静态类型检查——R-03 只把 `pack/_common.py` 纳入 pyright，pyright 只分析 `.py` | 两个 spec 的类型/语法错误只能在真实构建时暴露 | 📌 仅登记（补偿手段已到位：AST 守卫逐个关键字断言 + 每次改动的真实构建；已在守卫模块 docstring 写明该边界） |
