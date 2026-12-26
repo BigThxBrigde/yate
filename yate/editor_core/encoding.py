@@ -154,18 +154,16 @@ def line_endings(text: str) -> tuple[str, ...]:
     unmodified mixed-EOL file byte for byte without storing per-line EOLs in
     the text buffer.
     """
-    endings = [""] * (len(text.replace("\r\n", "\n").replace("\r", "\n").split("\n")))
-    index = 0
+    endings: list[str] = []
     pos = 0
     while pos < len(text):
         if text.startswith("\r\n", pos):
-            endings[index] = "\r\n"
+            endings.append("\r\n")
             pos += 2
-            index += 1
         elif text[pos] in ("\r", "\n"):
-            endings[index] = text[pos]
+            endings.append(text[pos])
             pos += 1
-            index += 1
         else:
             pos += 1
+    endings.append("")
     return tuple(endings)
