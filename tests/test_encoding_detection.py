@@ -1,0 +1,187 @@
+"""Deterministic encoding detection and BOM/EOL helpers (issue IL678W)."""
+
+from __future__ import annotations
+
+import pytest
+
+from yate.editor_core.encoding import (
+    CANDIDATE_CODECS,
+    analyze_eol,
+    bom_for,
+    decode_bytes,
+    decode_probe,
+    encode_text,
+    line_endings,
+)
+
+
+def test_decode_bytes_round_trips_utf8_without_bom() -> None:
+    """Plain UTF-8 decodes to the original text and re-encodes byte for byte."""
+    raw = "hello 中文\n".encode("utf-8")
+    text, encoding = decode_bytes(raw)
+    assert encoding == "utf-8"
+    assert text == "hello 中文\n"
+    assert encode_text(text, encoding) == raw
+
+
+def test_decode_bytes_round_trips_utf8_with_bom() -> None:
+    """A UTF-8 BOM is stripped from the text and restored on encode."""
+    raw = b"\xef\xbb\xbf" + "中文\n".encode("utf-8")
+    text, encoding = decode_bytes(raw)
+    assert encoding == "utf-8-sig"
+    assert text == "中文\n"
+    assert "\ufeff" not in text
+    assert encode_text(text, encoding) == raw
+
+
+def test_decode_bytes_round_trips_utf16_le_bom() -> None:
+    """UTF-16 LE BOM selects the LE codec and preserves its byte order."""
+    raw = b"\xff\xfe" + "中文\r\n".encode("utf-16-le")
+    text, encoding = decode_bytes(raw)
+    assert encoding == "utf-16-le"
+    assert text == "中文\r\n"
+    assert "\ufeff" not in text
+    assert encode_text(text, encoding) == raw
+
+
+def test_decode_bytes_round_trips_utf16_be_bom() -> None:
+    """UTF-16 BE BOM selects the BE codec and preserves its byte order."""
+    raw = b"\xfe\xff" + "中文\r\n".encode("utf-16-be")
+    text, encoding = decode_bytes(raw)
+    assert encoding == "utf-16-be"
+    assert text == "中文\r\n"
+    assert "\ufeff" not in text
+    assert encode_text(text, encoding) == raw
+
+
+def test_decode_bytes_detects_gbk_under_english_locale(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """GBK Chinese bytes are recognised even when the locale is cp1252."""
+    monkeypatch.setattr("yate.editor_core.encoding.locale.getpreferredencoding",
+                        lambda do_setlocale=True: "cp1252")
+    raw = "中文测试\r\n".encode("gbk")
+    text, encoding = decode_bytes(raw)
+    assert encoding == "gbk"
+    assert text == "中文测试\r\n"
+    assert "\ufffd" not in text
+    assert encode_text(text, encoding) == raw
+
+
+def test_decode_bytes_detects_gb18030_four_byte_sequence(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A GB18030-only four-byte character selects gb18030 over gbk."""
+    monkeypatch.setattr("yate.editor_core.encoding.locale.getpreferredencoding",
+                        lambda do_setlocale=True: "UTF-8")
+    raw = "中文\U00020000\n".encode("gb18030")
+    text, encoding = decode_bytes(raw)
+    assert encoding == "gb18030"
+    assert text == "中文\U00020000\n"
+    assert encode_text(text, encoding) == raw
+
+
+def test_decode_bytes_prefers_gbk_over_cp1252_for_chinese_bytes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """cp1252 never wins over a valid GBK Chinese sample."""
+    monkeypatch.setattr("yate.editor_core.encoding.locale.getpreferredencoding",
+                        lambda do_setlocale=True: "cp1252")
+    raw = "中文测试".encode("gbk")
+    text, encoding = decode_bytes(raw)
+    assert encoding == "gbk"
+    assert text == "中文测试"
+    assert "\ufffd" not in text
+
+
+def test_decode_bytes_keeps_cp1252_for_single_high_byte_latin() -> None:
+    """A lone cp1252 high byte still decodes as Latin text, not CJK."""
+    text, encoding = decode_bytes(b"caf\xe9")
+    assert encoding == "cp1252"
+    assert text == "café"
+
+
+def test_decode_bytes_rejects_two_byte_binary_junk_as_gbk(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Two high bytes lack GBK evidence and stay on the replacement path."""
+    monkeypatch.setattr("yate.editor_core.encoding.locale.getpreferredencoding",
+                        lambda do_setlocale=True: "")
+    raw = bytes([0x81, 0x8D])
+    text, encoding = decode_bytes(raw)
+    assert encoding == "utf-8"
+    assert text == raw.decode("utf-8", errors="replace")
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (b"\xef\xbb\xbfhi", ("utf-8-sig", 3)),
+        (b"\xff\xfehi", ("utf-16-le", 2)),
+        (b"\xfe\xffhi", ("utf-16-be", 2)),
+        (b"plain", ("utf-8", 0)),
+    ],
+)
+def test_decode_probe_returns_encoding_and_bom_offset(
+    raw: bytes, expected: tuple[str, int]
+) -> None:
+    """The head probe reports the same codec and BOM offset as full decode."""
+    assert decode_probe(raw) == expected
+
+
+def test_candidate_codec_order_is_fixed() -> None:
+    """The detection order is pinned against accidental reordering."""
+    assert CANDIDATE_CODECS == ("utf-8", "gbk", "gb18030")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("", ("\n", False)),
+        ("a\r\nb\r\n", ("\r\n", False)),
+        ("a\nb\n", ("\n", False)),
+        ("a\rb\r", ("\r", False)),
+        ("a\r\nb\n", ("\r\n", True)),
+        ("a\rb\nc\r\n", ("\r\n", True)),
+    ],
+)
+def test_analyze_eol_reports_dominant_and_mixed(
+    text: str, expected: tuple[str, bool]
+) -> None:
+    """Dominant EOL keeps the CRLF tie-break and mixed endings are flagged."""
+    assert analyze_eol(text) == expected
+
+
+def test_bom_for_returns_expected_prefixes() -> None:
+    """BOM emission follows the canonical encoding names."""
+    assert bom_for("utf-8-sig") == b"\xef\xbb\xbf"
+    assert bom_for("utf-16-le") == b"\xff\xfe"
+    assert bom_for("utf-16-be") == b"\xfe\xff"
+    assert bom_for("utf-8") == b""
+    assert bom_for("gbk") == b""
+    assert bom_for("gb18030") == b""
+
+
+def test_encode_text_raises_on_unencodable_character() -> None:
+    """An unrepresentable character raises instead of being replaced."""
+    with pytest.raises(UnicodeEncodeError):
+        encode_text("中文\U0001f600", "gbk")
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("a\r\nb\nc\r\n", ("\r\n", "\n", "\r\n", "")),
+        ("a\r\nb\nc", ("\r\n", "\n", "")),
+        ("a\rb\r", ("\r", "\r", "")),
+        ("a\nb\n", ("\n", "\n", "")),
+        ("plain", ("",)),
+    ],
+)
+def test_line_endings_matches_lf_normalized_lines(
+    text: str, expected: tuple[str, ...]
+) -> None:
+    """Per-line EOLs align one-to-one with the LF-normalized lines."""
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    assert len(line_endings(text)) == len(normalized.split("\n"))
+    assert line_endings(text) == expected
