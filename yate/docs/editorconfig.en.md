@@ -65,8 +65,9 @@ On save, `Document.save` applies the following steps in order:
    `trim_trailing_whitespace` is `true`.
 2. Ensure or remove the final newline when `insert_final_newline` is `true`
    or `false`; `None` leaves it untouched.
-3. Convert line endings to `Document.eol` (only when neither save policy is
-   `None`; otherwise the original mixed-EOL replay is preserved).
+3. Convert line endings to `Document.eol`; when the buffer is unmodified and
+   save policies did not change the line count, original per-line mixed-EOL
+   endings are replayed instead.
 4. Encode with `Document.encoding` and write the bytes.
 
 Save policies only change the bytes written to disk: the buffer text and

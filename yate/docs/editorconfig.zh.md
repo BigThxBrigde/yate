@@ -55,7 +55,7 @@ yate 读取项目中的 `.editorconfig` 文件，作为叠加在 `yaterc` 与内
 
 1. `trim_trailing_whitespace` 为 `true` 时，去除每行行尾空格与 tab。
 2. `insert_final_newline` 为 `true` / `false` 时，确保或移除末尾换行；`None` 不动。
-3. 按 `Document.eol` 转换行尾（仅当两个保存策略均为 `None` 时保留原有混合 EOL 回放）。
+3. 按 `Document.eol` 转换行尾；当 buffer 未修改且保存策略未改变行数时，保留原有逐行混合 EOL 回放。
 4. 按 `Document.encoding` 编码并写盘。
 
 保存策略只改变写盘字节，不改 buffer 内容与 dirty 状态；未命中 `.editorconfig`
