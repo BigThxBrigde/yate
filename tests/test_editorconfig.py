@@ -9,7 +9,9 @@ from pathlib import Path
 import pytest
 
 from yate.editorconfig import (
+    MAX_CACHED_DIRS,
     EditorConfigSection,
+    cache_size,
     clear_cache,
     glob_match,
     parse_editorconfig,
@@ -33,6 +35,17 @@ def _write_config(directory: Path, text: str) -> Path:
     config.write_text(text, encoding="utf-8")
     clear_cache()
     return config
+
+
+def test_directory_cache_is_bounded_after_many_configs(tmp_path: Path) -> None:
+    """Visiting more than ``_MAX_CACHED_DIRS`` directories evicts old entries."""
+    limit = MAX_CACHED_DIRS
+    for index in range(limit + 5):
+        directory = tmp_path / f"dir_{index}"
+        directory.mkdir()
+        _write_config(directory, "root = true\n[*]\nindent_size = 2\n")
+        assert resolve_editorconfig_values(directory / "a.py").tab_width == 2
+    assert cache_size() <= limit
 
 
 def test_load_config_strips_utf8_bom_before_root_detection(tmp_path: Path) -> None:
