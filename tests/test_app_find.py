@@ -496,6 +496,8 @@ def test_tab_completions_for_filetype() -> None:
                 "set filetype",
                 "set file_watch",
                 "set file_watch_interval",
+                "set fileformat",
+                "set fileencoding",
             ]
             await pilot.pause()
 
