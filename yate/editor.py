@@ -843,6 +843,20 @@ class Editor:
         )
         self.refresh_ui()
 
+    def set_fileformat(self, value: str) -> None:
+        """Select the current document's line ending (``:set fileformat=``)."""
+        doc = self.session.doc
+        doc.set_eol("\r\n" if value == "CRLF" else "\n")
+        self.message(f"fileformat set to {value}", kind="ok")
+        self.refresh_ui()
+
+    def set_fileencoding(self, value: str) -> None:
+        """Select the current document's encoding (``:set fileencoding=``)."""
+        doc = self.session.doc
+        doc.encoding = value
+        self.message(f"fileencoding set to {value}", kind="ok")
+        self.refresh_ui()
+
     # ============================================================= soft wrap
 
     def set_soft_wrap(self, enabled: bool) -> None:

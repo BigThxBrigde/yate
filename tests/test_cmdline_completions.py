@@ -187,6 +187,29 @@ def test_set_filetype_values_include_auto() -> None:
     assert "set filetype=python" in _prompt("set filetype=py")
 
 
+def test_set_fileformat_values_come_from_the_spec_domain() -> None:
+    """``fileformat`` offers CRLF and LF from OPTION_SPECS."""
+    assert _prompt("set fileformat=") == [
+        "set fileformat=CRLF", "set fileformat=LF",
+    ]
+    assert _prompt("set fileformat=C") == ["set fileformat=CRLF"]
+
+
+def test_set_fileencoding_values_come_from_the_spec_domain() -> None:
+    """``fileencoding`` offers the six supported codecs from OPTION_SPECS."""
+    assert _prompt("set fileencoding=") == [
+        "set fileencoding=utf-8",
+        "set fileencoding=utf-8-sig",
+        "set fileencoding=utf-16-le",
+        "set fileencoding=utf-16-be",
+        "set fileencoding=gbk",
+        "set fileencoding=gb18030",
+    ]
+    assert _prompt("set fileencoding=gb") == [
+        "set fileencoding=gbk", "set fileencoding=gb18030",
+    ]
+
+
 def test_set_show_hidden_values() -> None:
     """``show_hidden`` offers on / off."""
     assert _prompt("set show_hidden=") == ["set show_hidden=on", "set show_hidden=off"]

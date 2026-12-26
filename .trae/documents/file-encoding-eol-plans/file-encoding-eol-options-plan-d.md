@@ -17,6 +17,7 @@
 - `tests/test_set_options.py`
 - `tests/test_cmdline_completions.py`
 - `tests/test_set_encoding_options.py`（新增）
+- `tests/test_architecture.py`（仅回填 `SIZE_EXEMPT_LINE_COUNTS` 中 `editor.py` 与 `commands.py` 的实测行数；两文件净增均 <50 行，不触发 §三.7 拆分评估）
 
 ## 具体修改（定位到行号）
 

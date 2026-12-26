@@ -500,8 +500,8 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_core/buffer.py": 1565,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1008,
-    "editor.py": 1016,
-    "commands.py": 897,
+    "editor.py": 1030,
+    "commands.py": 909,
 }
 
 #: Code points a code comment or docstring must not carry (misc-rules
