@@ -170,3 +170,21 @@ def test_set_encoding_options_come_from_single_spec_table() -> None:
     assert specs["fileencoding"].kind == "enum"
     assert not specs["fileformat"].rc_visible
     assert not specs["fileencoding"].rc_visible
+
+
+def test_set_fileencoding_then_save_as_writes_new_bom(tmp_path: Path) -> None:
+    """Saving to another path after :set fileencoding writes the new codec/BOM."""
+    source = tmp_path / "source.txt"
+    raw = "中文\n".encode("utf-8")
+    source.write_bytes(raw)
+    doc = Document.open(source)
+    registry, _editor = _dispatch(doc)
+    entry = registry.get("set")
+    assert entry is not None
+
+    entry.func("fileencoding=utf-16-be")
+    target = tmp_path / "target.txt"
+    doc.save(target)
+
+    assert target.read_bytes() == encode_text("中文\n", "utf-16-be")
+    assert source.read_bytes() == raw
