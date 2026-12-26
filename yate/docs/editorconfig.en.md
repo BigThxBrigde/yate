@@ -85,8 +85,8 @@ effective option as `yaterc`, `editorconfig` or `detected`.
 Section patterns support `*`, `?`, `**`, `[abc]` / `[!abc]`, `{a,b}` (with
 nested braces) and `\` escapes. A pattern without `/` matches only the file
 basename; a pattern containing `/` is matched relative to the directory of
-the `.editorconfig` file that declares it. On Windows, matching is
-case-insensitive.
+the `.editorconfig` file that declares it, and a leading `/` anchors that
+path to the config directory. On Windows, matching is case-insensitive.
 
 ## Limitations
 
