@@ -11,6 +11,7 @@ import io
 import logging
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, cast, override
@@ -20,6 +21,7 @@ import pytest
 
 from yate import diagnostics
 from yate.app import YateApp
+from yate.config import YateConfig
 from yate.editor import Editor
 from yate.editor_lsp.client import ServerConfig
 from yate.editor_lsp.parsing import _parse_diagnostics
@@ -640,3 +642,127 @@ def test_diagnostics_module_does_not_import_editor() -> None:
     # from triggering the guard.
     editor_edge_re = re.compile(r"\byate\.editor\b")
     assert not any(editor_edge_re.search(line) for line in import_lines)
+
+
+# --- editorconfig option provenance ----------------------------------------
+
+
+def test_option_sources_for_path_marks_editorconfig_and_detected(
+    tmp_path: Path,
+) -> None:
+    """EditorConfig values and detection win over yaterc defaults."""
+    (tmp_path / ".editorconfig").write_text(
+        "root = true\n[*]\nindent_size = 2\ncharset = utf-8-bom\n"
+        "end_of_line = crlf\nmax_line_length = 100\n"
+        "trim_trailing_whitespace = true\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"hello\r\n")
+
+    sources, mapping = diagnostics.option_sources_for_path(path, YateConfig())
+
+    assert sources == (tmp_path / ".editorconfig",)
+    assert mapping["tab_width"] == "editorconfig"
+    assert mapping["use_spaces"] == "yaterc"
+    assert mapping["fileencoding"] == "detected"
+    assert mapping["fileformat"] == "detected"
+    assert mapping["max_line_length"] == "editorconfig"
+    assert mapping["trim_trailing_whitespace"] == "editorconfig"
+    assert mapping["insert_final_newline"] == "yaterc (default: off)"
+
+
+def test_option_sources_for_new_file_marks_editorconfig_codec(
+    tmp_path: Path,
+) -> None:
+    """A missing file uses EditorConfig charset / EOL instead of detection."""
+    (tmp_path / ".editorconfig").write_text(
+        "root = true\n[*]\nindent_size = 2\ncharset = utf-8-bom\n"
+        "end_of_line = crlf\nmax_line_length = 100\n"
+        "trim_trailing_whitespace = true\n",
+        encoding="utf-8",
+    )
+    path = tmp_path / "new.txt"
+
+    _, mapping = diagnostics.option_sources_for_path(path, YateConfig())
+
+    assert mapping["fileencoding"] == "editorconfig"
+    assert mapping["fileformat"] == "editorconfig"
+    assert mapping["tab_width"] == "editorconfig"
+
+
+def test_option_sources_for_path_without_editorconfig_marks_yaterc_or_detected(
+    tmp_path: Path,
+) -> None:
+    """With no EditorConfig chain, only existing files report detection."""
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"hi\n")
+
+    sources, mapping = diagnostics.option_sources_for_path(path, YateConfig())
+
+    assert sources == ()
+    assert mapping["tab_width"] == "yaterc"
+    assert mapping["use_spaces"] == "yaterc"
+    assert mapping["fileencoding"] == "detected"
+    assert mapping["fileformat"] == "detected"
+    assert mapping["max_line_length"] == "yaterc (default: off)"
+
+
+def test_report_config_section_renders_sources_when_present(
+    tmp_path: Path,
+) -> None:
+    """The [config] section renders the chain and option provenance blocks."""
+    rc = tmp_path / "yaterc"
+    rc.write_text("tab_width = 2\n", encoding="utf-8")
+    snapshot = _snapshot(_build_app(yaterc=str(rc)).editor)
+    modified = replace(
+        snapshot,
+        editorconfig_sources=(Path("/demo/.editorconfig"),),
+        option_sources={
+            "tab_width": "editorconfig",
+            "fileencoding": "detected",
+        },
+    )
+
+    report = diagnostics.format_report(modified, color=False)
+
+    assert "[config]" in report
+    assert "  editorconfig chain:" in report
+    assert str(Path("/demo/.editorconfig")) in report
+    assert "  option sources:" in report
+    assert "    tab_width: editorconfig" in report
+    assert "    fileencoding: detected" in report
+    assert "tab_width          : 2" in report
+
+
+def test_report_config_section_omits_sources_by_default() -> None:
+    """Snapshots without provenance data keep the original [config] output."""
+    report = diagnostics.format_report(_snapshot(_build_app().editor), color=False)
+
+    assert "  option sources:" not in report
+    assert "  editorconfig chain:" not in report
+
+
+def test_diag_cli_injects_editorconfig_sources(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """--diag injects EditorConfig provenance into the printed report."""
+    from yate.cli import main
+
+    (tmp_path / ".editorconfig").write_text(
+        "root = true\n[*]\nindent_size = 2\n", encoding="utf-8"
+    )
+    path = tmp_path / "a.txt"
+    path.write_bytes(b"hello\n")
+    monkeypatch.setattr("yate.logs.crash.install", lambda: None)
+
+    rc = main(["-u", "NONE", "--diag", str(path)])
+    out = capsys.readouterr().out
+
+    assert rc == 0
+    assert "[config]" in out
+    assert "  option sources:" in out
+    assert "    tab_width: editorconfig" in out
+    assert "    fileencoding: detected" in out
