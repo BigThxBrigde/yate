@@ -73,7 +73,7 @@ class Document:
         self.read_only_pinned: bool = False
         # Dominant line ending of the file as opened (``\r\n`` / ``\n`` /
         # ``\r``); ``save()`` converts the buffer's LF newlines back to it.
-        # New buffers keep LF.  See :meth:`open` and :meth:`_dominant_eol`.
+        # New buffers keep LF.  See :meth:`open` and :meth:`_analyze_eol`.
         self.eol: str = "\n"
         # Whether the file as opened mixed two or more line-ending kinds;
         # the status bar shows MIXED until :set fileformat selects one.
@@ -177,11 +177,6 @@ class Document:
     def _analyze_eol(text: str) -> tuple[str, bool]:
         """Return ``(dominant_eol, mixed)`` of *text* via the shared detector."""
         return analyze_eol(text)
-
-    @staticmethod
-    def _dominant_eol(text: str) -> str:
-        """Return the dominant line ending of *text* as read from disk."""
-        return analyze_eol(text)[0]
 
     def set_eol(self, eol: str) -> None:
         """Select the line ending used by the next save (``:set fileformat``).
