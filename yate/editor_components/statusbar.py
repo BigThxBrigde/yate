@@ -76,6 +76,18 @@ def mode_chip(prompt: PromptBar, keymaps: KeymapSet, buf: TextBuffer) -> tuple[s
     return "VSC", t.mode_normal_bg
 
 
+def eol_indicator(doc: Document) -> str:
+    """Return the line-ending label shown in the status bar for *doc*.
+
+    ``MIXED`` wins when the document was opened with more than one line
+    ending; otherwise the dominant ending maps to its canonical label,
+    falling back to ``LF`` for unknown values.
+    """
+    if doc.eol_mixed:
+        return "MIXED"
+    return {"\r\n": "CRLF", "\n": "LF", "\r": "CR"}.get(doc.eol, "LF")
+
+
 class StatusBar(Static):
     """One line of context information, flat VS Code styled."""
 
@@ -173,7 +185,10 @@ class StatusBar(Static):
         )
 
         pos_plain = f"Ln {buf.row + 1}, Col {buf.col + 1}"
-        meta_plain = f"{buf.line_count} lines · {doc.filetype} · {doc.encoding}"
+        meta_plain = (
+            f"{buf.line_count} lines · {doc.filetype} · {doc.encoding}"
+            f" · {eol_indicator(doc)}"
+        )
         lsp_plain, lsp_style = self._lsp_segment(doc)
         hints_plain = (
             f"{PLUG} {self.loaded_extensions() if self.loaded_extensions else 0}"
@@ -212,6 +227,8 @@ class StatusBar(Static):
             buf.line_count,
             doc.filetype,
             doc.encoding,
+            doc.eol,
+            doc.eol_mixed,
             left_ext,
             right_ext,
             lsp_plain,
