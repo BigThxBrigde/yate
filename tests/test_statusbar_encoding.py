@@ -77,6 +77,19 @@ def test_statusbar_shows_mixed_for_mixed_eol_document(tmp_path: Path) -> None:
     asyncio.run(scenario())
 
 
+def test_statusbar_shows_cr_for_cr_only_document(tmp_path: Path) -> None:
+    """A legacy CR-only file paints ``CR``."""
+
+    async def scenario() -> None:
+        target = _target(tmp_path, "cr.txt", b"alpha\rbeta\r")
+        rendered = await _rendered(target)
+        assert "· CR" in rendered
+        assert "CRLF" not in rendered
+        assert "MIXED" not in rendered
+
+    asyncio.run(scenario())
+
+
 @pytest.mark.parametrize(
     ("encoding", "raw"),
     [
