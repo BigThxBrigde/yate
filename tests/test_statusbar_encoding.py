@@ -136,3 +136,23 @@ def test_statusbar_refreshes_when_eol_or_encoding_changes(
             assert "CRLF" not in second
 
     asyncio.run(scenario())
+
+
+def test_statusbar_follows_real_set_commands(tmp_path: Path) -> None:
+    """Real :set fileformat / :set fileencoding dispatch repaints the bar."""
+
+    async def scenario() -> None:
+        target = _target(tmp_path, "live.txt", b"alpha\nbeta\n")
+        app = YateApp(target=target)
+        async with app.run_test(size=(160, 24)) as pilot:
+            await pilot.pause()
+            bar = app.editor.status_bar
+            entry = app.editor.commands.get("set")
+            assert entry is not None
+            assert "· LF" in str(bar.render())
+            entry.func("fileformat=CRLF")
+            assert "· CRLF" in str(bar.render())
+            entry.func("fileencoding=utf-16-le")
+            assert "utf-16-le" in str(bar.render())
+
+    asyncio.run(scenario())
