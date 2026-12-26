@@ -21,12 +21,13 @@ cache is only touched on the UI-thread read path and needs no lock.
 
 from __future__ import annotations
 
-import locale
 import threading
 from bisect import bisect_right
 from collections import deque
 from collections.abc import Iterable
 from pathlib import Path
+
+from yate.editor_core.encoding import decode_probe
 
 #: Target size per text chunk (256 KiB).
 CHUNK_SIZE: int = 262_144
@@ -52,27 +53,11 @@ class ChunkedFallback(Exception):
 def _decode_probe(raw: bytes) -> tuple[str, int]:
     """Probe the encoding of *raw* and return ``(encoding, bom_offset)``.
 
-    Mirrors the ``Document._decode`` semantics: a valid UTF-8 BOM selects
-    ``utf-8-sig`` (with a 3-byte offset the first chunk must skip), then
-    ``utf-8``, the preferred locale encoding and ``cp1252`` are tried in
-    order; everything else decodes as ``utf-8`` with replacements.
+    Thin delegation to :func:`~yate.editor_core.encoding.decode_probe` so
+    head probing shares the same deterministic candidate order as
+    :meth:`~yate.editor_core.document.Document._decode`.
     """
-    if raw.startswith(b"\xef\xbb\xbf"):
-        try:
-            raw.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            pass
-        else:
-            return "utf-8-sig", 3
-    for encoding in ("utf-8", locale.getpreferredencoding(False), "cp1252"):
-        if not encoding:
-            continue
-        try:
-            raw.decode(encoding)
-        except (UnicodeDecodeError, LookupError):
-            continue
-        return encoding, 0
-    return "utf-8", 0
+    return decode_probe(raw)
 
 
 def _split_rows(text: str, *, is_last: bool) -> list[str]:
@@ -127,7 +112,13 @@ class ChunkedTextFile:
         self.encoding: str = encoding
         self._bom_offset: int = bom_offset
         self._scan_complete = self.total_bytes <= bom_offset
-        if b"\r" in probe and b"\n" not in probe:
+        if encoding == "utf-16-le":
+            cr_only = b"\r\x00" in probe and b"\n\x00" not in probe
+        elif encoding == "utf-16-be":
+            cr_only = b"\x00\r" in probe and b"\x00\n" not in probe
+        else:
+            cr_only = b"\r" in probe and b"\n" not in probe
+        if cr_only:
             raise ChunkedFallback(
                 f"{path}: CR-only line endings cannot be chunk-aligned"
             )
@@ -254,16 +245,30 @@ class ChunkedTextFile:
     def _read_raw_chunk(self, start: int) -> bytes:
         """Read up to one chunk of raw bytes from *start*.
 
-        When the read stops short of both a newline and the end of the file,
-        it is extended through the next newline so chunk boundaries stay row
-        boundaries (a line longer than the chunk size forms an oversized
-        chunk).
+        Reads are aligned to code units (2 bytes for UTF-16) and extended
+        through the next LF code unit so chunk boundaries stay row boundaries
+        (a line longer than the chunk size forms an oversized chunk).
         """
+        unit = 2 if self.encoding in ("utf-16-le", "utf-16-be") else 1
+        if self.encoding == "utf-16-le":
+            newline = b"\n\x00"
+        elif self.encoding == "utf-16-be":
+            newline = b"\x00\n"
+        else:
+            newline = b"\n"
+        aligned = (self._chunk_size // unit) * unit
         with self.path.open("rb") as handle:
             handle.seek(start)
-            data = handle.read(self._chunk_size)
-            if data and not data.endswith(b"\n") and start + len(data) < self.total_bytes:
-                data += handle.readline()
+            data = handle.read(aligned)
+            while (
+                data
+                and not data.endswith(newline)
+                and start + len(data) < self.total_bytes
+            ):
+                piece = handle.read(unit)
+                if not piece:
+                    break
+                data += piece
         return data
 
     def _read_probe(self) -> bytes:
@@ -273,8 +278,8 @@ class ChunkedTextFile:
 
     def _decode_bytes(self, data: bytes) -> str:
         """Decode one chunk's bytes with the probed file encoding."""
-        encoding = "utf-8" if self.encoding == "utf-8-sig" else self.encoding
-        return data.decode(encoding, errors="replace")
+        codec = "utf-8" if self.encoding == "utf-8-sig" else self.encoding
+        return data.decode(codec, errors="replace")
 
 
 class ChunkedBinaryFile:
