@@ -135,3 +135,43 @@ flowchart LR
 ```
 
 并行下出现时序 flake 一律 `-n 1` 复核并按 `python-coding-style.md` §4.7 修用例，不得记为「偶发、重跑即过」。
+
+## 七、执行记录（闭环实测）
+
+**最小波次提交**（每小步单独提交，一笔一语义单元）：
+
+| 提交 | 内容 |
+|---|---|
+| `16a2ccb5` | docs(plan): 总纲 + 5 子计划落盘 |
+| `120ceca1` | wave-1: `encoding.py` + `document.py` 探测/保存/EOL 指标与用例 |
+| `292d164e` | wave-2: `chunked.py` UTF-16/GBK 对齐与用例 |
+| `cddda671` | wave-2: `statusbar.py` 编码与换行指标与用例 |
+| `c76453c2` | wave-3: `OPTION_SPECS` + `:set` 接线 + 用例 |
+| `4bec6703` | wave-4: `manual.{en,zh}.md` 同步 |
+| `ac0054fd` | test(complete): 更新既有 `set file` 补全期望（新增两选项登记） |
+| `320ca351` / `ffca06a9` | 评审迭代: 补 UTF-16 长行回归用例并校正末尾空行期望 |
+| `6e41bdf6` | 评审迭代 [MAJOR]: 长行分块线性化（单字节 `readline` + UTF-16 对齐块 `rfind`） |
+| `4e92afb9` / `bd02de57` | 评审迭代 [MINOR]: `line_endings` 单次扫描；删 `_dominant_eol` 死代码 |
+| `58f57966` / `c39bf0b5` / `79fb94bd` / `edf1a4b5` | 评审迭代 [MINOR]: 4 组覆盖缺口补齐 |
+| `05176560` | docs(review): 归档评审记录 |
+
+**评审与迭代**：`code-review-expert` 按 `multi-dim-review` 13 维只读评审，初评 REQUEST_CHANGES（0 BLOCKER / 1 MAJOR / 4 MINOR）；全部发现当轮闭环，逐条证据与自我批判登记见 [2026-12-26-file-encoding-eol.md](../../reviews/2026-12-26-file-encoding-eol.md)。
+
+**最终门禁（主代理亲自跑，退出码全 0）**：
+
+| 命令 | 实测结果 | 退出码 |
+|---|---|---|
+| `.venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/` | 0 errors, 0 warnings, 0 informations | 0 |
+| `.venv\Scripts\python.exe -m pytest tests/ -n auto` | 4589 passed, 10 skipped | 0 |
+| `.venv\Scripts\python.exe -m pytest tests/test_architecture.py -q` | 64/64 | 0 |
+| `.venv\Scripts\python.exe -m pytest tests/ --cov=yate --cov-branch -n auto` | 92.86%（≥75） | 0 |
+| `.venv\Scripts\python.exe -m tools.smoke_test run --jobs 4` | 129/129 scenarios, 1579/1579 checks (100%) | 0 |
+| `.venv\Scripts\python.exe -m tools.changelog check` | released sections up to date | 0 |
+
+**偏离与裁决记录**：
+
+1. 规划子代理 `planner` 失效（成员表为空、零落盘产物），主代理按 `subagent-workflow.md` §五.4 亲自代笔方案（总纲开头已记）。
+2. 新增两条 `:set` enum 选项后，`tests/test_option_specs.py` 与 `tests/test_app_find.py` 的精确期望元组按新选项扩展；既有选项相对顺序与 `rc_visible` 子序列断言均保留，非放宽。
+3. 评审 MAJOR 对 `_read_raw_chunk` 的复杂度修复超出子计划 B §4 的逐码元读法，但保持 2 字节对齐与 LF 码元对齐语义不变；1 MiB 无换行 UTF-16 实测由 8.836 s 降至 0.0035 s。
+4. UTF-16 长行回归用例首笔提交漏计末尾空行而先红，随即以 `ffca06a9` 校正断言转绿（属用例期望错误，非产品缺陷）。
+5. `CHANGELOG.md` / `CHANGELOG.zh.md` / `yate/resources/changelog.{en,zh}.md` 由 `python -m tools.changelog generate` 生成、文件头声明勿手改；以 `python -m tools.changelog check` 退出码 0 作为同步验收，提交信息按 `git-commit-message.md` 书写供发布流程生成条目。
