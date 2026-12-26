@@ -3,6 +3,89 @@
 > 本文件由 `python -m tools.changelog` 自动生成 —— 请勿手工编辑。
 > 英文版：[CHANGELOG.md](CHANGELOG.md)
 
+## [未发布] · [compare](https://gitee.com/jermaine/yate/compare/v0.2.19...HEAD)
+
+### 新功能
+
+- annotate effective configuration sources (issue IL6AT1) [缺中文] ([`c050e17`](https://gitee.com/jermaine/yate/commit/c050e173f6bc52e29a695acec83569d507097540))
+- show max_line_length in status bar and guide column (issue IL6AT1) [缺中文] ([`970eda2`](https://gitee.com/jermaine/yate/commit/970eda2f320d95ff74cece6426c3a9c6f8525c7f))
+- apply per-file overrides on open and save (issue IL6AT1) [缺中文] ([`10ebe3d`](https://gitee.com/jermaine/yate/commit/10ebe3dd619a3384cd77f08cb2a6966f0d3a29b5))
+- add L0 INI, root-chain and glob parser (issue IL6AT1) [缺中文] ([`d83a6f3`](https://gitee.com/jermaine/yate/commit/d83a6f3c653b86c23dfeb09ebd0cf32fb6650477))
+- add fileformat and fileencoding options from OPTION_SPECS [缺中文] ([`c76453c`](https://gitee.com/jermaine/yate/commit/c76453c2843a3328281c97d12d2c68e78bb26a15))
+- display encoding and line-ending indicator [缺中文] ([`cddda67`](https://gitee.com/jermaine/yate/commit/cddda671f640e5d37f20cb1ba7efaa7552ba2476))
+- align UTF-16 and GBK chunk decoding with full-file probe [缺中文] ([`292d164`](https://gitee.com/jermaine/yate/commit/292d164eaef019e1292011f83a5c7608c0915a1a))
+- detect BOM, UTF-16 and GBK/GB18030 encodings [缺中文] ([`120ceca`](https://gitee.com/jermaine/yate/commit/120ceca1ccb3054c0154b2449e3ad1cc7dd18012))
+- generate the governance corpus index from the filesystem [缺中文] ([`e2f9c34`](https://gitee.com/jermaine/yate/commit/e2f9c34b394309d7ee46d0aac6a41e448c7aaa9f))
+
+### 问题修复
+
+- read oversized lines in linear time instead of byte-by-byte concatenation [缺中文] ([`6e41bdf`](https://gitee.com/jermaine/yate/commit/6e41bdf6ec412edb1acce14fa15e9245be834dc9))
+- pin the remaining review suggestions (S-1/S-2/S-4) [缺中文] ([`0c8ef36`](https://gitee.com/jermaine/yate/commit/0c8ef366855fbf3bbafe89c00007058e913fc46e))
+- address review findings from the branch pre-review [缺中文] ([`9d05149`](https://gitee.com/jermaine/yate/commit/9d05149d742acae6c876005dcbe9ab0897f66521))
+- stop CRLF files reporting trailing-space on every line [缺中文] ([`d1f001c`](https://gitee.com/jermaine/yate/commit/d1f001cd5ac50f5d206ab507e7b7c51cc535c27e))
+- strip comma-chained line anchors and anchor the .trae check [缺中文] ([`c070edf`](https://gitee.com/jermaine/yate/commit/c070edfb41175e39c07df0e34dd71511738c9e8a))
+- install pytest in the docs consistency workflow [缺中文] ([`f26817f`](https://gitee.com/jermaine/yate/commit/f26817f44f7d983e66d1c9d35cff162965854f47))
+- widen the on_key method annotation for async defs [缺中文] ([`21571ae`](https://gitee.com/jermaine/yate/commit/21571ae129b51b5da582f63cf7b5e2f9fc1482b7))
+
+### 重构
+
+- remove unused _dominant_eol wrapper [缺中文] ([`bd02de5`](https://gitee.com/jermaine/yate/commit/bd02de579c8eedc5a266e0c247da28bf3300f579))
+- collect line endings in one linear pass [缺中文] ([`4e92afb`](https://gitee.com/jermaine/yate/commit/4e92afb90523f54e079babfe7dc9f22e5fb111bd))
+
+### 文档
+
+- index IL678W branch review record [缺中文] ([`6511d7f`](https://gitee.com/jermaine/yate/commit/6511d7f6764a2a16e2103cef529295f4d99e02e3))
+- backfill IL678W execution record and gate measurements [缺中文] ([`3261c3f`](https://gitee.com/jermaine/yate/commit/3261c3fc014eed14e2981638c15ff644e94a50e1))
+- archive IL678W branch review and closure results [缺中文] ([`0517656`](https://gitee.com/jermaine/yate/commit/0517656073a3a79220f9d4cd553fe868ca91c3fd))
+- document encoding, line endings and new :set options [缺中文] ([`4bec670`](https://gitee.com/jermaine/yate/commit/4bec6703de63608384da52d6cc7327b19086b5ee))
+- add file encoding and line ending support plan [缺中文] ([`16a2ccb`](https://gitee.com/jermaine/yate/commit/16a2ccb58c4b7c93f55101d648e4cd2250a32140))
+- record the suggestion-fix hashes in the review table [缺中文] ([`d7b8e43`](https://gitee.com/jermaine/yate/commit/d7b8e43a26f1f60c4452013eff6c3e015fde6fb0))
+- backfill final gates and review closure record [缺中文] ([`c478e44`](https://gitee.com/jermaine/yate/commit/c478e449ccc2abe4b17e296c100cc2ea82cde337))
+- admit ref as the sanctioned refactor abbreviation [缺中文] ([`70a9422`](https://gitee.com/jermaine/yate/commit/70a94223d852e035b99b9a55f1435774cea59487))
+- backfill open-issues-closure execution record (waves W-R1..W-R3) [缺中文] ([`f4acfa1`](https://gitee.com/jermaine/yate/commit/f4acfa151b733334349752b469ccb60b5fc721a7))
+- add repayment execution waves for the remaining open items [缺中文] ([`3348af5`](https://gitee.com/jermaine/yate/commit/3348af57eadcdb15f556911bd334565c73f18d72))
+- close stale open checkboxes and overdue snapshots [缺中文] ([`5aa06e9`](https://gitee.com/jermaine/yate/commit/5aa06e99ce8dea6c8944f27bb2b426c97fb2f330))
+- index the arch-review record and its pr-review [缺中文] ([`11370d5`](https://gitee.com/jermaine/yate/commit/11370d5866665c591e7d510168d813426529cdf3))
+- archive pr-review findings for arch-review closure branch [缺中文] ([`f95473c`](https://gitee.com/jermaine/yate/commit/f95473cc45d04e90604b26c03f596e039f5fb39d))
+- backfill gate results and deviations for the closure wave [缺中文] ([`e8b3194`](https://gitee.com/jermaine/yate/commit/e8b3194dbde383d4a4035dc04a1e4e679ad13ae4))
+- add 2026-12-20 status addendum per finding [缺中文] ([`42e67f0`](https://gitee.com/jermaine/yate/commit/42e67f02553cf23de3210ac6643b54bd36731c94))
+- unify review vocabulary, thresholds and test invocations [缺中文] ([`1ec9f4b`](https://gitee.com/jermaine/yate/commit/1ec9f4b9672b2a4205ecdba991bcbea9a53a3ee7))
+- close out the post-merge follow-up ledger [缺中文] ([`927873c`](https://gitee.com/jermaine/yate/commit/927873c465f4d53b902100f61731e5dae2fcb450))
+- fix stale anchors and add lifecycle knowledge [缺中文] ([`53b1f83`](https://gitee.com/jermaine/yate/commit/53b1f83447352cd379ff92554c816c60ca34297e))
+- add arch-review closure plan for unattended fix waves [缺中文] ([`886db9c`](https://gitee.com/jermaine/yate/commit/886db9cb0a83683d07ff39923edcf2700718d03f))
+
+### 测试
+
+- register editorconfig parser as an L0 UI-free leaf [缺中文] ([`d56a80f`](https://gitee.com/jermaine/yate/commit/d56a80fbd768fc5d43de5c2b6b6f5fc5c4770762))
+- cover save-as BOM after :set fileencoding [缺中文] ([`edf1a4b`](https://gitee.com/jermaine/yate/commit/edf1a4b5fef217cc9c77f7005b5399136a5bce17))
+- cover live :set fileformat and fileencoding repaint [缺中文] ([`79fb94b`](https://gitee.com/jermaine/yate/commit/79fb94bd0d7e9e3fbce64f53da0800b477237b72))
+- cover CR-only indicator rendering [缺中文] ([`c39bf0b`](https://gitee.com/jermaine/yate/commit/c39bf0b5a1c95b5967d97261b8b833c7a40077b9))
+- cover corrupted BOM fallback and UTF-16 replacement paths [缺中文] ([`58f5796`](https://gitee.com/jermaine/yate/commit/58f57966e31dc4411ce807d6070eb732bd43d750))
+- align oversized UTF-16 line expectation with trailing empty row [缺中文] ([`ffca06a`](https://gitee.com/jermaine/yate/commit/ffca06a9f3aa68d5c58af6d181a9f4a3769a04f7))
+- cover oversized UTF-16 lines spanning multiple chunks [缺中文] ([`320ca35`](https://gitee.com/jermaine/yate/commit/320ca35158b4a4c297bca476b8edb7490688b2f7))
+- expect fileformat and fileencoding in :set file completions [缺中文] ([`ac0054f`](https://gitee.com/jermaine/yate/commit/ac0054fd51b78fb0f909bc104a517f2f863ac701))
+- keep the guard table in lockstep with the tests [缺中文] ([`e5b50d0`](https://gitee.com/jermaine/yate/commit/e5b50d015df8715cd75cf963b4efc069196df10a))
+- carve services/extensions out of R4 and sync grammar groups [缺中文] ([`f5a55d8`](https://gitee.com/jermaine/yate/commit/f5a55d82818cac38e96f0b1e2f9a01d939bcb029))
+- require layer-rank keys to appear in the rule text [缺中文] ([`e594187`](https://gitee.com/jermaine/yate/commit/e594187deecb49f681b86b42447c942fdd262306))
+- give type-ignore suppressions a registration surface [缺中文] ([`2db2e63`](https://gitee.com/jermaine/yate/commit/2db2e63f389f2ecb2d27b64aa0a602fae8c47b1b))
+- enforce R9 id/tcss sync and R10 single dispatch [缺中文] ([`017d7f6`](https://gitee.com/jermaine/yate/commit/017d7f66cd482a911211d997ed25a882cab88373))
+- freeze bare run_worker sites behind the teardown gate [缺中文] ([`a2abad6`](https://gitee.com/jermaine/yate/commit/a2abad6737ef86daef4bcc582613aa30509e32fc))
+
+### 构建与工程
+
+- report the documents index instead of gating on dead links [缺中文] ([`58bcae8`](https://gitee.com/jermaine/yate/commit/58bcae8e3712930ce6b872f01d28fc6c4d65061d))
+- run consistency guards on .trae-only changes [缺中文] ([`6cc267b`](https://gitee.com/jermaine/yate/commit/6cc267b62f2cb23722f5508608304127054e465a))
+
+### 其他变更
+
+- update .trae/reviews/2026-10-06-pack-bundle-layout-review.md. [缺中文] ([`0d284d6`](https://gitee.com/jermaine/yate/commit/0d284d6977f4a208efc0199109ff0a2a2e789a1f))
+- inject explorer/prompt verbs into file manager flows [缺中文] ([`f42ae5a`](https://gitee.com/jermaine/yate/commit/f42ae5a95227999be8d7f912455946565195f406))
+- move buffer completion machinery to the L0 leaf [缺中文] ([`3d3a511`](https://gitee.com/jermaine/yate/commit/3d3a511f3b0dc2c0bc0cfeb632e5c53efe199d3a))
+- decouple shell flows from the widget package [缺中文] ([`6af4bf9`](https://gitee.com/jermaine/yate/commit/6af4bf9f184a0ccf7176a60d8b5d84d6782810a3))
+- decouple whichkey flows from the widget package [缺中文] ([`c337d42`](https://gitee.com/jermaine/yate/commit/c337d421e651a095ee4bc5bb2a9567e8c53bf65d))
+- decouple quickfix flows from the widget package [缺中文] ([`5d041ab`](https://gitee.com/jermaine/yate/commit/5d041abff325591e057d963f47d61c84cf9a67b3))
+- converge widget-level worker spawns onto the gated spawn [缺中文] ([`c53b31c`](https://gitee.com/jermaine/yate/commit/c53b31c03ddc127edace38826506b48e6d7f7d79))
+
 ## [0.2.19] - 2026-12-20 · [compare](https://gitee.com/jermaine/yate/compare/v0.2.18...v0.2.19)
 
 ### 新功能
