@@ -189,6 +189,8 @@ class StatusBar(Static):
             f"{buf.line_count} lines · {doc.filetype} · {doc.encoding}"
             f" · {eol_indicator(doc)}"
         )
+        if doc.max_line_length is not None:
+            meta_plain += f" · Col {doc.max_line_length}"
         lsp_plain, lsp_style = self._lsp_segment(doc)
         hints_plain = (
             f"{PLUG} {self.loaded_extensions() if self.loaded_extensions else 0}"
@@ -229,6 +231,7 @@ class StatusBar(Static):
             doc.encoding,
             doc.eol,
             doc.eol_mixed,
+            doc.max_line_length,
             left_ext,
             right_ext,
             lsp_plain,
