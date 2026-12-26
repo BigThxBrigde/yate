@@ -217,3 +217,31 @@ def test_max_line_length_does_not_change_wrap_layout(tmp_path: Path) -> None:
         assert configured == baseline_heights
 
     asyncio.run(scenario())
+
+
+def test_view_reference_guide_stays_screen_anchored_on_wrapped_rows(
+    tmp_path: Path,
+) -> None:
+    """The guide paints the same screen column on soft-wrap continuation rows."""
+    cfg_dir = tmp_path / "cfg"
+    cfg_dir.mkdir()
+    _config(cfg_dir, "max_line_length = 10\n")
+    chars = ["x"] * 50
+    chars[10] = " "
+    chars[44] = " "
+    target = _target(cfg_dir, "wrap.py", "".join(chars) + "\n")
+
+    async def scenario() -> None:
+        app = YateApp(target=target, config=load_config([]))
+        async with app.run_test(size=(40, 10)) as pilot:
+            await pilot.pause()
+            view = app.query_one(EditorView)
+            col = view.gutter_width() + 10
+            first = _row(view, 0)
+            second = _row(view, 1)
+            assert first[col] == "│"
+            assert second[col] == "│"
+            assert "│" not in first[:col]
+            assert "│" not in second[:col]
+
+    asyncio.run(scenario())
