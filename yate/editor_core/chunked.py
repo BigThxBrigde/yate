@@ -26,6 +26,7 @@ from bisect import bisect_right
 from collections import deque
 from collections.abc import Iterable
 from pathlib import Path
+from typing import BinaryIO
 
 from yate.editor_core.encoding import decode_probe
 
@@ -260,16 +261,40 @@ class ChunkedTextFile:
         with self.path.open("rb") as handle:
             handle.seek(start)
             data = handle.read(aligned)
-            while (
-                data
-                and not data.endswith(newline)
-                and start + len(data) < self.total_bytes
+            if (
+                not data
+                or data.endswith(newline)
+                or start + len(data) >= self.total_bytes
             ):
-                piece = handle.read(unit)
-                if not piece:
-                    break
-                data += piece
-        return data
+                return data
+            if unit == 1:
+                return data + handle.readline()
+            return self._extend_utf16_chunk(handle, data, newline)
+
+    @staticmethod
+    def _extend_utf16_chunk(
+        handle: BinaryIO, head: bytes, newline: bytes
+    ) -> bytes:
+        """Extend *head* through the next UTF-16 LF code unit in linear time.
+
+        Reads code-unit-aligned blocks and searches for the last LF code unit
+        including one straddling the previous block boundary, so an oversized
+        line never triggers quadratic byte concatenation.
+        """
+        step = (8192 // len(newline)) * len(newline)
+        overlap = len(newline) - 1
+        pieces: list[bytes] = []
+        while True:
+            piece = handle.read(step)
+            if not piece:
+                break
+            tail = (pieces[-1] if pieces else head)[-overlap:] if overlap else b""
+            pos = (tail + piece).rfind(newline)
+            if pos >= 0:
+                pieces.append(piece[: pos + len(newline) - len(tail)])
+                break
+            pieces.append(piece)
+        return b"".join([head, *pieces])
 
     def _read_probe(self) -> bytes:
         """Return the file head used for the encoding probe and CR guard."""
