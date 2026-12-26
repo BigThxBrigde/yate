@@ -167,6 +167,7 @@ _LAYER_RANKS: tuple[tuple[str, int], ...] = (
     # L1 persistence model: imports yate.session (same layer); unlisted
     # modules rank L0, which would misjudge that import as upward.
     ("session_snapshot.py", 1),
+    ("editorconfig.py", 0),
     ("keymaps/keys.py", 0),
     ("keymaps/", 1),
 )
@@ -202,6 +203,7 @@ UI_FREE_FILES: tuple[str, ...] = (
     "yaterc_options.py",
     "dist_meta.py",
     "session_snapshot.py",
+    "editorconfig.py",
 )
 
 #: L3 collaborator modules that do drive a few widget types by design: they
@@ -2750,3 +2752,35 @@ def test_ts_and_dev_grammar_groups_match() -> None:
 
     dev, ts = grammar_specs("dev"), grammar_specs("ts")
     assert dev == ts, f"dev-only: {sorted(dev - ts)} | ts-only: {sorted(ts - dev)}"
+
+
+def test_editorconfig_parser_is_l0_ui_free() -> None:
+    """``editorconfig.py`` stays a pure L0 UI-free leaf (R4 / R12).
+
+    The parser reads ``.editorconfig`` files and emits immutable data only;
+    it may import ``yate.logs`` for tracing but never reaches up into the
+    editor, app, session, component or flow layers, nor Textual, nor type
+    shorthands banned by R2 / R6 and the any-elimination rule.
+    """
+    path = YATE / "editorconfig.py"
+    assert path.exists()
+    assert _layer_rank("editorconfig.py") == 0
+    forbidden = (
+        "yate.editor",
+        "yate.app",
+        "yate.session",
+        "yate.editor_components",
+        "yate.flows",
+    )
+    assert not any(
+        module.startswith(forbidden) for module in _yate_imports(path)
+    ), path
+    tree = _parsed_tree(path)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
+            assert not (
+                node.module == "textual" or node.module.startswith("textual.")
+            ), node.module
+    assert not _protocol_classes(path)
+    assert "TYPE_CHECKING" not in path.read_text(encoding="utf-8")
+    assert _any_annotation_symbols(path) == set()

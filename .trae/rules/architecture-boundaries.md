@@ -45,11 +45,12 @@ L1 会话与模型：session.py（EditorSession + 窗格树模型：Leaf / Split
          `vsc.py` / `registry.py` / `__init__.py` 属 **L1**）
 L0 叶子：editor_core / editor_lsp / editor_syntax / editor_term / keyproto /
         editor_sprites / logs / paths / config / yaterc.py / yaterc_options.py /
-        services/* / keymaps/keys.py / dist_meta.py
+        services/* / keymaps/keys.py / dist_meta.py / editorconfig.py
         （`keyproto/driver_windows.py` 经 `keyproto/textual_internals.py` 收口 Textual
          私有 API（升级 Textual 先查该文件）；`yate.logs` 为 R12 统一 tracing 的
          豁免依赖；`dist_meta.py` stdlib-only：运行期供 `diagnostics.py`、
-         构建期供 `pack/_common.py`）
+         构建期供 `pack/_common.py`；`editorconfig.py` 为 UI-free 纯数据
+         `.editorconfig` 解析与 glob 匹配，零上层依赖）
 插件：extensions/*（由 L4 外壳经 L3 services/extensions/loader.py 装载；只依赖
          services/extensions 门面暴露的 ExtensionAPI / ExtensionContext 与 L0 叶子，
          禁止 import editor / editor_components / app）
@@ -87,7 +88,7 @@ flowchart TD
     subgraph L0["L0 叶子"]
         LEAVES["editor_core / editor_lsp / editor_syntax / editor_term / keyproto /
         editor_sprites / keymaps.keys / services/* / config / yaterc* / logs / paths /
-        dist_meta"]
+        dist_meta / editorconfig.py"]
     end
 
     CLI -->|"R1：仅 cli 可 import app"| APP
@@ -424,6 +425,7 @@ flowchart TD
 | 62 | `test_layer_ranks_keys_appear_in_rule_text` | P1-2 漏登漂移（`_LAYER_RANKS` 每个键必须在本规则正文出现；终结"守卫登记、规则 0 提及"的单向漂移类，首个修复对象即 `session_snapshot.py` 补登） |
 | 63 | `test_ts_and_dev_grammar_groups_match` | E5 依赖双份同步（解析 `pyproject.toml`，断言 `dev` 与 `ts` 两个 extras 的 tree-sitter 规格集合相等，替代 `keep in sync` 注释） |
 | 64 | `test_rule_guard_table_covers_collected_cases` | P1-1 表格互查（AST 收集本文件全部 `test_*` 名与本表行名双向相等、编号从 1 无缺口；新增守卫不补表行即红，终结"手抄计数漂移"类） |
+| 65 | `test_editorconfig_parser_is_l0_ui_free` | R4/R12（editorconfig.py 纯 L0 UI-free、零上层依赖） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 
