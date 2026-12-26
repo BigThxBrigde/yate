@@ -319,7 +319,7 @@ def _load_config(directory: Path) -> ParsedEditorConfig | None:
     if cached is not None and cached[:2] == (stat.st_mtime_ns, stat.st_size):
         return cached[2]
     try:
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8-sig")
     except (OSError, UnicodeDecodeError) as exc:
         log.warning("editorconfig: cannot read %s: %s", path, exc)
         return None

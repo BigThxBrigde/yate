@@ -35,6 +35,21 @@ def _write_config(directory: Path, text: str) -> Path:
     return config
 
 
+def test_load_config_strips_utf8_bom_before_root_detection(tmp_path: Path) -> None:
+    """A UTF-8 BOM does not hide the first ``root`` line or section header."""
+    outer = tmp_path / "outer"
+    inner = outer / "inner"
+    inner.mkdir(parents=True)
+    _write_config(outer, "root = true\n[*]\nindent_size = 8\n")
+    (inner / ".editorconfig").write_bytes(
+        b"\xef\xbb\xbfroot = true\n[*]\nindent_size = 2\n"
+    )
+    clear_cache()
+    resolved = resolve_editorconfig(inner / "a.py")
+    assert resolved.files == (inner / ".editorconfig",)
+    assert resolved.sections[0][1].properties == (("indent_size", "2"),)
+
+
 def test_parse_editorconfig_comments_and_case_insensitive_keys_sections_preserve_value_case() -> None:
     """Comments and case-insensitive keys/sections parse while value case stays."""
     text = "# c\n; c2\nRoot = TRUE\n[*.PY]\nIndent_Style = SPACE\nEnd_Of_Line = CRLF\n"
