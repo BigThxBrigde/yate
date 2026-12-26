@@ -21,7 +21,6 @@ import pytest
 
 from yate import diagnostics
 from yate.app import YateApp
-from yate.config import YateConfig
 from yate.editor import Editor
 from yate.editor_lsp.client import ServerConfig
 from yate.editor_lsp.parsing import _parse_diagnostics
@@ -660,7 +659,7 @@ def test_option_sources_for_path_marks_editorconfig_and_detected(
     path = tmp_path / "a.txt"
     path.write_bytes(b"hello\r\n")
 
-    sources, mapping = diagnostics.option_sources_for_path(path, YateConfig())
+    sources, mapping = diagnostics.option_sources_for_path(path)
 
     assert sources == (tmp_path / ".editorconfig",)
     assert mapping["tab_width"] == "editorconfig"
@@ -684,7 +683,7 @@ def test_option_sources_for_new_file_marks_editorconfig_codec(
     )
     path = tmp_path / "new.txt"
 
-    _, mapping = diagnostics.option_sources_for_path(path, YateConfig())
+    _, mapping = diagnostics.option_sources_for_path(path)
 
     assert mapping["fileencoding"] == "editorconfig"
     assert mapping["fileformat"] == "editorconfig"
@@ -698,7 +697,7 @@ def test_option_sources_for_path_without_editorconfig_marks_yaterc_or_detected(
     path = tmp_path / "a.txt"
     path.write_bytes(b"hi\n")
 
-    sources, mapping = diagnostics.option_sources_for_path(path, YateConfig())
+    sources, mapping = diagnostics.option_sources_for_path(path)
 
     assert sources == ()
     assert mapping["tab_width"] == "yaterc"

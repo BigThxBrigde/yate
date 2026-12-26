@@ -536,9 +536,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             TUI-side imports stay inside the ``--diag`` branch and
             ``--help`` / ``--version`` keep paying only for leaf modules.
             """
-            sources, option_sources = diagnostics.option_sources_for_path(
-                target, editor.config
-            )
+            sources, option_sources = diagnostics.option_sources_for_path(target)
             return diagnostics.DiagnosticsInput(
                 config=editor.config,
                 ext_dirs=tuple(editor.ext_dirs),

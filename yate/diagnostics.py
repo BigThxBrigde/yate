@@ -25,7 +25,7 @@ from typing import Callable
 from yate import __version__
 from yate.config import YateConfig
 from yate.dist_meta import requirement_groups
-from yate.editorconfig import resolve_editorconfig, resolve_editorconfig_values
+from yate.editorconfig import map_editorconfig_sections, resolve_editorconfig
 from yate.editor_lsp.client import ServerConfig, ServerState
 from yate.logs import tracing
 from yate.services.extensions import LoadedExtension
@@ -325,22 +325,20 @@ def _section_yaterc(snapshot: DiagnosticsInput) -> list[str]:
 # ------------------------------------------------------------------ config
 
 def option_sources_for_path(
-    path: Path | None, config: YateConfig
+    path: Path | None,
 ) -> tuple[tuple[Path, ...], dict[str, str]]:
     """Resolve the EditorConfig chain and provenance labels for *path*.
 
-    *config* supplies the yaterc defaults (``config.tab_width`` and
-    ``config.use_spaces``); it stays as an extension point for yaterc-level
-    encoding and EOL settings, which :class:`YateConfig` does not hold yet.
     Existing files report their encoding and line ending as ``detected``,
     while new files fall back to the EditorConfig / yaterc defaults.
     """
     if path is None:
         return (), {}
 
-    values = resolve_editorconfig_values(path)
+    resolved = resolve_editorconfig(path)
+    values = map_editorconfig_sections(resolved)
     detected = path.exists()
-    explicit_off = resolve_editorconfig(path).properties.get("max_line_length") == "off"
+    explicit_off = resolved.properties.get("max_line_length") == "off"
     if values.max_line_length is not None:
         max_line_length = "editorconfig"
     elif explicit_off:
