@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import locale
+
 import pytest
 
 from yate.editor_core.encoding import (
@@ -185,3 +187,31 @@ def test_line_endings_matches_lf_normalized_lines(
     normalized = text.replace("\r\n", "\n").replace("\r", "\n")
     assert len(line_endings(text)) == len(normalized.split("\n"))
     assert line_endings(text) == expected
+
+
+def test_decode_bytes_utf8_bom_with_invalid_payload_falls_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A UTF-8 BOM over invalid UTF-8 falls through to the legacy codecs."""
+    def preferred(_do_setlocale: bool) -> str:
+        return "cp1252"
+
+    monkeypatch.setattr(locale, "getpreferredencoding", preferred)
+    raw = b"\xef\xbb\xbf" + "中文".encode("gbk")
+
+    text, encoding = decode_bytes(raw)
+
+    assert encoding == "cp1252"
+    assert text == raw.decode("cp1252")
+    assert decode_probe(raw) == ("cp1252", 0)
+
+
+def test_decode_bytes_utf16_bom_with_invalid_payload_degrades() -> None:
+    """A UTF-16 BOM wins and degrades lone surrogates with U+FFFD."""
+    raw = b"\xff\xfe" + b"\x00\xd8"
+
+    text, encoding = decode_bytes(raw)
+
+    assert encoding == "utf-16-le"
+    assert text == "\ufffd"
+    assert decode_probe(raw) == ("utf-16-le", 2)
