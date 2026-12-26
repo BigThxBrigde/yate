@@ -63,7 +63,7 @@ def test_load_config_strips_utf8_bom_before_root_detection(tmp_path: Path) -> No
     assert resolved.sections[0][1].properties == (("indent_size", "2"),)
 
 
-def test_parse_editorconfig_comments_and_case_insensitive_keys_sections_preserve_value_case() -> None:
+def test_parse_editorconfig_case_insensitive_keys_sections_preserve_value_case() -> None:
     """Comments and case-insensitive keys/sections parse while value case stays."""
     text = "# c\n; c2\nRoot = TRUE\n[*.PY]\nIndent_Style = SPACE\nEnd_Of_Line = CRLF\n"
     parsed = parse_editorconfig(text)
@@ -242,6 +242,14 @@ def test_section_matches_basename_only_without_slash() -> None:
     assert section_matches("src/*.py", "a/src/c.py", case_sensitive=True) is False
 
 
+def test_section_matches_leading_slash_anchors_to_config_directory() -> None:
+    """A leading ``/`` anchors the section to the config file's directory."""
+    assert section_matches("/a.py", "a.py", case_sensitive=True) is True
+    assert section_matches("/a.py", "sub/a.py", case_sensitive=True) is False
+    assert section_matches("/build/**", "build/x.py", case_sensitive=True) is True
+    assert section_matches("/build/**", "sub/build/x.py", case_sensitive=True) is False
+
+
 def test_section_order_later_section_wins_matching_repo_convention(tmp_path: Path) -> None:
     """A later matching section overrides an earlier one."""
     _write_config(
@@ -250,6 +258,15 @@ def test_section_order_later_section_wins_matching_repo_convention(tmp_path: Pat
     )
     values = resolve_editorconfig_values(tmp_path / "lua.example")
     assert values.tab_width == 2
+
+
+def test_resolve_editorconfig_leading_slash_anchors_section(tmp_path: Path) -> None:
+    """An anchored section applies under the config directory only."""
+    _write_config(tmp_path, "root = true\n[/build/**]\nindent_size = 2\n")
+    (tmp_path / "build").mkdir()
+    (tmp_path / "nested" / "build").mkdir(parents=True)
+    assert resolve_editorconfig_values(tmp_path / "build" / "a.py").tab_width == 2
+    assert resolve_editorconfig_values(tmp_path / "nested" / "build" / "a.py").tab_width is None
 
 
 def test_indent_size_tab_uses_same_section_tab_width_or_four(tmp_path: Path) -> None:

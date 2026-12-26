@@ -301,11 +301,14 @@ def section_matches(
 ) -> bool:
     """Match a section pattern against a path relative to its config file.
 
-    A pattern without ``/`` matches only the basename of *rel_path*; a
-    pattern with ``/`` matches the full relative POSIX path.
+    A leading ``/`` anchors the pattern to the config directory; a pattern
+    without ``/`` matches only the basename of *rel_path*; otherwise the
+    pattern matches the full relative POSIX path.
     """
-    target = rel_path.rsplit("/", 1)[-1] if "/" not in pattern else rel_path
-    return glob_match(pattern, target, case_sensitive=case_sensitive)
+    anchored = pattern.startswith("/")
+    normalized = pattern[1:] if anchored else pattern
+    target = rel_path if anchored or "/" in normalized else rel_path.rsplit("/", 1)[-1]
+    return glob_match(normalized, target, case_sensitive=case_sensitive)
 
 
 def _load_config(directory: Path) -> ParsedEditorConfig | None:
