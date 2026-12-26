@@ -10,6 +10,8 @@ from __future__ import annotations
 import asyncio
 from pathlib import Path
 
+from conftest import wait_until
+
 from yate.app import YateApp
 from yate.editor_components.view import EditorView
 from yate.yaterc import load_config
@@ -194,15 +196,19 @@ def test_max_line_length_does_not_change_wrap_layout(tmp_path: Path) -> None:
             assert view.virtual_size.height == line_count
 
             # The right block is hidden on narrow terminals; widen so the
-            # reference-column segment is part of the rendered bar.
+            # reference-column segment is part of the rendered bar.  Poll
+            # until the resized layout settles instead of one fixed pause.
             await pilot.resize_terminal(160, 10)
-            await pilot.pause()
             bar = app.editor.status_bar
-            bar.refresh_status()
-            if col is None:
-                assert " · Col " not in str(bar.render())
-            else:
-                assert f" · Col {col}" in str(bar.render())
+
+            def _bar_ready() -> bool:
+                bar.refresh_status()
+                rendered = str(bar.render())
+                if col is None:
+                    return " · Col " not in rendered
+                return f" · Col {col}" in rendered
+
+            assert await wait_until(pilot, _bar_ready)
             return observed
 
     async def scenario() -> None:
