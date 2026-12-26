@@ -140,6 +140,15 @@ def test_option_specs_preserve_master_usage_and_error_order() -> None:
         "which_key_auto", "wrap", "git_enable", "git_poll_interval",
         "file_watch", "file_watch_interval",
         "session_persist", "session_restore", "mru_size",
+        "fileformat", "fileencoding",
+    )
+    # The historical usage order is preserved as the leading subsequence.
+    assert tuple(s.name for s in SET_OPTION_SPECS)[:18] == (
+        "keymap", "theme", "shell", "terminal_height", "filetype",
+        "show_hidden", "readonly", "support_mouse", "which_key",
+        "which_key_auto", "wrap", "git_enable", "git_poll_interval",
+        "file_watch", "file_watch_interval",
+        "session_persist", "session_restore", "mru_size",
     )
     assert tuple(s.name for s in OPTION_SPECS if s.rc_visible) == (
         "keymap", "key_protocol", "theme", "tab_width", "use_spaces",

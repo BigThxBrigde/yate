@@ -433,3 +433,19 @@ def test_background_scan_advances_line_count(tmp_path: Path) -> None:
             assert doc.buffer.line_count > first_chunk_rows
 
     asyncio.run(scenario())
+
+
+def test_open_chunked_records_same_eol_and_encoding_as_full_open(
+    tmp_path: Path,
+) -> None:
+    """Chunked and full opens agree on encoding, dominant EOL and mixed flag."""
+    text = "中文\r\n第二行\n第三行\r\n"
+    path = tmp_path / "utf16-mixed.txt"
+    path.write_bytes(b"\xff\xfe" + text.encode("utf-16-le"))
+
+    chunked_doc = Document.open_chunked(path, chunk_size=16)
+    full_doc = Document.open(path)
+
+    assert chunked_doc.encoding == full_doc.encoding
+    assert chunked_doc.eol == full_doc.eol
+    assert chunked_doc.eol_mixed == full_doc.eol_mixed

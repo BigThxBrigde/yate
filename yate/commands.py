@@ -61,6 +61,16 @@ def _apply_filetype(editor: Editor, value: object) -> None:
     editor.set_filetype(cast(str, value))
 
 
+def _apply_fileformat(editor: Editor, value: object) -> None:
+    """Apply ``:set fileformat`` to the current document."""
+    editor.set_fileformat(cast(str, value))
+
+
+def _apply_fileencoding(editor: Editor, value: object) -> None:
+    """Apply ``:set fileencoding`` to the current document."""
+    editor.set_fileencoding(cast(str, value))
+
+
 def _apply_keymap(editor: Editor, value: object) -> None:
     """Apply ``:set keymap``."""
     editor.select_keymap(cast(str, value))
@@ -225,6 +235,8 @@ SET_APPLY.update(
     session_persist=_apply_session_persist,
     session_restore=_apply_session_restore,
     mru_size=_apply_mru_size,
+    fileformat=_apply_fileformat,
+    fileencoding=_apply_fileencoding,
 )
 
 #: Language codes accepted by ``:manual``.

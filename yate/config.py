@@ -658,6 +658,32 @@ OPTION_SPECS: tuple[OptionSpec, ...] = (
         summary="",
         dedicated=True,
     ),
+    # Document-level :set options (issue IL678W).  Appended at the end and
+    # rc_visible=False so the historical :set usage and yaterc error order of
+    # existing options stay byte for byte unchanged.
+    OptionSpec(
+        name="fileformat",
+        aliases=(),
+        rc_visible=False,
+        settable=True,
+        kind="enum",
+        domain=("CRLF", "LF"),
+        invalid_message_fmt="fileformat must be one of ('CRLF', 'LF'), "
+        "got {value!r}",
+        summary="fileformat=CRLF|LF",
+    ),
+    OptionSpec(
+        name="fileencoding",
+        aliases=(),
+        rc_visible=False,
+        settable=True,
+        kind="enum",
+        domain=("utf-8", "utf-8-sig", "utf-16-le", "utf-16-be", "gbk", "gb18030"),
+        invalid_message_fmt="fileencoding must be one of "
+        "('utf-8', 'utf-8-sig', 'utf-16-le', 'utf-16-be', 'gbk', 'gb18030'), "
+        "got {value!r}",
+        summary="fileencoding=utf-8|utf-8-sig|utf-16-le|utf-16-be|gbk|gb18030",
+    ),
 )
 
 #: Recognized option variables in a yaterc file (public: the loader in

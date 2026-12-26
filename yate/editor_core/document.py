@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import locale
 import os
 import shutil
 import tempfile
@@ -12,6 +11,7 @@ from pathlib import Path
 
 from yate.editor_core.buffer import BufferReadOnlyError, TextBuffer
 from yate.editor_core.chunked import CHUNK_SIZE, ChunkedTextFile
+from yate.editor_core.encoding import analyze_eol, decode_bytes, encode_text, line_endings
 
 #: Bytes read from the file head for the chunked-open EOL probe (64 KiB,
 #: the encoding probe size used by :mod:`yate.editor_core.chunked`).
@@ -73,8 +73,15 @@ class Document:
         self.read_only_pinned: bool = False
         # Dominant line ending of the file as opened (``\r\n`` / ``\n`` /
         # ``\r``); ``save()`` converts the buffer's LF newlines back to it.
-        # New buffers keep LF.  See :meth:`open` and :meth:`_dominant_eol`.
+        # New buffers keep LF.  See :meth:`open` and :meth:`_analyze_eol`.
         self.eol: str = "\n"
+        # Whether the file as opened mixed two or more line-ending kinds;
+        # the status bar shows MIXED until :set fileformat selects one.
+        self.eol_mixed: bool = False
+        # Per-line EOLs captured on opening a mixed-EOL file, used only by
+        # save() while the buffer is unmodified so the original bytes survive
+        # a no-op save.  Cleared on edit-driven save or explicit EOL change.
+        self._original_eols: tuple[str, ...] | None = None
         # Manual syntax/filetype override (`:set filetype=...`); ``None``
         # means the type is detected from the path suffix.
         self.filetype_override: str | None = None
@@ -107,13 +114,17 @@ class Document:
         fingerprint = _stat_fingerprint(p)
         raw = p.read_bytes()
         text, encoding = cls._decode(raw)
-        # Remember the file's dominant line ending, then normalize: the
-        # buffer always works with LF, and saving converts back to the
-        # recorded EOL (see save()), so a CRLF file from Windows stays CRLF.
-        eol = cls._dominant_eol(text)
+        # Remember the file's dominant line ending (and whether endings are
+        # mixed), then normalize: the buffer always works with LF, and
+        # saving converts back to the recorded EOL (see save()), so a CRLF
+        # file from Windows stays CRLF.
+        eol, mixed = cls._analyze_eol(text)
+        original_eols = line_endings(text) if mixed else None
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         doc = cls(p, TextBuffer(text), encoding=encoding)
         doc.eol = eol
+        doc.eol_mixed = mixed
+        doc._original_eols = original_eols
         doc.fingerprint = fingerprint
         doc.buffer.move_doc_start()
         return doc
@@ -149,50 +160,33 @@ class Document:
         with p.open("rb") as handle:
             probe = handle.read(_EOL_PROBE_BYTES)
         text, _ = cls._decode(probe)
-        doc.eol = cls._dominant_eol(text)
+        eol, mixed = cls._analyze_eol(text)
+        doc.eol = eol
+        doc.eol_mixed = mixed
+        doc._original_eols = line_endings(text) if mixed else None
         doc.fingerprint = fingerprint
         doc.buffer.move_doc_start()
         return doc
 
     @staticmethod
     def _decode(raw: bytes) -> tuple[str, str]:
-        # A valid UTF-8 BOM wins over the plain decode order below: decoding
-        # the raw bytes as ``utf-8`` would leave the U+FEFF character on the
-        # first line.  ``utf-8-sig`` strips it and re-adds the BOM on save,
-        # so the file round-trips byte for byte.  A BOM followed by invalid
-        # UTF-8 is not a UTF-8 file at all and falls through to the legacy
-        # order below instead.
-        if raw.startswith(b"\xef\xbb\xbf"):
-            try:
-                return raw.decode("utf-8-sig"), "utf-8-sig"
-            except UnicodeDecodeError:
-                pass
-        for enc in ("utf-8", locale.getpreferredencoding(False), "cp1252"):
-            if not enc:
-                continue
-            try:
-                return raw.decode(enc), enc
-            except (UnicodeDecodeError, LookupError):
-                continue
-        return raw.decode("utf-8", errors="replace"), "utf-8"
+        """Decode *raw* via the shared L0 encoding detector."""
+        return decode_bytes(raw)
 
     @staticmethod
-    def _dominant_eol(text: str) -> str:
-        """Return the dominant line ending of *text* as read from disk.
+    def _analyze_eol(text: str) -> tuple[str, bool]:
+        """Return ``(dominant_eol, mixed)`` of *text* via the shared detector."""
+        return analyze_eol(text)
 
-        Counts CRLF, lone LF and lone CR occurrences and returns the most
-        frequent one; ties go to CRLF over the others and to LF over CR.  A
-        text without any line ending counts as LF -- the default new files
-        are saved with too.
+    def set_eol(self, eol: str) -> None:
+        """Select the line ending used by the next save (``:set fileformat``).
+
+        Clears the mixed-EOL indicator and any recorded per-line endings so
+        an explicit format choice takes effect even on an unmodified buffer.
         """
-        crlf = text.count("\r\n")
-        lf = text.count("\n") - crlf
-        cr = text.count("\r") - crlf
-        if crlf > 0 and crlf >= lf and crlf >= cr:
-            return "\r\n"
-        if cr > lf:
-            return "\r"
-        return "\n"
+        self.eol = eol
+        self.eol_mixed = False
+        self._original_eols = None
 
     # ------------------------------------------------------------ properties
 
@@ -294,6 +288,8 @@ class Document:
         self.buffer = buf
         self.encoding = full.encoding
         self.eol = full.eol
+        self.eol_mixed = full.eol_mixed
+        self._original_eols = full._original_eols
         self.fingerprint = full.fingerprint
         self.chunked = None
         self._saved_edits = buf.content_edits
@@ -336,6 +332,8 @@ class Document:
         self.buffer = buf
         self.encoding = full.encoding
         self.eol = full.eol
+        self.eol_mixed = full.eol_mixed
+        self._original_eols = full._original_eols
         self.fingerprint = full.fingerprint
         self._saved_edits = buf.content_edits
         self._modified_cache = None
@@ -347,7 +345,9 @@ class Document:
         file first and then replaces the target in one ``os.replace`` call,
         so a crash (or a full disk) mid-write can never destroy the previous
         on-disk contents.  Encoding also happens before anything is written,
-        so an unencodable character still leaves the file untouched.
+        so an unencodable character still leaves the file untouched.  The
+        BOM required by *encoding* (UTF-8 BOM or UTF-16 LE/BE) is prefixed
+        by :func:`~yate.editor_core.encoding.encode_text`.
 
         Line endings follow the file's original dominant EOL, recorded when
         :meth:`open` loaded it (CRLF / LF / CR; brand-new buffers keep LF):
@@ -395,9 +395,21 @@ class Document:
         # Write back with the EOL recorded at open time (new buffers default
         # to LF): the buffer works in LF, so CRLF/CR files convert on the
         # way out.  See the ``eol`` attribute for the detection boundary.
-        if self.eol != "\n":
+        # An unmodified mixed-EOL file reproduces its original per-line
+        # endings so a no-op save stays byte for byte identical; any edit or
+        # explicit :set fileformat falls back to the single dominant EOL.
+        original = self._original_eols
+        if (
+            original is not None
+            and not self.modified
+            and len(original) == len(text.split("\n"))
+        ):
+            text = "".join(
+                line + eol for line, eol in zip(text.split("\n"), original)
+            )
+        elif self.eol != "\n":
             text = text.replace("\n", self.eol)
-        data = text.encode(self.encoding)
+        data = encode_text(text, self.encoding)
         # A unique sibling temp file avoids collisions between concurrent
         # saves; mkstemp creates it owner-only, which is fixed up below.
         fd, tmp_name = tempfile.mkstemp(
@@ -433,6 +445,7 @@ class Document:
             raise
         self._saved_edits = self.buffer.content_edits
         self._modified_cache = None
+        self._original_eols = None
         self.path = target
         self.fingerprint = _stat_fingerprint(target)
         return self.path

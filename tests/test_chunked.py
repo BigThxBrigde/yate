@@ -20,7 +20,9 @@ from yate.editor_core.chunked import (
     ChunkedBinaryFile,
     ChunkedFallback,
     ChunkedTextFile,
+    _decode_probe,
 )
+from yate.editor_core.document import Document
 
 
 def _write_bytes(tmp_path: Path, name: str, data: bytes) -> Path:
@@ -334,3 +336,114 @@ def test_chunked_binary_partial_clear_keeps_surviving_edits(tmp_path: Path) -> N
     assert binary.dirty_edits() == {2: 0xBB}
     # clear_edits evicts the block, so byte 1 comes back from disk unchanged
     assert binary.read(0, 4) == data[0:2] + b"\xbb" + data[3:4]
+
+
+# --- Encoding parity with full-file decode ----------------------------------
+
+
+def test_chunked_text_matches_full_decode_for_utf16_le_bom(tmp_path: Path) -> None:
+    """UTF-16 LE BOM rows match a full-file decode across multiple chunks."""
+    raw = b"\xff\xfe" + "中文\r\n第二行\n第三行\n".encode("utf-16-le")
+    path = _write_bytes(tmp_path, "utf16le.txt", raw)
+    chunked = ChunkedTextFile(path, chunk_size=16)
+
+    rows = chunked.read_rows(0, chunked.row_count())
+    expected = Document.open(path).buffer.lines
+
+    assert chunked.encoding == "utf-16-le"
+    assert chunked.scanned_chunks > 1
+    assert rows == expected
+    assert all("\ufffd" not in row for row in rows)
+
+
+def test_chunked_text_matches_full_decode_for_utf16_be_bom(tmp_path: Path) -> None:
+    """UTF-16 BE BOM rows match a full-file decode across multiple chunks."""
+    raw = b"\xfe\xff" + "中文\r\n第二行\n第三行\n".encode("utf-16-be")
+    path = _write_bytes(tmp_path, "utf16be.txt", raw)
+    chunked = ChunkedTextFile(path, chunk_size=16)
+
+    rows = chunked.read_rows(0, chunked.row_count())
+    expected = Document.open(path).buffer.lines
+
+    assert chunked.encoding == "utf-16-be"
+    assert chunked.scanned_chunks > 1
+    assert rows == expected
+    assert all("\ufffd" not in row for row in rows)
+
+
+def test_chunked_text_matches_full_decode_for_gbk_under_cp1252_locale(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A GBK file wins over cp1252 under an English locale in both paths."""
+    monkeypatch.setattr(
+        "yate.editor_core.encoding.locale.getpreferredencoding",
+        lambda _encoding=False: "cp1252",
+    )
+    path = _write_bytes(tmp_path, "gbk.txt", "中文测试\n第二行\n".encode("gbk"))
+    chunked = ChunkedTextFile(path, chunk_size=16)
+
+    full = Document.open(path)
+    rows = chunked.read_rows(0, chunked.row_count())
+
+    assert chunked.encoding == "gbk"
+    assert full.encoding == "gbk"
+    assert rows == full.buffer.lines
+    assert all("\ufffd" not in row for row in rows)
+
+
+def test_chunked_text_matches_full_decode_for_gb18030(tmp_path: Path) -> None:
+    """Four-byte GB18030 sequences decode consistently in both paths."""
+    text = "中文\n𠀀𠁀\n第二行\n"
+    path = _write_bytes(tmp_path, "gb18030.txt", text.encode("gb18030"))
+    chunked = ChunkedTextFile(path, chunk_size=16)
+
+    full = Document.open(path)
+    rows = chunked.read_rows(0, chunked.row_count())
+
+    assert chunked.encoding == "gb18030"
+    assert full.encoding == "gb18030"
+    assert rows == full.buffer.lines
+    assert all("\ufffd" not in row for row in rows)
+
+
+@pytest.mark.parametrize(
+    ("encoding", "bom"),
+    [("utf-16-le", b"\xff\xfe"), ("utf-16-be", b"\xfe\xff")],
+)
+def test_chunked_probe_returns_utf16_bom_offset(
+    tmp_path: Path, encoding: str, bom: bytes
+) -> None:
+    """Both UTF-16 BOMs yield a two-byte offset and a BOM-free first row."""
+    raw = bom + "中文\r\n第二行\n".encode(encoding)
+    path = _write_bytes(tmp_path, f"utf16-{encoding}.txt", raw)
+    assert _decode_probe(raw) == (encoding, 2)
+
+    chunked = ChunkedTextFile(path, chunk_size=16)
+    first = chunked.read_rows(0, 1)
+
+    assert chunked.encoding == encoding
+    assert chunked._bom_offset == 2
+    assert first == ["中文"]
+    assert "\ufeff" not in first[0]
+
+
+@pytest.mark.parametrize(
+    ("encoding", "bom"),
+    [("utf-16-le", b"\xff\xfe"), ("utf-16-be", b"\xfe\xff")],
+)
+def test_chunked_utf16_long_line_without_lf_matches_full_decode(
+    tmp_path: Path, encoding: str, bom: bytes
+) -> None:
+    """An oversized UTF-16 line spanning many chunks decodes without loss."""
+    long_row = "中文" * 400
+    text = f"{long_row}\ntail\n"
+    path = _write_bytes(tmp_path, f"long-{encoding}.txt", bom + text.encode(encoding))
+    chunked = ChunkedTextFile(path, chunk_size=64)
+
+    full = Document.open(path)
+    rows = chunked.read_rows(0, chunked.row_count())
+
+    assert chunked.encoding == encoding
+    assert rows == full.buffer.lines
+    assert rows[:2] == [long_row, "tail"]
+    assert all("\ufffd" not in row for row in rows)

@@ -23,6 +23,7 @@ from yate.editor_core import (
     TextBuffer,
 )
 from yate.editor_core import project_search
+from yate.editor_core.encoding import encode_text
 from yate.editor_core.buffer import MAX_UNDO_STEPS
 from yate.editor_core.search import Match
 from yate.editor_core.words import next_word_start, prev_word_start, word_end, word_span
@@ -1500,7 +1501,7 @@ def test_open_falls_back_when_the_bytes_are_undecodable(
 ) -> None:
     """An empty preferred encoding is skipped and undecodable bytes degrade."""
     monkeypatch.setattr(
-        "yate.editor_core.document.locale.getpreferredencoding",
+        "yate.editor_core.encoding.locale.getpreferredencoding",
         lambda do_setlocale=True: "",
     )
     raw = bytes([0x81, 0x8D])  # invalid as UTF-8 and undefined in cp1252
@@ -1994,3 +1995,92 @@ def test_engine_next_skips_text_inside_replaced_match() -> None:
     assert match is not None
     assert match.row == 0
     assert match.start >= 7
+
+
+# --- Document: encoding and line-ending round-trips (issue IL678W) ---------
+
+
+@pytest.mark.parametrize("encoding", [
+    "utf-8", "utf-8-sig", "utf-16-le", "utf-16-be", "gbk", "gb18030",
+])
+def test_open_and_save_round_trip_six_encodings_byte_for_byte(
+    tmp_path: Path, encoding: str
+) -> None:
+    """All six supported encodings open to the same text and save identically."""
+    text = "中文\U00020000\r\nline2\n" if encoding == "gb18030" else "中文测试\r\nline2\n"
+    raw = encode_text(text, encoding)
+    path = tmp_path / "sample.txt"
+    path.write_bytes(raw)
+    doc = Document.open(path)
+    assert doc.encoding == encoding
+    assert doc.buffer.get_text() == text.replace("\r\n", "\n")
+    assert doc.eol == "\r\n"
+    assert doc.eol_mixed is True
+    doc.save()
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.parametrize("encoding", ["utf-16-le", "utf-16-be"])
+def test_open_utf16_bom_leaves_no_bom_char_in_buffer(
+    tmp_path: Path, encoding: str
+) -> None:
+    """A UTF-16 BOM is stripped from the buffer, not left as U+FEFF."""
+    path = tmp_path / "utf16.txt"
+    path.write_bytes(encode_text("你好\n", encoding))
+    doc = Document.open(path)
+    assert "\ufeff" not in doc.buffer.get_text()
+    assert doc.buffer.lines[0] == "你好"
+
+
+def test_save_with_gbk_encoding_rejects_emoji_without_touching_file(
+    tmp_path: Path,
+) -> None:
+    """An unencodable character fails before the atomic write starts."""
+    path = tmp_path / "gbk.txt"
+    raw = encode_text("中文\n", "gbk")
+    path.write_bytes(raw)
+    before = path.stat().st_mtime_ns
+    doc = Document.open(path)
+    doc.encoding = "gbk"
+    doc.buffer.insert_text("\U0001f600")
+    with pytest.raises(UnicodeEncodeError):
+        doc.save()
+    assert path.read_bytes() == raw
+    assert path.stat().st_mtime_ns == before
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_open_mixed_eol_records_flag_and_preserves_bytes_on_save(
+    tmp_path: Path,
+) -> None:
+    """An unmodified mixed-EOL file keeps its exact per-line endings."""
+    path = tmp_path / "mixed.txt"
+    raw = b"a\r\nb\nc\r\n"
+    path.write_bytes(raw)
+    doc = Document.open(path)
+    assert doc.eol == "\r\n"
+    assert doc.eol_mixed is True
+    doc.save()
+    assert path.read_bytes() == raw
+
+
+def test_edited_mixed_eol_saves_with_dominant_eol(tmp_path: Path) -> None:
+    """Once edited, a mixed-EOL file is written with its dominant EOL."""
+    path = tmp_path / "mixed.txt"
+    path.write_bytes(b"a\r\nb\nc\r\n")
+    doc = Document.open(path)
+    doc.buffer.insert_text("!")
+    doc.save()
+    assert path.read_bytes() == b"!a\r\nb\r\nc\r\n"
+
+
+def test_set_eol_clears_mixed_flag_and_normalizes_next_save(tmp_path: Path) -> None:
+    """An explicit EOL choice overrides mixed per-line endings."""
+    path = tmp_path / "mixed.txt"
+    path.write_bytes(b"a\r\nb\nc\r\n")
+    doc = Document.open(path)
+    doc.set_eol("\n")
+    assert doc.eol == "\n"
+    assert doc.eol_mixed is False
+    doc.save()
+    assert path.read_bytes() == b"a\nb\nc\n"
