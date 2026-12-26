@@ -12,6 +12,7 @@ from pathlib import Path
 from yate.editor_core.buffer import BufferReadOnlyError, TextBuffer
 from yate.editor_core.chunked import CHUNK_SIZE, ChunkedTextFile
 from yate.editor_core.encoding import analyze_eol, decode_bytes, encode_text, line_endings
+from yate.editorconfig import EditorConfigValues
 
 #: Bytes read from the file head for the chunked-open EOL probe (64 KiB,
 #: the encoding probe size used by :mod:`yate.editor_core.chunked`).
@@ -37,6 +38,18 @@ def _stat_fingerprint(path: Path) -> tuple[float, int] | None:
     except OSError:
         return None
     return (stat.st_mtime, stat.st_size)
+
+
+def _apply_trailing_whitespace(text: str) -> str:
+    """Strip trailing spaces and tabs from each LF-separated line of *text*."""
+    return "\n".join(line.rstrip(" \t") for line in text.split("\n"))
+
+
+def _apply_final_newline(text: str, insert: bool) -> str:
+    """Ensure *text* ends with exactly one newline, or with none."""
+    if insert:
+        return text.rstrip("\n") + "\n"
+    return text.rstrip("\n")
 
 
 class Document:
@@ -104,6 +117,13 @@ class Document:
         # ``None`` = no disk state yet (unnamed buffer, or a path with no
         # file behind it -- the watcher skips documents without a baseline).
         self.fingerprint: tuple[float, int] | None = None
+        # Per-file EditorConfig save/display policies resolved at open time;
+        # ``None`` / ``()`` means no matching config, keeping legacy behaviour.
+        self.trim_trailing_whitespace: bool | None = None
+        self.insert_final_newline: bool | None = None
+        self.max_line_length: int | None = None
+        self.editorconfig_sources: tuple[Path, ...] = ()
+        self.editorconfig_values: EditorConfigValues | None = None
 
     # ------------------------------------------------------------- factories
 
@@ -392,12 +412,22 @@ class Document:
         if target is None:
             raise ValueError("cannot save a document without a path")
         text = self.buffer.get_text()
+        # EditorConfig save policies apply to written bytes only; the buffer
+        # itself and its edit baseline stay untouched.
+        if self.trim_trailing_whitespace is True:
+            text = _apply_trailing_whitespace(text)
+        if self.insert_final_newline is True:
+            text = _apply_final_newline(text, True)
+        elif self.insert_final_newline is False:
+            text = _apply_final_newline(text, False)
         # Write back with the EOL recorded at open time (new buffers default
         # to LF): the buffer works in LF, so CRLF/CR files convert on the
         # way out.  See the ``eol`` attribute for the detection boundary.
         # An unmodified mixed-EOL file reproduces its original per-line
         # endings so a no-op save stays byte for byte identical; any edit or
         # explicit :set fileformat falls back to the single dominant EOL.
+        # Save policies may change the line count, in which case per-line EOL
+        # replay no longer aligns and the dominant EOL is used instead.
         original = self._original_eols
         if (
             original is not None

@@ -33,6 +33,7 @@ from yate.config import YateConfig
 from yate.editor_core import Document, SearchEngine
 from yate.editor_core.buffer import Pos, TextBuffer
 from yate.editor_core.chunked import ChunkedFallback
+from yate.editorconfig import resolve_editorconfig_values
 from yate.logs import tracing
 from yate.services.workspace import Workspace
 
@@ -370,6 +371,32 @@ class EditorSession:
         buf.tab_width = self.config.tab_width
         buf.use_spaces = self.config.use_spaces
 
+    def apply_editorconfig(self, doc: Document, *, detected: bool) -> None:
+        """Apply .editorconfig overrides to *doc* opened at a real path.
+
+        *detected* marks documents loaded from disk, whose probed encoding
+        and EOL outrank .editorconfig charset / end_of_line.  Unnamed buffers
+        never reach this method.
+        """
+        path = doc.path
+        if path is None:
+            return
+        values = resolve_editorconfig_values(path)
+        doc.editorconfig_sources = values.sources
+        doc.editorconfig_values = values
+        if values.use_spaces is not None:
+            doc.buffer.use_spaces = values.use_spaces
+        if values.tab_width is not None:
+            doc.buffer.tab_width = values.tab_width
+        doc.trim_trailing_whitespace = values.trim_trailing_whitespace
+        doc.insert_final_newline = values.insert_final_newline
+        doc.max_line_length = values.max_line_length
+        if not detected:
+            if values.encoding is not None:
+                doc.encoding = values.encoding
+            if values.eol is not None:
+                doc.eol = values.eol
+
     def is_open(self, path: Path) -> Document | None:
         """The document already showing *path*, or ``None``."""
         resolved = path.resolve()
@@ -400,6 +427,7 @@ class EditorSession:
         else:
             doc = Document(path, self.make_buffer())
         self.apply_buffer_options(doc.buffer)
+        self.apply_editorconfig(doc, detected=path.exists())
         self.docs.append(doc)
         self.activate(doc)
         self._notify_opened(doc)
@@ -426,6 +454,7 @@ class EditorSession:
         else:
             doc = Document(path, self.make_buffer())
         self.apply_buffer_options(doc.buffer)
+        self.apply_editorconfig(doc, detected=exists)
         self.docs.append(doc)
         self.activate(doc)
         self._notify_opened(doc)
