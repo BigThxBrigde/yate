@@ -382,8 +382,6 @@ class EditorSession:
         if path is None:
             return
         values = resolve_editorconfig_values(path)
-        doc.editorconfig_sources = values.sources
-        doc.editorconfig_values = values
         if values.use_spaces is not None:
             doc.buffer.use_spaces = values.use_spaces
         if values.tab_width is not None:

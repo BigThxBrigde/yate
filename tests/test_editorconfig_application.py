@@ -54,8 +54,8 @@ def test_open_applies_editorconfig_indent_over_yaterc(tmp_path: Path) -> None:
 
 
 def test_open_async_applies_same_editorconfig_overrides(tmp_path: Path) -> None:
-    """The async open path applies the same overrides and records sources."""
-    config = _write_config(
+    """The async open path applies the same overrides."""
+    _write_config(
         tmp_path, "root = true\n[*.py]\nindent_style = tab\nindent_size = 2\n"
     )
     path = tmp_path / "a.py"
@@ -67,7 +67,6 @@ def test_open_async_applies_same_editorconfig_overrides(tmp_path: Path) -> None:
     assert doc is not None
     assert doc.buffer.use_spaces is False
     assert doc.buffer.tab_width == 2
-    assert doc.editorconfig_sources == (config,)
 
 
 def test_open_without_editorconfig_matches_legacy_buffer_options(tmp_path: Path) -> None:
@@ -80,7 +79,6 @@ def test_open_without_editorconfig_matches_legacy_buffer_options(tmp_path: Path)
 
     doc = _open(session, path)
 
-    assert doc.editorconfig_sources == ()
     assert doc.buffer.tab_width == 3
     assert doc.buffer.use_spaces is False
     assert doc.trim_trailing_whitespace is None
@@ -100,7 +98,6 @@ def test_new_buffer_never_applies_editorconfig(tmp_path: Path) -> None:
     assert doc.path is None
     assert doc.buffer.tab_width == 4
     assert doc.max_line_length is None
-    assert doc.editorconfig_sources == ()
 
 
 def test_existing_file_detected_encoding_and_eol_outrank_editorconfig(

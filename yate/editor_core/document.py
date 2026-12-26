@@ -12,7 +12,6 @@ from pathlib import Path
 from yate.editor_core.buffer import BufferReadOnlyError, TextBuffer
 from yate.editor_core.chunked import CHUNK_SIZE, ChunkedTextFile
 from yate.editor_core.encoding import analyze_eol, decode_bytes, encode_text, line_endings
-from yate.editorconfig import EditorConfigValues
 
 #: Bytes read from the file head for the chunked-open EOL probe (64 KiB,
 #: the encoding probe size used by :mod:`yate.editor_core.chunked`).
@@ -122,8 +121,6 @@ class Document:
         self.trim_trailing_whitespace: bool | None = None
         self.insert_final_newline: bool | None = None
         self.max_line_length: int | None = None
-        self.editorconfig_sources: tuple[Path, ...] = ()
-        self.editorconfig_values: EditorConfigValues | None = None
 
     # ------------------------------------------------------------- factories
 
