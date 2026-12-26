@@ -853,6 +853,18 @@ quickfix 跳转记录一条跳转列表条目，`<alt-left>` / `<alt-right>` 可
 | `:set readonly=<布尔>` | 设置当前缓冲区只读标志（`true`/`false`、`on`/`off`、`1`/`0`、`yes`/`no`）；只读缓冲区拒绝编辑与保存，状态栏显示锁形标记 |
 | `:set filetype=<类型>` | 手动指定当前缓冲区的语法类型（别名 `ft` / `language` / `lang`），见第 17 节 FAQ |
 | `:filetype [类型]` | 同上；不带参数时显示当前类型及全部可用类型（别名 `:ft`、`:language`） |
+| `:set fileformat=CRLF\|LF` | 设置下次保存的换行符（立即显示于状态栏） |
+| `:set fileencoding=<编码>` | 设置下次保存的编码（见下文） |
+
+**编码与换行符。** 可选编码为 `utf-8`、`utf-8-sig`、`utf-16-le`、
+`utf-16-be`、`gbk` 与 `gb18030`。打开文件时 yate 以确定性的顺序识别 UTF-8、UTF-8 BOM、
+UTF-16 LE/BE BOM、GBK 与 GB18030，缓冲中不保留 BOM 字符，保存时按原编码回写
+BOM。状态栏右侧显示当前编码及 `CRLF`、`LF` 或 `MIXED`（文件混用多种换行符时
+显示主导形态并标记 MIXED）。缓冲内部始终统一为 LF，换行转换只发生在打开与
+保存边界；未编辑的文件保存后逐字节一致（含 BOM 与混合换行），一旦编辑或显式
+执行 `:set fileformat`，则按选定的单一换行符写出。若目标编码无法表示当前字符
+（例如以 `gbk` 保存含 emoji 的内容），保存会报错并保持原文件不变。上述两个
+`:set` 选项仅作用于当前文档，不改变新建文件的默认行为。
 
 **Shell**
 

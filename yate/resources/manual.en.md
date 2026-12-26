@@ -933,6 +933,21 @@ inserted immediately); repeated `Tab`s cycle through every match.
 | `:set readonly=<bool>` | Set the current buffer's read-only flag (`true`/`false`, `on`/`off`, `1`/`0`, `yes`/`no`); a read-only buffer refuses edits and saves and shows a lock in the status bar |
 | `:set filetype=<type>` | Force the current buffer's syntax type (aliases `ft` / `language` / `lang`); see the FAQ in section 17 |
 | `:filetype [type]` | Same as above; without arguments shows the current type and all available types (aliases `:ft`, `:language`) |
+| `:set fileformat=CRLF\|LF` | Set line ending for the next save |
+| `:set fileencoding=<codec>` | Set encoding for the next save (see below) |
+
+**Encoding and line endings.** Supported codecs are `utf-8`, `utf-8-sig`,
+`utf-16-le`, `utf-16-be`, `gbk` and `gb18030`. yate detects UTF-8, UTF-8 BOM,
+UTF-16 LE/BE BOM, GBK and GB18030 deterministically on open, strips the BOM
+from the buffer and restores it on save. The status bar shows the encoding and
+`CRLF`, `LF` or `MIXED` (the dominant ending with a mixed flag when a file
+uses more than one kind). Buffer text always stays LF-normalized; conversion
+happens only at the open/save boundary. An unmodified file saves back byte for
+byte, including its BOM and mixed endings; after an edit or an explicit
+`:set fileformat`, the single selected ending is used. If the target encoding
+cannot represent a character (for example an emoji with `gbk`), the save fails
+with an error and leaves the original file untouched. Both `:set` options are
+document-scoped and do not change defaults for newly opened files.
 
 **Shell**
 
