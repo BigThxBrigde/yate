@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import warnings
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -232,6 +233,40 @@ def test_glob_match_malformed_character_classes_do_not_crash() -> None:
             pattern,
             rel_path,
         )
+
+
+def test_glob_match_class_metacharacters_do_not_emit_regex_warnings() -> None:
+    """Literal ``[`` and ``&`` inside a class compile without FutureWarning."""
+    cases: tuple[tuple[str, str, bool], ...] = (
+        ("[[]", "[", True),
+        ("[[]", "a", False),
+        ("[a&&b]", "&", True),
+        ("[a&&b]", "a", True),
+        ("[a&&b]", "c", False),
+        ("[--]", "-", True),
+        ("[a--b]", "a", True),
+        ("[a--b]", "-", True),
+        ("[a--b]", "z", False),
+    )
+    for pattern, rel_path, expected in cases:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", FutureWarning)
+            assert glob_match(pattern, rel_path, case_sensitive=True) is expected, (
+                pattern,
+                rel_path,
+            )
+
+
+def test_glob_match_pathological_brace_nesting_returns_no_match(
+    tmp_path: Path,
+) -> None:
+    """Deep brace nesting yields no match instead of ``RecursionError``."""
+    moderate = "{" * 20 + "a" + "}" * 20
+    assert glob_match(moderate, "a", case_sensitive=True) is True
+    pattern = "{" * 900 + "a" + "}" * 900
+    assert glob_match(pattern, "a", case_sensitive=True) is False
+    _write_config(tmp_path, f"root = true\n[{pattern}]\nindent_size = 2\n")
+    assert resolve_editorconfig_values(tmp_path / "a.py").tab_width is None
 
 
 def test_resolve_editorconfig_accepts_posix_bracket_section(tmp_path: Path) -> None:

@@ -25,6 +25,9 @@ _INDENT_DOMAIN: tuple[int, int] = (1, 16)
 #: Upper bound on brace-expansion branches; overflow means no match.
 _MAX_BRACE_EXPANSIONS: int = 256
 
+#: Upper bound on brace-expansion recursion depth; overflow means no match.
+_MAX_BRACE_DEPTH: int = 32
+
 #: Upper bound on cached configuration directories (LRU eviction).
 MAX_CACHED_DIRS: int = 256
 
@@ -162,11 +165,12 @@ def _expand_alternatives(
     prefix: str,
     alternatives: Sequence[str],
     suffix: str,
+    depth: int,
 ) -> list[str]:
     """Expand each brace alternative joined with *prefix* and *suffix*."""
     out: list[str] = []
     for alternative in alternatives:
-        expanded = _expand_braces(prefix + alternative + suffix)
+        expanded = _expand_braces(prefix + alternative + suffix, depth + 1)
         if not expanded:
             return []
         out.extend(expanded)
@@ -175,12 +179,15 @@ def _expand_alternatives(
     return out
 
 
-def _expand_braces(pattern: str) -> list[str]:
+def _expand_braces(pattern: str, depth: int = 0) -> list[str]:
     """Expand brace alternatives, supporting nesting and escaped braces.
 
-    An overflow beyond ``_MAX_BRACE_EXPANSIONS`` or an unbalanced brace
-    returns an empty list (no match), keeping matching bounded.
+    An overflow beyond ``_MAX_BRACE_EXPANSIONS`` or ``_MAX_BRACE_DEPTH``, or
+    an unbalanced brace, returns an empty list (no match), keeping matching
+    bounded against pathological patterns.
     """
+    if depth >= _MAX_BRACE_DEPTH:
+        return []
     i = 0
     while i < len(pattern):
         ch = pattern[i]
@@ -190,25 +197,26 @@ def _expand_braces(pattern: str) -> list[str]:
         if ch != "{":
             i += 1
             continue
-        depth = 1
+        balance = 1
         j = i + 1
-        while j < len(pattern) and depth > 0:
+        while j < len(pattern) and balance > 0:
             current = pattern[j]
             if current == "\\" and j + 1 < len(pattern):
                 j += 2
                 continue
             if current == "{":
-                depth += 1
+                balance += 1
             elif current == "}":
-                depth -= 1
-            if depth > 0:
+                balance -= 1
+            if balance > 0:
                 j += 1
-        if depth != 0:
+        if balance != 0:
             return []
         return _expand_alternatives(
             pattern[:i],
             _split_top_level_commas(pattern[i + 1:j]),
             pattern[j + 1:],
+            depth,
         )
     return [pattern]
 
@@ -264,8 +272,16 @@ def _glob_to_regex(expanded: str) -> re.Pattern[str]:
             for pos, current in enumerate(body):
                 if current == "\\" and pos + 1 < len(body):
                     chars.append(re.escape(body[pos + 1]))
-                elif current in ("]", "\\") or (current == "^" and pos == 0):
+                elif current in ("]", "\\", "[", "&") or (current == "^" and pos == 0):
                     chars.append("\\" + current)
+                elif current == "-" and not (
+                    0 < pos < len(body) - 1
+                    and body[pos - 1] not in ("\\", "-")
+                    and body[pos + 1] not in ("\\", "-")
+                ):
+                    # Escape literal dashes so "--" cannot look like a future
+                    # regex set-difference operator to Python's re compiler.
+                    chars.append("\\-")
                 else:
                     chars.append(current)
             prefix = "^" if negated else ""
