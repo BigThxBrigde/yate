@@ -93,4 +93,7 @@ path to the config directory. On Windows, matching is case-insensitive.
 - IDE-specific extension properties are not supported.
 - Numeric brace ranges such as `{1..3}` are not supported.
 - Saving does not reindent the buffer.
+- The `Col <n>` guide counts display cells from the visible row start (tabs
+  and wide glyphs take multiple cells), not Unicode characters; it is a
+  visual ruler only.
 - `.editorconfig` is not re-parsed after `:saveas` or a file rename.

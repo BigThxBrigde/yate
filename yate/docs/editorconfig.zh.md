@@ -77,4 +77,5 @@ yate 读取项目中的 `.editorconfig` 文件，作为叠加在 `yaterc` 与内
 - 不支持 IDE 扩展属性。
 - 不支持数值区间 `{1..3}`。
 - 保存时不做 reindent。
+- `Col <n>` 参考列按可见行起始位置后的显示单元格计数（Tab 与宽字符占多个单元格），而非 Unicode 字符数；仅作视觉标尺。
 - `:saveas` 或文件重命名后不重新解析 `.editorconfig`。
