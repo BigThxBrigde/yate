@@ -258,3 +258,16 @@ flowchart TD
 ### 9.3 存量债务（非本分支引入，另案登记）
 
 并行覆盖率口径下 `tests/test_app_panes.py`、`tests/test_pty_proc.py`、`tests/test_release_tool.py`、`tests/test_release_cli.py`、`tests/test_app_find_replace.py` 等文件曾出现负载时序失败（`-n 1` 复核全绿），相关实现与用例均不在本分支 diff，归类为 master 既有负载时序债务，需另案将用例 `wait_until` 化，不得记成偶发。
+
+## 9.4 合并前 pr-review 修复回填（2026-12-27）
+
+来源：[2026-12-27-pr-review-editorconfig.md](../reviews/2026-12-27-pr-review-editorconfig.md)（0 BLOCKER / 1 MAJOR / 3 MINOR）。
+
+| 发现 | 处置 | 落点 |
+|---|---|---|
+| MAJOR：`[]]` / `[]-]` POSIX 首 `]` 被当类结束符，产生空类 `[]` 触发 `re.PatternError` 崩打开路径 | 类扫描把 `[` / `[!` 后的首个 `]` 当字面成员；`_glob_to_regex` 对 `re.error` 兜底告警并返回 `(?!)` 永不匹配，覆盖 `[!]` / `[z-a]` 等畸形 glob | `yate/editorconfig.py`、`tests/test_editorconfig.py`（4 条回归用例先红后绿） |
+| MINOR：`root` 在节内仍翻文件级根旗标 | `root` 限定前导段生效，节内 `root` 忽略，链上遍历不被节属性截断 | `yate/editorconfig.py`、`tests/test_editorconfig.py` |
+| MINOR：`[!]` 编译成 `[^/]` 匹配一切 | 随首 `]` 字面成员规则变成未闭合字面量 `[!]`，不再匹配任意字符 | 同上 |
+| MINOR：参考列按单元格计数，Tab / 宽字符与字符数不等 | 按子计划 c 钉死的「可见行起始后单元格」口径实现（含软折行续行屏幕锚定测试）不改动产品代码，改为在双语 `editorconfig` 手册「限制」段登记该近似 | `yate/docs/editorconfig.{en,zh}.md` |
+
+修复后主代理亲跑全量门禁（worktree venv，均 exit 0）：pyright 0 errors / 0 warnings；`pytest tests/ -q -n auto` 全绿；架构 65 passed；分支覆盖率 92.89%（≥75%）；冒烟 129/129 scenarios；`tools.changelog check` 0。评审记录已登记于 [评审索引](../reviews/README.md)。
