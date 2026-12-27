@@ -123,8 +123,11 @@ def parse_editorconfig(text: str) -> ParsedEditorConfig:
             continue
         stripped = value.strip()
         if name == "root":
-            root = stripped.casefold() == "true"
-        elif current is not None:
+            # ``root`` is a preamble-only flag; ignore it inside sections.
+            if current is None:
+                root = stripped.casefold() == "true"
+            continue
+        if current is not None:
             current.append((name, stripped))
     frozen = tuple(
         EditorConfigSection(pattern, tuple(props)) for pattern, props in sections
@@ -237,12 +240,18 @@ def _glob_to_regex(expanded: str) -> re.Pattern[str]:
             negated = j < length and expanded[j] == "!"
             if negated:
                 j += 1
+            scan_start = j
             end = -1
             while j < length:
                 if expanded[j] == "\\" and j + 1 < length:
                     j += 2
                     continue
                 if expanded[j] == "]":
+                    # A "]" in first class position is a literal member
+                    # (POSIX idiom, e.g. "[]]" or "[!]]"), not the end.
+                    if j == scan_start:
+                        j += 1
+                        continue
                     end = j
                     break
                 j += 1
@@ -270,7 +279,13 @@ def _glob_to_regex(expanded: str) -> re.Pattern[str]:
             parts.append(re.escape(ch))
             i += 1
     parts.append("$")
-    return re.compile("".join(parts))
+    regex = "".join(parts)
+    try:
+        return re.compile(regex)
+    except re.error as exc:
+        # A malformed user glob (e.g. "[z-a]") must never crash file open.
+        log.warning("editorconfig: invalid glob %s: %s", expanded, exc)
+        return re.compile("(?!)")
 
 
 def glob_match(

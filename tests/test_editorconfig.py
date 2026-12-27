@@ -198,6 +198,70 @@ def test_glob_match_char_classes_and_negation() -> None:
         )
 
 
+def test_glob_match_posix_leading_bracket_in_character_class() -> None:
+    """A leading ``]`` in a character class is a literal member, not a terminator."""
+    cases: tuple[tuple[str, str, bool], ...] = (
+        ("[]]", "]", True),
+        ("[]]", "a", False),
+        ("[]-]", "]", True),
+        ("[]-]", "-", True),
+        ("[]-]", "a", False),
+        ("[!]]", "]", False),
+        ("[!]]", "a", True),
+        ("[!]]", "/", False),
+    )
+    for pattern, rel_path, expected in cases:
+        assert glob_match(pattern, rel_path, case_sensitive=True) is expected, (
+            pattern,
+            rel_path,
+        )
+
+
+def test_glob_match_malformed_character_classes_do_not_crash() -> None:
+    """Unterminated or reversed character classes never raise ``re.error``."""
+    cases: tuple[tuple[str, str, bool], ...] = (
+        ("[]", "[]", True),
+        ("[]", "a", False),
+        ("[!]", "[!]", True),
+        ("[!]", "a", False),
+        ("[z-a]", "a", False),
+        ("[z-a]", "z", False),
+    )
+    for pattern, rel_path, expected in cases:
+        assert glob_match(pattern, rel_path, case_sensitive=True) is expected, (
+            pattern,
+            rel_path,
+        )
+
+
+def test_resolve_editorconfig_accepts_posix_bracket_section(tmp_path: Path) -> None:
+    """A spec-valid ``[]]`` section resolves without crashing the open path."""
+    _write_config(tmp_path, "root = true\n[[]]*.py]\nindent_size = 2\n")
+    assert resolve_editorconfig_values(tmp_path / "]a.py").tab_width == 2
+
+
+def test_parse_editorconfig_ignores_root_inside_sections(tmp_path: Path) -> None:
+    """``root`` is a preamble-only flag and never alters section properties."""
+    parsed = parse_editorconfig("root = true\n[*.py]\nroot = false\nindent_size = 2\n")
+    assert parsed.root is True
+    assert parsed.sections == (
+        EditorConfigSection("*.py", (("indent_size", "2"),)),
+    )
+    section_only = parse_editorconfig("[*.py]\nroot = true\nindent_size = 2\n")
+    assert section_only.root is False
+    assert section_only.sections == (
+        EditorConfigSection("*.py", (("indent_size", "2"),)),
+    )
+    outer = tmp_path / "outer"
+    inner = outer / "inner"
+    inner.mkdir(parents=True)
+    _write_config(outer, "root = true\n[*]\nindent_size = 8\n")
+    _write_config(inner, "[*]\nroot = true\nindent_size = 2\n")
+    resolved = resolve_editorconfig(inner / "a.py")
+    assert len(resolved.files) == 2
+    assert resolve_editorconfig_values(inner / "a.py").tab_width == 2
+
+
 def test_glob_match_brace_expansion_including_nested() -> None:
     """Brace alternatives expand recursively, including nested braces."""
     cases: tuple[tuple[str, str, bool], ...] = (
