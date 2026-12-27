@@ -271,3 +271,14 @@ flowchart TD
 | MINOR：参考列按单元格计数，Tab / 宽字符与字符数不等 | 按子计划 c 钉死的「可见行起始后单元格」口径实现（含软折行续行屏幕锚定测试）不改动产品代码，改为在双语 `editorconfig` 手册「限制」段登记该近似 | `yate/docs/editorconfig.{en,zh}.md` |
 
 修复后主代理亲跑全量门禁（worktree venv，均 exit 0）：pyright 0 errors / 0 warnings；`pytest tests/ -q -n auto` 全绿；架构 65 passed；分支覆盖率 92.89%（≥75%）；冒烟 129/129 scenarios；`tools.changelog check` 0。评审记录已登记于 [评审索引](../reviews/README.md)。
+
+### 9.5 第二轮 pr-review 追加 MINOR 闭环（2026-12-27）
+
+同日复审（0 BLOCKER / 0 MAJOR / 2 MINOR）新发现并当轮闭合：
+
+| 发现 | 处置 | 落点 |
+|---|---|---|
+| 字符类内字面 `[` / `&` / 连续 `--` 使 `re.compile` 发出 `FutureWarning`（嵌套集合 / 集合差） | 类体转义 `[`、`&` 及非区间 `-`；区间 `-` 保留不转义 | `yate/editorconfig.py`、`tests/test_editorconfig.py` |
+| 900 层嵌套花括号突破 Python 递归深度，`glob_match` 抛 `RecursionError` 崩打开路径 | 新增 `_MAX_BRACE_DEPTH=32`，`_expand_braces` / `_expand_alternatives` 传递递归 `depth`（局部配对计数改名 `balance` 避免遮蔽），超限返回 `[]` 不匹配 | 同上 |
+
+2 条回归用例先红后绿；66429 组 glob 模糊模式零 FutureWarning、零异常。终态全量门禁（均 exit 0）：pyright 0 / `pytest -n auto` 全绿 / 架构 65 / 分支覆盖率 92.92% / 冒烟 129/129·1579/1579 / `tools.changelog check` 0。
