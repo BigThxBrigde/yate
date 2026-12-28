@@ -577,17 +577,17 @@ class EditorView(ScrollView, HighlightMixin):
         """Render one visible row (welcome page, gutter, syntax, selection, cursor)."""
         t = theme.active()
         view_w = self.size.width or 80
-        # Textual may schedule one final compositor render for an EditorView
-        # whose leaf was already dropped by a structural reconcile (``:only``)
-        # or app teardown -- between ``self.root`` being replaced and the old
-        # widget actually unmounting, a timer tick can still reach
-        # render_line. The pane tree no longer holds this leaf, so paint a
+        # Textual may schedule a final compositor render for an EditorView
+        # whose leaf was already dropped by ``:only`` or app teardown; paint a
         # blank strip instead of tripping the leaf-lookup assertion.
         if self.panes.leaf_for(self.leaf_id) is None:
             return Strip([Segment(" " * view_w, Style(bgcolor=t.bg))])
+        doc = self.doc
         buf = self.buffer
         gutter_w = self.gutter_width()
         text_w = max(1, view_w - gutter_w)
+        guide_col = doc.max_line_length
+        guide_screen = gutter_w + guide_col if guide_col is not None and guide_col >= 0 else -1
 
         digits = gutter_w - 3
         segments: list[Segment] = []
@@ -614,11 +614,8 @@ class EditorView(ScrollView, HighlightMixin):
             fill_line(t.bg)
             return Strip(segments)
         logical_y = span.logical_row
-        # Chunked documents: load the owning chunk before the row is read,
-        # so a not-yet-filled row paints real content instead of blank.
-        # The hook takes the LOGICAL row (AC7); loading it replaces
-        # placeholder rows and bumps the content version, so the span
-        # table is re-synced and this display row re-mapped before paint.
+        # Chunked documents: load the owning chunk before reading the row;
+        # re-sync and re-map the span when filling bumped content_version.
         if self._ensure_row is not None:
             version = buf.content_version
             self._ensure_row(logical_y)
@@ -634,13 +631,9 @@ class EditorView(ScrollView, HighlightMixin):
             return Strip(segments)
 
         line = buf.lines[logical_y]
-        # one cursor/anchor lookup and one diagnostics lookup per rendered
-        # row: both used to be repeated per consumer (3x pane-tree walks and
-        # 2x full diagnostic scans per row) and are now computed once here
-        # and passed down to the gutter, underline and style passes.  The
-        # char->cell prefix table is built once for the same reason: the
-        # token/selection/diagnostic passes used to rescan the line prefix
-        # per token via char_to_cell (O(tokens x len) per row per frame).
+        # One cursor/anchor and diagnostics lookup per row, shared by all
+        # passes below; the char->cell prefix table is built once for the
+        # token, selection and diagnostic passes.
         cached = self._line_expand_cache
         if (
             cached is not None
@@ -697,10 +690,8 @@ class EditorView(ScrollView, HighlightMixin):
         else:
             mark = " "
             num_color = t.accent if is_current else t.fg_dim
-        # the git change mark fills the blank diagnostic cell only (the
-        # gutter is one mark cell wide: diagnostics win, never two marks).
-        # A deleted line is gone from the buffer, so the service reports
-        # the row after the gap; clamp it to the last row (EOF deletions).
+        # The git change mark fills the blank diagnostic cell only:
+        # diagnostics win, and deleted rows clamp to the last row (EOF).
         git_color = num_color
         if mark == " " and self._git_marks is not None:
             marks = self._git_marks(self.doc)
@@ -712,8 +703,7 @@ class EditorView(ScrollView, HighlightMixin):
                     mark, git_color = "\u2503", t.yellow
                 elif logical_y in clamped:
                     mark, git_color = "\u2503", t.orange
-        # the line number only on the logical row's first display row;
-        # continuation rows keep the number column blank (same width)
+        # Line number only on the logical row's first display row.
         if span.continuation == 0:
             num = str(logical_y + 1).rjust(digits)
         else:
@@ -730,24 +720,23 @@ class EditorView(ScrollView, HighlightMixin):
         segments.append(Segment(" ", Style(bgcolor=line_bg or t.bg)))
         segments.append(Segment(mark, mark_style))
 
-        # text window: the span's cell window.  With soft wrap on each
-        # display row paints its own span (scroll_col is pinned to 0);
-        # with soft wrap off the span covers the whole line and the manual
-        # horizontal scroll (scroll_col) windows it exactly as before.
+        # Text window: span cell window with soft wrap (scroll_col pinned
+        # to 0), or the whole line windowed by scroll_col when wrap is off.
         if on:
             start = span.cell_start
             end = span.cell_end
             if end == offsets[-1] and n_cells > end:
-                # a block cursor resting on the line end appends one
-                # padding cell; it rides the line's last display row.
-                # Compare against the line's total CELL width (offsets[-1]),
-                # not len(offsets)-1 (the character count): the two differ
-                # for tabs and wide glyphs, and using the latter drops the
-                # EOL block cursor whenever the line contains either.
+                # A block cursor at line end appends one padding cell,
+                # riding the last display row. Compare against the line's
+                # total CELL width (offsets[-1]), not char count.
                 end = min(start + text_w, n_cells)
         else:
             start = self.scroll_col
             end = min(self.scroll_col + text_w, n_cells)
+        guide_idx = (
+            start + guide_col
+            if guide_col is not None and 0 <= guide_col < text_w else None
+        )
         used = 0
         for cell_idx in range(start, end):
             sid = styles[cell_idx]
@@ -756,26 +745,24 @@ class EditorView(ScrollView, HighlightMixin):
             style = self._cell_style(t, sid, kind, line_bg)
             if underlines[cell_idx] and sid != S_CURSOR:
                 style += Style(underline=True)
+            if guide_idx is not None and cell_idx == guide_idx and ch == " ":
+                ch = "│"
+                style = Style(color=t.fg_dim, bgcolor=line_bg or t.bg)
             if ch:
                 if (
                     cell_idx + 1 >= end
                     and cell_idx + 1 < n_cells
                     and not cells[cell_idx + 1]
                 ):
-                    # a wide glyph whose second column fell beyond the
-                    # window's far edge: the glyph's Segment would paint
-                    # 2 columns and overflow the Strip by one, so draw a
-                    # blank replacement cell (the far-edge twin of the
-                    # start-side handling below)
+                    # A wide glyph whose second column fell past the
+                    # window edge would overflow the Strip: draw a blank
+                    # replacement cell (the far-edge twin of the start side).
                     segments.append(Segment(" ", style))
                 else:
-                    # an empty cell is the second column of a wide glyph
-                    # (expand_char): Rich already advanced 2 cells for the
-                    # glyph itself, so emitting a space here would add a
-                    # visible blank after every CJK/fullwidth character.
-                    # The one exception is a wide glyph clipped by
-                    # horizontal scroll at its first half: draw a blank
-                    # replacement cell.
+                    # An empty cell is the second column of a wide glyph
+                    # (expand_char): emitting a space would add a blank
+                    # after every CJK/fullwidth glyph. Clipped first halves
+                    # still get a blank replacement cell.
                     segments.append(Segment(ch, style))
             elif cell_idx == start and cell_idx > 0:
                 segments.append(Segment(" ", style))
@@ -783,7 +770,20 @@ class EditorView(ScrollView, HighlightMixin):
         # pad remainder
         pad = view_w - gutter_w - used
         if pad > 0:
-            segments.append(Segment(" " * pad, Style(bgcolor=line_bg if is_current else t.bg)))
+            pad_bg = Style(bgcolor=line_bg if is_current else t.bg)
+            guide_offset = guide_screen - gutter_w - used
+            in_pad = (
+                guide_col is not None and 0 <= guide_col < text_w
+                and (guide_idx is None or guide_idx >= end) and 0 <= guide_offset < pad
+            )
+            if in_pad:
+                segments.append(Segment(" " * guide_offset, pad_bg))
+                segments.append(
+                    Segment("│", Style(color=t.fg_dim, bgcolor=line_bg or t.bg))
+                )
+                segments.append(Segment(" " * (pad - guide_offset - 1), pad_bg))
+            else:
+                segments.append(Segment(" " * pad, pad_bg))
         return Strip(segments)
 
     # ------------------------------------------------------------- welcome

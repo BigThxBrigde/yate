@@ -17,7 +17,7 @@ import platform
 import re
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import metadata as importlib_metadata
 from pathlib import Path
 from typing import Callable
@@ -25,6 +25,7 @@ from typing import Callable
 from yate import __version__
 from yate.config import YateConfig
 from yate.dist_meta import requirement_groups
+from yate.editorconfig import map_editorconfig_sections, resolve_editorconfig
 from yate.editor_lsp.client import ServerConfig, ServerState
 from yate.logs import tracing
 from yate.services.extensions import LoadedExtension
@@ -54,6 +55,8 @@ class DiagnosticsInput:
     loaded_extensions: tuple[LoadedExtension, ...]
     lsp_configs: tuple[ServerConfig, ...]
     lsp_states: Mapping[str, ServerState]
+    editorconfig_sources: tuple[Path, ...] = ()
+    option_sources: Mapping[str, str] = field(default_factory=dict[str, str])
 
 #: Terminal environment variables worth surfacing.  Values are shown for the
 # descriptive ones; opaque session ids are reported as ``<set>`` / ``<unset>``.
@@ -321,10 +324,63 @@ def _section_yaterc(snapshot: DiagnosticsInput) -> list[str]:
 
 # ------------------------------------------------------------------ config
 
+def option_sources_for_path(
+    path: Path | None,
+) -> tuple[tuple[Path, ...], dict[str, str]]:
+    """Resolve the EditorConfig chain and provenance labels for *path*.
+
+    Existing files report their encoding and line ending as ``detected``,
+    while new files fall back to the EditorConfig / yaterc defaults.
+    """
+    if path is None:
+        return (), {}
+
+    resolved = resolve_editorconfig(path)
+    values = map_editorconfig_sections(resolved)
+    detected = path.exists()
+    explicit_off = resolved.properties.get("max_line_length") == "off"
+    if values.max_line_length is not None:
+        max_line_length = "editorconfig"
+    elif explicit_off:
+        max_line_length = "editorconfig (off)"
+    else:
+        max_line_length = "yaterc (default: off)"
+
+    return values.sources, {
+        "tab_width": "editorconfig" if values.tab_width is not None else "yaterc",
+        "use_spaces": "editorconfig" if values.use_spaces is not None else "yaterc",
+        "trim_trailing_whitespace": (
+            "editorconfig"
+            if values.trim_trailing_whitespace is not None
+            else "yaterc (default: off)"
+        ),
+        "insert_final_newline": (
+            "editorconfig"
+            if values.insert_final_newline is not None
+            else "yaterc (default: off)"
+        ),
+        "max_line_length": max_line_length,
+        "fileencoding": (
+            "detected"
+            if detected
+            else (
+                "editorconfig"
+                if values.encoding is not None
+                else "yaterc (default: utf-8)"
+            )
+        ),
+        "fileformat": (
+            "detected"
+            if detected
+            else ("editorconfig" if values.eol is not None else "yaterc (default: LF)")
+        ),
+    }
+
+
 def _section_config(snapshot: DiagnosticsInput) -> list[str]:
     c = snapshot.config
     shell_value = c.shell if c.shell else "(default)"
-    return [
+    lines = [
         _kv("keymap", c.keymap, width=19),
         _kv("theme", c.theme, width=19),
         _kv("tab_width", c.tab_width, width=19),
@@ -336,6 +392,19 @@ def _section_config(snapshot: DiagnosticsInput) -> list[str]:
         _kv("extension_paths", [str(p) for p in c.extension_paths], width=19),
         _kv("theme_dirs", [str(p) for p in c.theme_dirs], width=19),
     ]
+    if snapshot.editorconfig_sources:
+        lines.append("  editorconfig chain:")
+        for source in snapshot.editorconfig_sources:
+            lines.append(f"    - {source}")
+    if snapshot.option_sources:
+        lines.append("  option sources:")
+        for name in (
+            "tab_width", "use_spaces", "fileencoding", "fileformat",
+            "max_line_length", "trim_trailing_whitespace", "insert_final_newline",
+        ):
+            if name in snapshot.option_sources:
+                lines.append(f"    {name}: {snapshot.option_sources[name]}")
+    return lines
 
 
 # ------------------------------------------------------------------ themes

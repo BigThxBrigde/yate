@@ -536,6 +536,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             TUI-side imports stay inside the ``--diag`` branch and
             ``--help`` / ``--version`` keep paying only for leaf modules.
             """
+            sources, option_sources = diagnostics.option_sources_for_path(target)
             return diagnostics.DiagnosticsInput(
                 config=editor.config,
                 ext_dirs=tuple(editor.ext_dirs),
@@ -543,6 +544,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 loaded_extensions=tuple(editor.extension_loader.loaded),
                 lsp_configs=tuple(editor.lsp.configs()),
                 lsp_states=MappingProxyType(dict(editor.lsp.states())),
+                editorconfig_sources=sources,
+                option_sources=option_sources,
             )
 
         app = YateApp(

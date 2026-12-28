@@ -279,6 +279,9 @@ Left: mode block + file info; right: position and metadata.
 - Right side: `Ln row, Col col`, total lines, file type (extension), encoding;
   then the hint icon area: loaded extension count, `:!` (shell command), `F1`
   (help).
+- When a matching `.editorconfig` sets `max_line_length`, the metadata area
+  also shows `· Col <n>` (the reference-column ruler, distinct from the
+  cursor `Col col` in `Ln row, Col col`); `off` hides it.
 - While a macro is recording, the status bar shows `rec @<reg>` (e.g. `rec @a`)
   right next to the mode chip; the indicator disappears once recording stops.
 

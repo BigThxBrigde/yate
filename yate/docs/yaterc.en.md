@@ -122,6 +122,17 @@ Option scope:
   the timer immediately (see the in-session list below); `file_watch_interval`
   is read at startup.
 
+### Interaction with `.editorconfig`
+
+`tab_width` / `use_spaces` are the global fallback: a matching `.editorconfig`
+section overrides them per file.  `fileencoding` and `fileformat` are applied
+per document; for existing files the probed encoding and EOL outrank
+`.editorconfig`, while new buffers use `.editorconfig` `charset` /
+`end_of_line` before the built-in defaults.  Save policies
+(`trim_trailing_whitespace`, `insert_final_newline`) and `max_line_length`
+also come from `.editorconfig` per file.  See
+[EditorConfig Support](editorconfig.en.md).
+
 ## Runtime trace log (`yate_trace`)
 
 yate writes **no log at all** by default. Turn the switch on when something

@@ -108,6 +108,15 @@ vim 的 `~/.vimrc` → `./.vimrc` 规则一致）：
 - `file_watch` 在每次轮询 tick 时求值；`:set file_watch=off|on` 会立即停止/重新
   武装计时器（见下文会话内列表）；`file_watch_interval` 在启动时读取。
 
+### 与 `.editorconfig` 的关系
+
+`tab_width` / `use_spaces` 是全局回退值：命中的 `.editorconfig` 节按文件覆盖它们。
+`fileencoding` / `fileformat` 作用于当前文档：已有文件的编码与换行探测结果优先于
+`.editorconfig`；新建 buffer 则先取 `.editorconfig` 的 `charset` / `end_of_line`，
+再回退内置默认。保存策略（`trim_trailing_whitespace`、`insert_final_newline`）
+与参考列宽 `max_line_length` 同样按文件来自 `.editorconfig`。
+详见 [EditorConfig 支持](editorconfig.zh.md)。
+
 ## 运行日志（`yate_trace`）
 
 yate 默认**不写任何日志**。排查问题时打开开关，日志以追加方式写入
