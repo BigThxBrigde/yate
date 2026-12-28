@@ -230,10 +230,11 @@ def test_save_policy_preserves_crlf_roundtrip(tmp_path: Path) -> None:
     assert path.read_bytes() == b"one\r\ntwo\r\n"
 
 
-def test_save_policy_handles_mixed_eol_file_without_noop_replay(
+def test_save_policy_replays_mixed_eol_when_line_count_unchanged(
     tmp_path: Path,
 ) -> None:
-    """A policy-enabled save still replays per-line EOLs on a mixed file."""
+    """A policy-enabled save replays per-line EOLs on a mixed file with
+    an unchanged line count."""
     _write_config(tmp_path, "root = true\n[*]\ntrim_trailing_whitespace = true\n")
     path = tmp_path / "mixed.txt"
     path.write_bytes(b"a \r\nb \nc\r\n")
