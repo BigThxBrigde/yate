@@ -98,3 +98,60 @@ A1→A8 各一笔，B 一笔，计划回填一笔；评审记录无需改动（�
   冒烟 129 场景兜底。
 - 回滚路径：每单元独立提交，任一单元门禁判红可单笔 revert；全量门禁在收尾
   步骤由主代理亲自执行。
+
+## 六、执行记录与偏离（回填，2026-12-29）
+
+**执行结果**：A1-A8 全部落地，分支 `feature/fix-audit-r4` 共 21 笔提交
+（评审文档 1 + 方案 1 + 首轮修复 13 + 评审迭代 6）。审核轮结论
+REQUEST_CHANGES（1 MAJOR / 4 MINOR / 1 SUSPECT / 2 SUGGESTION），全部
+MAJOR/MINOR 已闭环，SUSPECT 与同行 O(b²) SUGGESTION 转入 §四登记。
+
+**偏离记录**（实测依据）：
+
+1. **A6 任务书形态证伪**：`X: object = <带类型右值>` 直赋被 pyright 1.1.414
+   赋值窄化折叠回原子类型（4 处仍报 reportUnnecessaryIsInstance）→ 改用
+   `cast(object, ...)`（python-coding-style §4.4 成文合法窄化，亦即评审建议
+   修法）；getattr 站点保留 `object` 注解（getattr 返回 Any、无折叠）。
+2. **A8 view.py 等价改写**：直接删 `guide_idx is None or` 保留
+   `guide_idx >= end` 触发 reportOptionalOperand（流分析无法跨单元格循环传递
+   非 None 推断）→ 等价式 `start + guide_col >= end`（前两合取项成立时
+   guide_idx == start + guide_col 恒成立；审核轮逐行核验严格等价）。
+3. **A2 子代理两次零产出**：两次派发均结束且无任何落盘（通知丢失）→ 按
+   task-orchestration §三「成员零产出时主代理亲自按剧本执行」由主代理实施，
+   差分测试参照实现内嵌；迭代轮又因 reportPrivateUsage ×14 重构为
+   TextBuffer 测试子类（受保护访问在声明类层级内合法）。
+4. **A1 修复自身引入回归（审核 MAJOR）**：utf-8 导向回退会削掉 legacy codec
+   尾字节（GBK 尾部集中证据 / GB18030 四字节序列遇奇长），首版把探测判成
+   cp1252 与全量分叉（`test_chunked.py::test_chunked_text_matches_full_decode_for_gb18030`
+   实测坐实）→ 候选链双遍尝试（trimmed 先、raw 重试）+ 证据计数恒用未回退
+   窗口 + 「回退清空全部高位字节」时跳过 trimmed 遍（防空过判定）；补 4 条
+   回归（尾部证据 65536/奇长 65535/纯 ASCII 回退/gb18030 奇长）。
+5. **提交时机**：子代理并发共享 worktree，git 索引写权集中到主代理逐单元
+   执行（粒度不变，偏离 §三步骤 4 的「步骤内即时提交」为「完成即由主代理
+   提交」）。
+6. **document.py 迭代修正（审核 MINOR-2）**：首轮把单次 split 提到守卫外，
+   使最常见的编辑后保存路径 0→1 净回归 → split 仅在回放分支可消费时执行。
+7. **editorconfig 竞态补全（审核 MINOR-3）**：首轮只修 LRU touch 的 pop，
+   迭代轮把同函数 insert 路径 check-then-pop 与淘汰 `next(iter(...))` 的
+   StopIteration 窗口一并收口。
+
+**新登记（§四追加）**：
+
+- buffer 桶化后多点删除残余超线性缩放（2000→6000 行 5.2×，remap 已非主导，
+  候选源 `_delete_range` delta 合并 / undo 记账 / 脏区维护）——待 profiler
+  归因后决定是否立项；
+- 同行密集游标仍为每编辑重建整桶 O(b²)（现实游标形态每行一个，线性）。
+
+## 七、收尾门禁实测（2026-12-29，迭代后全量，主代理亲跑）
+
+| 门禁 | 结果 |
+|---|---|
+| `pyright yate/ tests/ tools/ pack/` | 0 errors / 0 warnings，exit 0 |
+| `pytest tests/ -q -n auto` | exit 0 全绿（首轮 find_replace/chunked 两失败随 A1 迭代回归修复消失，无 flake 残留） |
+| `pytest tests/test_architecture.py -q` | exit 0（65 守卫） |
+| `pytest --cov=yate --cov-branch -n auto` | 92.95% ≥ 75，exit 0 |
+| `tools.smoke_test run --jobs 4` | 1579/1579 checks，129/129 scenarios，exit 0 |
+| `tools.changelog check` | exit 0 |
+
+**结论**：无 blocker / major 残留，闭环完成。分支 `feature/fix-audit-r4` 22 笔
+提交（含本回填），未推送、未合流（提交纪律 3），等待用户裁定合入。
