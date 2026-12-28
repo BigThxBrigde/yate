@@ -543,7 +543,7 @@ def validate_theme(t: Theme) -> list[str]:
         problems.append("dark must be a bool")
 
     for field_name in _COLOR_FIELDS:
-        value: object = getattr(t, field_name, None)
+        value = cast(object, getattr(t, field_name, None))
         if not isinstance(value, str) or not value:
             problems.append(f"{field_name} must be a non-empty color str")
             continue
