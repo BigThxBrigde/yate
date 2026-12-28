@@ -39,7 +39,7 @@ def _write_config(directory: Path, text: str) -> Path:
 
 
 def test_directory_cache_is_bounded_after_many_configs(tmp_path: Path) -> None:
-    """Visiting more than ``_MAX_CACHED_DIRS`` directories evicts old entries."""
+    """Visiting more than ``MAX_CACHED_DIRS`` directories evicts old entries."""
     limit = MAX_CACHED_DIRS
     for index in range(limit + 5):
         directory = tmp_path / f"dir_{index}"
