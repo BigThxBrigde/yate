@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+import random
 import stat
 import time
 from collections.abc import Callable
@@ -1938,6 +1939,147 @@ class TestMultiCursor:
         assert buf2.anchor is None
         assert buf2.selected_text() is None
         assert buf2.yank_selection() == "gamma deltaepsilon zeta"
+
+
+# --- Multi-point delete differential tests (audit r4 minor finding 2) ------
+
+
+def _reference_delete_at_points(buf: TextBuffer) -> None:
+    """Verbatim copy of the pre-optimization per-edit rescan remap.
+
+    Differential-test oracle for :meth:`TextBuffer.delete_at_points`: the
+    bucketed rewrite must produce the identical document, cursor set and
+    undo step for every legal multi-point configuration.
+    """
+    buf.anchor = None
+    points = buf._multi_points()
+    buf._begin()
+    new_pos: dict[tuple[int, int], tuple[int, int]] = {}
+    for pos in sorted(points, reverse=True):
+        r, c = pos
+        if r == 0 and c == 0:
+            new_pos[pos] = pos
+        elif c == 0:
+            start = (r - 1, len(buf.lines[r - 1]))
+            buf._delete_range(start, pos)
+            for p, (pr, pc) in new_pos.items():
+                if pr == r:
+                    new_pos[p] = (r - 1, start[1] + pc)
+                else:
+                    new_pos[p] = (pr - 1, pc)
+            new_pos[pos] = start
+        else:
+            buf._delete_range((r, c - 1), (r, c))
+            for p, (pr, pc) in new_pos.items():
+                if pr == r and pc >= c:
+                    new_pos[p] = (r, pc - 1)
+            new_pos[pos] = (r, c - 1)
+    buf.cursor = new_pos[points[0]]
+    buf.extra_cursors = [new_pos[pos] for pos in points[1:]]
+    buf._goal_col = None
+    buf._commit("char")
+
+
+def _reference_delete_forward_at_points(buf: TextBuffer) -> None:
+    """Verbatim copy of the pre-optimization per-edit rescan remap.
+
+    Differential-test oracle for :meth:`TextBuffer.delete_forward_at_points`.
+    """
+    buf.anchor = None
+    points = buf._multi_points()
+    buf._begin()
+    new_pos: dict[tuple[int, int], tuple[int, int]] = {}
+    for pos in sorted(points, reverse=True):
+        r, c = pos
+        line = buf.lines[r]
+        if c >= len(line) and r >= len(buf.lines) - 1:
+            new_pos[pos] = pos
+        elif c >= len(line):
+            buf._delete_range(pos, (r + 1, 0))
+            for p, (pr, pc) in new_pos.items():
+                if pr == r + 1:
+                    new_pos[p] = (r, c + pc)
+                else:
+                    new_pos[p] = (pr - 1, pc)
+            new_pos[pos] = pos
+        else:
+            buf._delete_range(pos, (r, c + 1))
+            for p, (pr, pc) in new_pos.items():
+                if pr == r and pc > c:
+                    new_pos[p] = (r, pc - 1)
+            new_pos[pos] = pos
+    buf.cursor = new_pos[points[0]]
+    buf.extra_cursors = [new_pos[pos] for pos in points[1:]]
+    buf._goal_col = None
+    buf._commit("char")
+
+
+def _random_multi_point_case(rng: random.Random) -> tuple[str, list[tuple[int, int]]]:
+    """Build a random document (blank rows, CJK, short rows) plus a random
+    deduplicated legal multi-point set (column 0, row ends and (0, 0)
+    included by construction)."""
+    alphabet = "ab \u4e2d\u6587"
+    rows = rng.randint(1, 6)
+    lines = [
+        "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 8)))
+        for _ in range(rows)
+    ]
+    points: list[tuple[int, int]] = []
+    seen: set[tuple[int, int]] = set()
+    for _ in range(15):
+        if len(points) >= rng.randint(1, 5):
+            break
+        r = rng.randrange(rows)
+        c = rng.randint(0, len(lines[r]))
+        if (r, c) not in seen:
+            seen.add((r, c))
+            points.append((r, c))
+    return "\n".join(lines), points
+
+
+class TestMultiPointDeleteDifferential:
+    """Randomized differential tests pinning the bucketed multi-point
+    delete remap to the original per-edit rescan semantics (the rewrite
+    must be bit-for-bit behavior-preserving, not just plausible)."""
+
+    def _run_pair(
+        self,
+        text: str,
+        points: list[tuple[int, int]],
+        optimized: Callable[[TextBuffer], None],
+        reference: Callable[[TextBuffer], None],
+    ) -> None:
+        buf_a = TextBuffer(text)
+        buf_b = TextBuffer(text)
+        for buf in (buf_a, buf_b):
+            buf.set_cursor(points[0])
+            for pos in points[1:]:
+                buf.add_cursor_at(pos)
+        optimized(buf_a)
+        reference(buf_b)
+        assert buf_a.lines == buf_b.lines, (text, points)
+        assert buf_a.cursor == buf_b.cursor, (text, points)
+        assert buf_a.extra_cursors == buf_b.extra_cursors, (text, points)
+        assert buf_a.anchor == buf_b.anchor, (text, points)
+        assert buf_a._undo == buf_b._undo, (text, points)
+
+    def test_delete_at_points_matches_reference(self) -> None:
+        """200 seeded random point sets: backspace-at-points rewrite equals
+        the reference remap on lines, cursors and the recorded undo step."""
+        rng = random.Random(20261228)
+        for _ in range(200):
+            text, points = _random_multi_point_case(rng)
+            self._run_pair(text, points, TextBuffer.delete_at_points,
+                           _reference_delete_at_points)
+
+    def test_delete_forward_at_points_matches_reference(self) -> None:
+        """200 seeded random point sets: delete-forward rewrite equals the
+        reference remap on lines, cursors and the recorded undo step."""
+        rng = random.Random(20261229)
+        for _ in range(200):
+            text, points = _random_multi_point_case(rng)
+            self._run_pair(text, points, TextBuffer.delete_forward_at_points,
+                           _reference_delete_forward_at_points)
 
 
 # --- SearchEngine: _compile delegation (find-replace-complete plan-a) --------

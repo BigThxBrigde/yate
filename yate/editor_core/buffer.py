@@ -1140,7 +1140,10 @@ class TextBuffer:
         (0, 0) is a no-op for that point.  Descending order, deduplicated.
         Positions already recorded for earlier points are remapped through
         each later deletion (same-row columns shift left; a joined row
-        folds onto the seam with the rows below shifting up).  Read-only
+        folds onto the seam with the rows below shifting up).  The remap
+        buckets recorded points by current row instead of rescanning every
+        recorded position per edit (the asymmetry audit r4 flagged against
+        :meth:`insert_at_points`' suffix-sum + bisect form).  Read-only
         buffers raise :class:`BufferReadOnlyError`; locked buffers
         (chunked documents) treat every point edit as a silent no-op.  Any
         multi-point edit drops the primary selection anchor first: the
@@ -1154,29 +1157,43 @@ class TextBuffer:
         points = self._multi_points()
         self._begin()
         log.debug("multi-cursor delete: points=%d", len(points))
-        new_pos: dict[Pos, Pos] = {}
+        # Descending order leaves every recorded point on the current row
+        # or below, so each column-0 join shifts ALL recorded points up one
+        # row: the joined row folds onto the seam and the rows below move
+        # up.  Row bookkeeping therefore reduces to one running join counter
+        # (a point recorded when ``joins`` joins had happened ends at row
+        # ``record_row - joins_total``), and only column remaps need a
+        # per-row scan -- confined to the one bucket sharing the edited row.
+        # This replaces the old full-dictionary rescan per edit
+        # (O(k^2) -> O(k * bucket), matching insert_at_points' direction).
+        rows: dict[int, list[tuple[Pos, int]]] = {}
+        joins = 0
         for pos in sorted(points, reverse=True):
             r, c = pos
             if r == 0 and c == 0:
-                new_pos[pos] = pos
+                rows.setdefault(joins, []).append((pos, 0))
             elif c == 0:
-                start = (r - 1, len(self.lines[r - 1]))
-                self._delete_range(start, pos)
-                # Descending order leaves every recorded point on row r or
-                # below: its row folds into row r - 1 at the seam, rows
-                # further down shift up one.
-                for p, (pr, pc) in new_pos.items():
-                    if pr == r:
-                        new_pos[p] = (r - 1, start[1] + pc)
-                    else:
-                        new_pos[p] = (pr - 1, pc)
-                new_pos[pos] = start
+                seam = len(self.lines[r - 1])
+                self._delete_range((r - 1, seam), pos)
+                # The row-r bucket folds into row r - 1 at the seam; the
+                # buckets below keep their key while the counter shifts
+                # their actual row up one.
+                key = r + joins
+                rows[key] = [(p, seam + pc) for p, pc in rows.get(key, ())]
+                rows[key].append((pos, seam))
+                joins += 1
             else:
                 self._delete_range((r, c - 1), (r, c))
-                for p, (pr, pc) in new_pos.items():
-                    if pr == r and pc >= c:
-                        new_pos[p] = (r, pc - 1)
-                new_pos[pos] = (r, c - 1)
+                key = r + joins
+                rows[key] = [
+                    (p, pc - 1 if pc >= c else pc) for p, pc in rows.get(key, ())
+                ]
+                rows[key].append((pos, c - 1))
+        new_pos: dict[Pos, Pos] = {}
+        for key, bucket in rows.items():
+            row = key - joins
+            for point, col in bucket:
+                new_pos[point] = (row, col)
         self.cursor = new_pos[points[0]]
         self.extra_cursors = [new_pos[pos] for pos in points[1:]]
         self._goal_col = None
@@ -1189,7 +1206,10 @@ class TextBuffer:
         no-op for that point.  Descending order, deduplicated.  Positions
         already recorded for earlier points are remapped
         through each later deletion (same-row columns shift left; a joined
-        next row folds onto the seam with the rows below shifting up).  Read-only
+        next row folds onto the seam with the rows below shifting up).  The
+        remap buckets recorded points by current row (see
+        :meth:`delete_at_points`) instead of rescanning every recorded
+        position per edit.  Read-only
         buffers raise :class:`BufferReadOnlyError`; locked buffers
         (chunked documents) treat every point edit as a silent no-op.  Any
         multi-point edit drops the primary selection anchor first: the
@@ -1203,29 +1223,35 @@ class TextBuffer:
         points = self._multi_points()
         self._begin()
         log.debug("multi-cursor delete forward: points=%d", len(points))
-        new_pos: dict[Pos, Pos] = {}
+        rows: dict[int, list[tuple[Pos, int]]] = {}
+        joins = 0
         for pos in sorted(points, reverse=True):
             r, c = pos
             line = self.lines[r]
             if c >= len(line) and r >= len(self.lines) - 1:
-                new_pos[pos] = pos
+                rows.setdefault(r + joins, []).append((pos, c))
             elif c >= len(line):
                 self._delete_range(pos, (r + 1, 0))
                 # Descending order leaves every recorded point on row r + 1
-                # or below: the joined row folds into row r at the seam,
-                # rows further down shift up one.
-                for p, (pr, pc) in new_pos.items():
-                    if pr == r + 1:
-                        new_pos[p] = (r, c + pc)
-                    else:
-                        new_pos[p] = (pr - 1, pc)
-                new_pos[pos] = pos
+                # or below: the row r + 1 bucket folds into row r at the
+                # seam, the buckets below keep their key while the counter
+                # shifts their actual row up one.
+                key = r + 1 + joins
+                rows[key] = [(p, c + pc) for p, pc in rows.get(key, ())]
+                rows[key].append((pos, c))
+                joins += 1
             else:
                 self._delete_range(pos, (r, c + 1))
-                for p, (pr, pc) in new_pos.items():
-                    if pr == r and pc > c:
-                        new_pos[p] = (r, pc - 1)
-                new_pos[pos] = pos
+                key = r + joins
+                rows[key] = [
+                    (p, pc - 1 if pc > c else pc) for p, pc in rows.get(key, ())
+                ]
+                rows[key].append((pos, c))
+        new_pos: dict[Pos, Pos] = {}
+        for key, bucket in rows.items():
+            row = key - joins
+            for point, col in bucket:
+                new_pos[point] = (row, col)
         self.cursor = new_pos[points[0]]
         self.extra_cursors = [new_pos[pos] for pos in points[1:]]
         self._goal_col = None

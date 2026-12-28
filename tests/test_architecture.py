@@ -489,7 +489,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "keymaps/vim.py": 1771,
     "editor_components/file_manager/screen.py": 1062,
     "editor_components/view.py": 989,
-    "editor_core/buffer.py": 1565,
+    "editor_core/buffer.py": 1591,
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1008,
     "editor.py": 1030,
