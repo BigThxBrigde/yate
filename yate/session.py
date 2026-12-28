@@ -394,6 +394,12 @@ class EditorSession:
                 doc.encoding = values.encoding
             if values.eol is not None:
                 doc.eol = values.eol
+        log.debug(
+            "editorconfig: %s -> tab_width=%s use_spaces=%s",
+            path,
+            values.tab_width,
+            values.use_spaces,
+        )
 
     def is_open(self, path: Path) -> Document | None:
         """The document already showing *path*, or ``None``."""
