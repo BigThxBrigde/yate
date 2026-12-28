@@ -1944,74 +1944,82 @@ class TestMultiCursor:
 # --- Multi-point delete differential tests (audit r4 minor finding 2) ------
 
 
-def _reference_delete_at_points(buf: TextBuffer) -> None:
-    """Verbatim copy of the pre-optimization per-edit rescan remap.
+class _DeleteOracle(TextBuffer):
+    """Test-only subclass carrying the pre-optimization per-edit rescan.
 
-    Differential-test oracle for :meth:`TextBuffer.delete_at_points`: the
-    bucketed rewrite must produce the identical document, cursor set and
-    undo step for every legal multi-point configuration.
+    The two ``reference_*`` methods are verbatim copies of the master
+    implementation of :meth:`delete_at_points` /
+    :meth:`delete_forward_at_points`; subclassing keeps the protected
+    member access inside the declaring class hierarchy (pyright-legal) and
+    :meth:`undo_steps` exposes the recorded history for structural
+    comparison against the optimized rewrite.
     """
-    buf.anchor = None
-    points = buf._multi_points()
-    buf._begin()
-    new_pos: dict[tuple[int, int], tuple[int, int]] = {}
-    for pos in sorted(points, reverse=True):
-        r, c = pos
-        if r == 0 and c == 0:
-            new_pos[pos] = pos
-        elif c == 0:
-            start = (r - 1, len(buf.lines[r - 1]))
-            buf._delete_range(start, pos)
-            for p, (pr, pc) in new_pos.items():
-                if pr == r:
-                    new_pos[p] = (r - 1, start[1] + pc)
-                else:
-                    new_pos[p] = (pr - 1, pc)
-            new_pos[pos] = start
-        else:
-            buf._delete_range((r, c - 1), (r, c))
-            for p, (pr, pc) in new_pos.items():
-                if pr == r and pc >= c:
-                    new_pos[p] = (r, pc - 1)
-            new_pos[pos] = (r, c - 1)
-    buf.cursor = new_pos[points[0]]
-    buf.extra_cursors = [new_pos[pos] for pos in points[1:]]
-    buf._goal_col = None
-    buf._commit("char")
 
+    def reference_delete_at_points(self) -> None:
+        """Pre-optimization backspace-at-points: rescan every recorded
+        position per edit (differential-test oracle)."""
+        self.anchor = None
+        points = self._multi_points()
+        self._begin()
+        new_pos: dict[tuple[int, int], tuple[int, int]] = {}
+        for pos in sorted(points, reverse=True):
+            r, c = pos
+            if r == 0 and c == 0:
+                new_pos[pos] = pos
+            elif c == 0:
+                start = (r - 1, len(self.lines[r - 1]))
+                self._delete_range(start, pos)
+                for p, (pr, pc) in new_pos.items():
+                    if pr == r:
+                        new_pos[p] = (r - 1, start[1] + pc)
+                    else:
+                        new_pos[p] = (pr - 1, pc)
+                new_pos[pos] = start
+            else:
+                self._delete_range((r, c - 1), (r, c))
+                for p, (pr, pc) in new_pos.items():
+                    if pr == r and pc >= c:
+                        new_pos[p] = (r, pc - 1)
+                new_pos[pos] = (r, c - 1)
+        self.cursor = new_pos[points[0]]
+        self.extra_cursors = [new_pos[pos] for pos in points[1:]]
+        self._goal_col = None
+        self._commit("char")
 
-def _reference_delete_forward_at_points(buf: TextBuffer) -> None:
-    """Verbatim copy of the pre-optimization per-edit rescan remap.
+    def reference_delete_forward_at_points(self) -> None:
+        """Pre-optimization delete-forward-at-points: rescan every recorded
+        position per edit (differential-test oracle)."""
+        self.anchor = None
+        points = self._multi_points()
+        self._begin()
+        new_pos: dict[tuple[int, int], tuple[int, int]] = {}
+        for pos in sorted(points, reverse=True):
+            r, c = pos
+            line = self.lines[r]
+            if c >= len(line) and r >= len(self.lines) - 1:
+                new_pos[pos] = pos
+            elif c >= len(line):
+                self._delete_range(pos, (r + 1, 0))
+                for p, (pr, pc) in new_pos.items():
+                    if pr == r + 1:
+                        new_pos[p] = (r, c + pc)
+                    else:
+                        new_pos[p] = (pr - 1, pc)
+                new_pos[pos] = pos
+            else:
+                self._delete_range(pos, (r, c + 1))
+                for p, (pr, pc) in new_pos.items():
+                    if pr == r and pc > c:
+                        new_pos[p] = (r, pc - 1)
+                new_pos[pos] = pos
+        self.cursor = new_pos[points[0]]
+        self.extra_cursors = [new_pos[pos] for pos in points[1:]]
+        self._goal_col = None
+        self._commit("char")
 
-    Differential-test oracle for :meth:`TextBuffer.delete_forward_at_points`.
-    """
-    buf.anchor = None
-    points = buf._multi_points()
-    buf._begin()
-    new_pos: dict[tuple[int, int], tuple[int, int]] = {}
-    for pos in sorted(points, reverse=True):
-        r, c = pos
-        line = buf.lines[r]
-        if c >= len(line) and r >= len(buf.lines) - 1:
-            new_pos[pos] = pos
-        elif c >= len(line):
-            buf._delete_range(pos, (r + 1, 0))
-            for p, (pr, pc) in new_pos.items():
-                if pr == r + 1:
-                    new_pos[p] = (r, c + pc)
-                else:
-                    new_pos[p] = (pr - 1, pc)
-            new_pos[pos] = pos
-        else:
-            buf._delete_range(pos, (r, c + 1))
-            for p, (pr, pc) in new_pos.items():
-                if pr == r and pc > c:
-                    new_pos[p] = (r, pc - 1)
-            new_pos[pos] = pos
-    buf.cursor = new_pos[points[0]]
-    buf.extra_cursors = [new_pos[pos] for pos in points[1:]]
-    buf._goal_col = None
-    buf._commit("char")
+    def undo_steps(self) -> list[object]:
+        """Snapshot of the recorded undo history for equality comparison."""
+        return list(self._undo)
 
 
 def _random_multi_point_case(rng: random.Random) -> tuple[str, list[tuple[int, int]]]:
@@ -2046,11 +2054,11 @@ class TestMultiPointDeleteDifferential:
         self,
         text: str,
         points: list[tuple[int, int]],
-        optimized: Callable[[TextBuffer], None],
-        reference: Callable[[TextBuffer], None],
+        optimized: Callable[[_DeleteOracle], None],
+        reference: Callable[[_DeleteOracle], None],
     ) -> None:
-        buf_a = TextBuffer(text)
-        buf_b = TextBuffer(text)
+        buf_a = _DeleteOracle(text)
+        buf_b = _DeleteOracle(text)
         for buf in (buf_a, buf_b):
             buf.set_cursor(points[0])
             for pos in points[1:]:
@@ -2061,7 +2069,7 @@ class TestMultiPointDeleteDifferential:
         assert buf_a.cursor == buf_b.cursor, (text, points)
         assert buf_a.extra_cursors == buf_b.extra_cursors, (text, points)
         assert buf_a.anchor == buf_b.anchor, (text, points)
-        assert buf_a._undo == buf_b._undo, (text, points)
+        assert buf_a.undo_steps() == buf_b.undo_steps(), (text, points)
 
     def test_delete_at_points_matches_reference(self) -> None:
         """200 seeded random point sets: backspace-at-points rewrite equals
@@ -2069,8 +2077,10 @@ class TestMultiPointDeleteDifferential:
         rng = random.Random(20261228)
         for _ in range(200):
             text, points = _random_multi_point_case(rng)
-            self._run_pair(text, points, TextBuffer.delete_at_points,
-                           _reference_delete_at_points)
+            self._run_pair(
+                text, points, _DeleteOracle.delete_at_points,
+                _DeleteOracle.reference_delete_at_points,
+            )
 
     def test_delete_forward_at_points_matches_reference(self) -> None:
         """200 seeded random point sets: delete-forward rewrite equals the
@@ -2078,8 +2088,10 @@ class TestMultiPointDeleteDifferential:
         rng = random.Random(20261229)
         for _ in range(200):
             text, points = _random_multi_point_case(rng)
-            self._run_pair(text, points, TextBuffer.delete_forward_at_points,
-                           _reference_delete_forward_at_points)
+            self._run_pair(
+                text, points, _DeleteOracle.delete_forward_at_points,
+                _DeleteOracle.reference_delete_forward_at_points,
+            )
 
 
 # --- SearchEngine: _compile delegation (find-replace-complete plan-a) --------
