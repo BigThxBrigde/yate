@@ -92,23 +92,49 @@ def decode_bytes(raw: bytes) -> tuple[str, str]:
     return raw.decode("utf-8", errors="replace"), "utf-8"
 
 
+def _trim_partial_tail(raw: bytes) -> bytes:
+    """Roll a truncated head probe back to a complete character boundary.
+
+    A 64 KiB probe window can cut a multibyte sequence in half; the
+    truncated probe would then fail strict utf-8 decoding and fall through
+    to GBK, misdetecting the whole file.  The utf-16 parity rollback runs
+    first (code units are two bytes) and the utf-8 boundary rollback runs
+    afterwards, so the parity step cannot re-cut a utf-8 sequence.
+    """
+    end = len(raw)
+    if end % 2 == 1:
+        end -= 1
+    backs = 0
+    while end > 0 and backs < 3 and 0x80 <= raw[end - 1] < 0xC0:
+        end -= 1
+        backs += 1
+    if end > 0 and raw[end - 1] >= 0xC0:
+        end -= 1
+    return raw[:end]
+
+
 def decode_probe(raw: bytes) -> tuple[str, int]:
     """Probe *raw* and return ``(canonical_encoding, bom_offset)``.
 
     Uses the same candidate order as :func:`decode_bytes` so a head probe
-    and a full-file decode agree.  A UTF-8 BOM that fails strict UTF-8
-    falls through; a UTF-16 BOM wins with its two-byte offset.
+    and a full-file decode agree.  The probe string is first rolled back to
+    a complete character boundary via :func:`_trim_partial_tail` because a
+    window that cuts a multibyte sequence would otherwise fail strict utf-8
+    decoding and fall through to GBK.  A UTF-8 BOM that still fails strict
+    UTF-8 after the rollback falls through; a UTF-16 BOM wins with its
+    two-byte offset.
     """
+    trimmed = _trim_partial_tail(raw)
     for bom, codec in BOMS:
         if not raw.startswith(bom):
             continue
         if codec == "utf-8-sig":
             try:
-                raw.decode("utf-8-sig")
+                trimmed.decode("utf-8-sig")
             except UnicodeDecodeError:
                 break
         return codec, len(bom)
-    codec = _try_candidates(raw)
+    codec = _try_candidates(trimmed)
     return (codec, 0) if codec is not None else ("utf-8", 0)
 
 

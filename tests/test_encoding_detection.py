@@ -215,3 +215,70 @@ def test_decode_bytes_utf16_bom_with_invalid_payload_degrades() -> None:
     assert encoding == "utf-16-le"
     assert text == "\ufffd"
     assert decode_probe(raw) == ("utf-16-le", 2)
+
+
+def test_decode_probe_truncated_utf8_head_stays_utf8() -> None:
+    """A 64 KiB probe window cut inside CJK text still reports utf-8."""
+    raw = ("测试内容" * 20000).encode("utf-8")[:65536]
+    assert decode_probe(raw) == ("utf-8", 0)
+
+
+def test_decode_probe_utf8_sig_truncated_cjk_keeps_bom_offset() -> None:
+    """A BOM over truncated CJK keeps utf-8-sig and its three-byte offset."""
+    raw = b"\xef\xbb\xbf" + ("中文测试" * 3).encode("utf-8")[:20]
+    assert decode_probe(raw) == ("utf-8-sig", 3)
+
+
+def test_decode_probe_truncated_gbk_cjk_stays_gbk() -> None:
+    """A GBK sample cut after a dangling lead byte still reports gbk."""
+    raw = ("中文\n" * 13).encode("gbk")[:61]
+    assert decode_probe(raw) == ("gbk", 0)
+
+
+def test_decode_probe_utf16_le_truncated_code_unit_keeps_offset() -> None:
+    """A UTF-16 LE BOM wins even when the probe ends mid code unit."""
+    raw = b"\xff\xfe" + ("中文测试" * 3).encode("utf-16-le")[:9]
+    assert decode_probe(raw) == ("utf-16-le", 2)
+
+
+def test_decode_probe_small_odd_utf8_sample_stays_utf8() -> None:
+    """A short odd-length utf-8 sample cut mid character stays utf-8."""
+    raw = ("测试" * 100).encode("utf-8")[:199]
+    assert decode_probe(raw) == ("utf-8", 0)
+
+
+@pytest.mark.parametrize(
+    ("whole", "head"),
+    [
+        pytest.param(
+            ("测试内容" * 20000).encode("utf-8"),
+            ("测试内容" * 20000).encode("utf-8")[:65536],
+            id="utf-8-truncated-head",
+        ),
+        pytest.param(
+            b"\xef\xbb\xbf" + ("中文测试" * 30).encode("utf-8"),
+            b"\xef\xbb\xbf" + ("中文测试" * 30).encode("utf-8")[:20],
+            id="utf-8-sig-truncated-cjk",
+        ),
+        pytest.param(
+            ("中文\n" * 13).encode("gbk"),
+            ("中文\n" * 13).encode("gbk")[:61],
+            id="gbk-truncated-dangling-lead",
+        ),
+        pytest.param(
+            b"\xff\xfe" + ("中文测试" * 3).encode("utf-16-le"),
+            b"\xff\xfe" + ("中文测试" * 3).encode("utf-16-le")[:11],
+            id="utf-16-le-truncated-code-unit",
+        ),
+        pytest.param(
+            ("测试" * 100).encode("utf-8"),
+            ("测试" * 100).encode("utf-8")[:199],
+            id="utf-8-small-odd-sample",
+        ),
+    ],
+)
+def test_decode_probe_agrees_with_full_decode_bytes(
+    whole: bytes, head: bytes
+) -> None:
+    """The head probe picks the same codec as a full-file decode."""
+    assert decode_probe(head)[0] == decode_bytes(whole)[1]
