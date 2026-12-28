@@ -211,35 +211,28 @@ UI_FREE_FILES: tuple[str, ...] = (
 #: here, so a new widget import fails until it is justified (R11).
 UI_FROZEN_FILES: dict[str, set[str]] = {
     "flows/window_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.commandline",
-        "yate.editor_components.explorer",
         "yate.editor_components.panes",
     },
     "flows/completion_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.commandline",
         "yate.editor_components.completion",
         "yate.editor_components.view",
         "yate.editor_components.panes",
     },
     "flows/hover_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.hover_popup",
         "yate.editor_components.panes",
     },
     "flows/lsp_sync.py": {
-        "yate.editor_components",
         "yate.editor_components.commandline",
         "yate.editor_components.panes",
         "yate.editor_components.statusbar",
     },
     "flows/mouse_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.view",
     },
     "flows/overlay_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.commandline",
         "yate.editor_components.diff.screen",
         "yate.editor_components.find_replace",
@@ -250,17 +243,14 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
         "yate.editor_components.screensaver",
     },
     "flows/navigation_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.marks_palette",
         "yate.editor_components.panes",
     },
     "flows/prompt_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.commandline",
         "yate.editor_components.panes",
     },
     "flows/file_manager_flows.py": {
-        "yate.editor_components",
         "yate.editor_components.file_manager.screen",
     },
 }
@@ -978,7 +968,17 @@ def test_collaborators_keep_widget_coupling_frozen() -> None:
     depend upward, and a new ``editor_components`` import must be added there
     first (R11).  The scan covers every ``yate/flows/*.py`` module, not just
     the registered keys (review G1): an unregistered flows file importing
-    ``editor_components`` is itself the violation."""
+    ``editor_components`` is itself the violation.  The assertion is
+    bidirectional: each registered submodule must still have a live import
+    in the flow source, so a stale entry (module renamed or import repaid)
+    cannot linger."""
+    for name, allowed in UI_FROZEN_FILES.items():
+        live = set(_yate_imports(YATE / name))
+        stale = allowed - live
+        assert not stale, (
+            f"stale registered module without a live import in {name}: "
+            f"{sorted(stale)}"
+        )
     for path in sorted((YATE / "flows").glob("*.py")):
         name = path.relative_to(YATE).as_posix()
         allowed = UI_FROZEN_FILES.get(name, set())
