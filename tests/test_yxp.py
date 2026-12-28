@@ -363,7 +363,7 @@ def test_failed_record_write_restores_previous_installation(
     def boom(records: Path, package: yxp.YxpPackage) -> None:
         raise yxp.YxpError("cannot write install record")
 
-    monkeypatch.setattr(yxp, "_write_record", boom)
+    monkeypatch.setattr(yxp, "write_record", boom)
     with pytest.raises(yxp.YxpError, match="cannot write install record"):
         yxp.install_package(v2, base)
     assert (base / "hello.py").read_bytes() == b"v1"  # overwrite undone
@@ -382,7 +382,7 @@ def test_failed_record_write_on_fresh_install_leaves_no_files(
     def boom(records: Path, package: yxp.YxpPackage) -> None:
         raise yxp.YxpError("cannot write install record")
 
-    monkeypatch.setattr(yxp, "_write_record", boom)
+    monkeypatch.setattr(yxp, "write_record", boom)
     with pytest.raises(yxp.YxpError, match="cannot write install record"):
         yxp.install_package(pkg, base)
     assert not (base / "hello.py").exists()

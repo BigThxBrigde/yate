@@ -40,9 +40,9 @@ from yate.services.yxp.manifest import (
 )
 from yate.services.yxp.records import (
     _parse_record,
-    _prune_empty_parents,
-    _read_record_files,
-    _unlink_quietly,
+    prune_empty_parents,
+    read_record_files,
+    unlink_quietly,
 )
 
 #: Trace logger ("yate.services.yxp"); silent unless yate_trace is on.
@@ -78,7 +78,7 @@ def install_package(
     warning that the contents cannot be verified).
     """
     # Late-bound through the facade: tests patch ``yxp.read_package``,
-    # ``yxp._write_record`` and ``yxp.default_extensions_dir`` on the
+    # ``yxp.write_record`` and ``yxp.default_extensions_dir`` on the
     # facade namespace, so these three must resolve at call time.
     from yate.services import yxp as _facade
 
@@ -108,7 +108,7 @@ def install_package(
         records.mkdir(exist_ok=True)
     except OSError as exc:
         raise YxpError(f"cannot prepare {ext_dir} ({exc})") from exc
-    old_files = _read_record_files(records, manifest.name)
+    old_files = read_record_files(records, manifest.name)
     collisions = sorted(
         rel
         for rel in manifest.files
@@ -125,7 +125,7 @@ def install_package(
         stale_removed, stale_previous = _remove_stale_files(
             old_files, manifest, ext_dir
         )
-        _facade._write_record(records, package)
+        _facade.write_record(records, package)
     except YxpError:
         _rollback_files(manifest.files, previous, ext_dir)
         _restore_stale_files(stale_previous, ext_dir)
@@ -256,8 +256,8 @@ def _rollback_files(
             )
             continue
         if rel not in previous:
-            _unlink_quietly(target)
-            _prune_empty_parents(target.parent, ext_dir)
+            unlink_quietly(target)
+            prune_empty_parents(target.parent, ext_dir)
             continue
         try:
             target.write_bytes(previous[rel])
@@ -324,15 +324,15 @@ def _remove_stale_files(
                 log.warning("could not remove stale file %s", target)
                 previous.pop(rel, None)
                 continue
-            _prune_empty_parents(target.parent, ext_dir)
+            prune_empty_parents(target.parent, ext_dir)
             removed.append(rel)
     return tuple(removed), previous
 
 
-# install_package resolves ``_write_record`` through the facade at call
-# time (tests patch it there), so pyright sees no in-module caller;
-# suppress the per-module unused-function diagnostic for that seam.
-def _write_record(  # pyright: ignore[reportUnusedFunction]
+# install_package resolves ``write_record`` through the facade at call
+# time (tests patch ``yxp.write_record`` on the facade namespace); the
+# late-bound lookup is the deliberate patch seam.
+def write_record(
     records: Path, package: YxpPackage
 ) -> None:
     """Persist the ownership record (manifest + checksums + timestamp).
@@ -360,7 +360,7 @@ def _write_record(  # pyright: ignore[reportUnusedFunction]
         )
         os.replace(tmp, path)
     except OSError as exc:
-        _unlink_quietly(tmp)
+        unlink_quietly(tmp)
         raise YxpError(f"cannot write install record {path} ({exc})") from exc
 
 
@@ -410,7 +410,7 @@ def uninstall_package(name: str, base_dir: Path | None = None) -> UninstallRepor
                 target.unlink()
             except OSError as exc:
                 raise YxpError(f"cannot remove {target} ({exc})") from exc
-            _prune_empty_parents(target.parent, ext_dir)
+            prune_empty_parents(target.parent, ext_dir)
             removed.append(rel)
         else:
             missing.append(rel)

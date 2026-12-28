@@ -72,9 +72,9 @@ def _parse_record(record_path: Path) -> _Record:
     )
 
 
-# Called only from install.py (package-internal split), so pyright sees
-# no in-module caller; suppress the per-module unused-function diagnostic.
-def _read_record_files(  # pyright: ignore[reportUnusedFunction]
+# Package-internal cross-module API: install.py (the package-internal
+# split) is the only caller, hence the public naming.
+def read_record_files(
     records: Path, name: str
 ) -> set[str] | None:
     """The previous file list of package *name*, or ``None`` if uninstalled."""
@@ -135,9 +135,9 @@ def list_packages(base_dir: Path | None = None) -> list[InstalledPackage]:
 # -------------------------------------------------------------- utilities
 
 
-# Called only from install.py (package-internal split), so pyright sees
-# no in-module caller; suppress the per-module unused-function diagnostic.
-def _unlink_quietly(path: Path) -> None:  # pyright: ignore[reportUnusedFunction]
+# Package-internal cross-module API: install.py (the package-internal
+# split) is the only caller, hence the public naming.
+def unlink_quietly(path: Path) -> None:
     """Delete *path* if possible; report failures through the log only."""
     try:
         path.unlink()
@@ -145,9 +145,9 @@ def _unlink_quietly(path: Path) -> None:  # pyright: ignore[reportUnusedFunction
         log.warning("could not remove %s during rollback", path)
 
 
-# Called only from install.py (package-internal split), so pyright sees
-# no in-module caller; suppress the per-module unused-function diagnostic.
-def _prune_empty_parents(  # pyright: ignore[reportUnusedFunction]
+# Package-internal cross-module API: install.py (the package-internal
+# split) is the only caller, hence the public naming.
+def prune_empty_parents(
     directory: Path, stop: Path
 ) -> None:
     """Remove now-empty directories between *directory* and *stop*."""

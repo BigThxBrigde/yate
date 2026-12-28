@@ -24,7 +24,7 @@ from pathlib import Path
 #: surface, of which this patch surface is the exhaustive inventory.
 PATCH_SURFACE: frozenset[str] = frozenset({
     # write targets (patched on the facade namespace)
-    "_write_record",           # tests/test_yxp.py L346, L365
+    "write_record",            # tests/test_yxp.py L366, L385
     "read_package",            # tests/test_yxp.py L392; tests/test_tools_yxp.py L225
     "os",                      # tests/test_yxp.py L419 patches yxp.os.replace
     "MAX_MEMBER_BYTES",        # tests/test_yxp.py L627, L646
