@@ -364,10 +364,15 @@ def _load_config(directory: Path) -> ParsedEditorConfig | None:
         return None
     parsed = parse_editorconfig(text)
     result = ParsedEditorConfig(path, parsed.root, parsed.sections)
+    # Same default-pop discipline as the LRU touch above: a concurrent
+    # worker thread (open_async runs on the thread pool) may evict or clear
+    # the entry between the check and the pop.
     if directory in _CACHE:
-        _CACHE.pop(directory)
+        _CACHE.pop(directory, None)
     elif len(_CACHE) >= MAX_CACHED_DIRS:
-        _CACHE.pop(next(iter(_CACHE)))
+        oldest = next(iter(_CACHE), None)
+        if oldest is not None:
+            _CACHE.pop(oldest, None)
     _CACHE[directory] = (stat.st_mtime_ns, stat.st_size, result)
     return result
 
