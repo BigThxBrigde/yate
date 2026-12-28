@@ -27,6 +27,9 @@ SD D8-D10 / SE D11-D12+登记项），主代理逐条复证（file:line 回读 +
 Overall: REQUEST_CHANGES — 1 MAJOR / 7 MINOR / 1 SUSPECT / SUGGESTION 若干
 ```
 
+修复方案：[review-audit-r4-fixes-plan.md](../documents/review-audit-r4-fixes-plan.md)
+（分支 `feature/fix-audit-r4`，应修尽修闭环轮）。
+
 ## Findings
 
 **[MAJOR] yate/editor_core/encoding.py:102-112（`decode_probe`）+ yate/editor_core/chunked.py:97-125 — 64 KiB 头部探测在多字节序列中间截断时把 UTF-8 大文件误判为 GBK/gb18030**
