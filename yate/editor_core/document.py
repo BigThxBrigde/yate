@@ -426,14 +426,15 @@ class Document:
         # Save policies may change the line count, in which case per-line EOL
         # replay no longer aligns and the dominant EOL is used instead.
         original = self._original_eols
+        # Split once: the length check and the per-line replay below consume
+        # the same line list.
+        lines = text.split("\n")
         if (
             original is not None
             and not self.modified
-            and len(original) == len(text.split("\n"))
+            and len(original) == len(lines)
         ):
-            text = "".join(
-                line + eol for line, eol in zip(text.split("\n"), original)
-            )
+            text = "".join(line + eol for line, eol in zip(lines, original))
         elif self.eol != "\n":
             text = text.replace("\n", self.eol)
         data = encode_text(text, self.encoding)

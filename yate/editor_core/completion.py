@@ -157,7 +157,12 @@ def _buffer_row_words(buf: TextBuffer) -> dict[int, frozenset[str]]:
         for word in new_words:
             cached.counts[word] = cached.counts.get(word, 0) + 1
         cached.rows[r] = new_words
-    for r in [row for row in cached.rows if row >= len(buf.lines)]:
+    # ``cached.row_count`` still holds the pre-update row count here, so the
+    # stale tail is exactly [len(buf.lines), cached.row_count); iterate that
+    # interval instead of materializing the whole key list.
+    for r in range(len(buf.lines), cached.row_count):
+        if r not in cached.rows:
+            continue
         for word in cached.rows.pop(r):
             cached.counts[word] -= 1
             if cached.counts[word] == 0:
