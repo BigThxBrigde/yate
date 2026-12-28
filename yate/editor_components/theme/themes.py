@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, fields, replace
+from typing import cast
 
 from rich.style import Style
 from textual.color import Color as TextualColor
@@ -443,10 +444,11 @@ def register_theme(theme: Theme) -> None:
     its broadcast stay owned by :mod:`yate.editor_components.theme`.
     """
     # Custom themes are user code: the declared ``str`` may be violated at
-    # runtime, so normalize only after proving the type (a non-str name is
-    # reported by validate_theme, not by an AttributeError here).
-    name = theme.name
-    if isinstance(name, str):  # pyright: ignore[reportUnnecessaryIsInstance]
+    # runtime, so the value is cast to ``object`` first and the isinstance
+    # check below narrows it before use (a non-str name is reported by
+    # validate_theme, not by an AttributeError here).
+    name = cast(object, theme.name)
+    if isinstance(name, str):
         key = name.strip().lower()
         if key != name:
             theme = replace(theme, name=key)
@@ -531,16 +533,18 @@ def validate_theme(t: Theme) -> list[str]:
 
     # Theme is a frozen dataclass with typed annotations, but custom themes
     # are user-authored Python -- runtime values may violate the annotations
-    # (e.g. dark="yes"), so the isinstance checks are intentional even
-    # though pyright considers them unnecessary based on the declared types.
-    if not isinstance(t.name, str) or not t.name:  # pyright: ignore[reportUnnecessaryIsInstance]
+    # (e.g. dark="yes"), so each checked value is cast to ``object`` and
+    # the isinstance checks below do the narrowing.
+    name_value = cast(object, t.name)
+    if not isinstance(name_value, str) or not name_value:
         problems.append("name must be a non-empty str")
-    if not isinstance(t.dark, bool):  # pyright: ignore[reportUnnecessaryIsInstance]
+    dark_value = cast(object, t.dark)
+    if not isinstance(dark_value, bool):
         problems.append("dark must be a bool")
 
     for field_name in _COLOR_FIELDS:
-        value = getattr(t, field_name, None)
-        if not isinstance(value, str) or not value:  # pyright: ignore[reportUnnecessaryIsInstance]
+        value: object = getattr(t, field_name, None)
+        if not isinstance(value, str) or not value:
             problems.append(f"{field_name} must be a non-empty color str")
             continue
         try:
@@ -557,11 +561,11 @@ def validate_theme(t: Theme) -> list[str]:
     for key in ("doc-hit-background", "doc-hit-current-background"):
         if key not in t.extra:
             continue
-        value = t.extra[key]
+        value = cast(object, t.extra[key])
         match = (
             _DOC_HIT_RE.match(value)
             # runtime value may violate the declared type (see note above)
-            if isinstance(value, str)  # pyright: ignore[reportUnnecessaryIsInstance]
+            if isinstance(value, str)
             else None
         )
         if match is None:
