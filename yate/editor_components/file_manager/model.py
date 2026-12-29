@@ -139,23 +139,6 @@ class DirListing:
     entries: list[Entry]
 
 
-@dataclass(frozen=True)
-class RowSpec:
-    """Plain row data for the list pane.
-
-    The uncolored *text* is the row string; the Screen obtains the
-    span-colored version through :func:`build_row_text`.
-    """
-
-    #: Plain (uncolored) row text.
-    text: str
-    path: Path
-    is_dir: bool
-    is_marked: bool
-    #: :func:`human_size` result, or ``""`` for directories.
-    size_text: str
-
-
 def count_children(path: Path) -> int:
     """Number of direct children (any visibility), cheap scandir pass.
 

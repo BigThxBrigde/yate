@@ -63,9 +63,8 @@ CHANGE_DEBOUNCE_S: float = 0.25
 #: server must degrade to "no hover" instead of stalling the popup.
 HOVER_TIMEOUT_S: float = 2.0
 
-#: Trigger kinds for textDocument/completion.
+#: Trigger kind for textDocument/completion.
 TRIGGER_INVOKED: int = 1
-TRIGGER_CHARACTER: int = 2
 
 #: Row-span cap for the per-row diagnostic index.  Only short-span findings
 #: are expanded onto their rows (O(1) lookup, at most this many rows each);
