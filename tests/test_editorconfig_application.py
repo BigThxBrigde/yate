@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from yate import session as session_module
 from yate.config import YateConfig
 from yate.editor_core import Document
 from yate.editor_core.encoding import encode_text
@@ -304,3 +305,34 @@ def test_set_fileformat_still_overrides_opened_document_eol(tmp_path: Path) -> N
     doc.save()
 
     assert path.read_bytes() == b"a\n"
+
+
+def test_apply_editorconfig_logs_only_applied_indent_overrides(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Indent debug logging stays silent without overrides and records them."""
+    calls: list[tuple[str, tuple[object, ...]]] = []
+
+    def capture(msg: str, *args: object) -> None:
+        calls.append((msg, args))
+
+    monkeypatch.setattr(session_module.log, "debug", capture)
+    session = EditorSession(YateConfig())
+    plain = tmp_path / "plain.py"
+    plain.write_text("x = 1\n", encoding="utf-8")
+    _open(session, plain)
+
+    assert [c for c in calls if c[0].startswith("editorconfig:")] == []
+
+    _write_config(tmp_path, "root = true\n[*.py]\nindent_style = tab\nindent_size = 2\n")
+    configured = tmp_path / "configured.py"
+    configured.write_text("x = 1\n", encoding="utf-8")
+    _open(session, configured)
+
+    logged = [c for c in calls if c[0].startswith("editorconfig:")]
+    assert logged == [
+        (
+            "editorconfig: %s -> tab_width=%s use_spaces=%s",
+            (configured, 2, False),
+        )
+    ]
