@@ -41,9 +41,9 @@
 
 ### 3.1 领会与扫描方法
 
-- 前例消化：`.trae/documents/unused-symbols-cleanup-plans/overview.md`（IKTR5Q，2026-11-08，
+- 前例消化：`unused-symbols-cleanup-plans/overview.md`（IKTR5Q，2026-11-08，
   12 删 / 1243 保留，其删除项为形参签名级，与本轮定义级互补不重叠）；
-  `.trae/reviews/2026-12-28-full-repo-audit-r4.md`（r4 MINOR/SUGGESTION 均为性能/登记项，
+  `../reviews/2026-12-28-full-repo-audit-r4.md`（r4 MINOR/SUGGESTION 均为性能/登记项，
   非死码，!171 已闭环）；full-repo-sweep-plans / closure-sweep-plans 为旧清扫，主题不同。
 - 探针（worktree 本地临时脚本，收尾删除）：全仓 516 个 `.py` 收集
   Name/Attribute Load 计数 + 字符串常量（含 docstring）+ 函数形参名 + import 图，
@@ -88,7 +88,7 @@
 | 7 | `tools/mdlint/batch.py:161-165` | `run_batches` 函数；同步改写 `:200` fix_texts docstring 的 twin 引述 | 零引用；发布器走 `fix_texts` / `iter_batches` |
 | 8 | `tools/smoke_test/harness.py:397-399` | `current_app` helper | 零引用（场景经 `new_app` / `submit_app` 持有句柄） |
 | 9 | `tools/smoke_test/scenarios/diffview.py:36-37` | `_CLEAN_HINT` 常量及其注释 | 零引用（场景只断言 `_UNSAVED_HINT`） |
-| 10 | `pack/_common.py:121-123` | `SpecInputs.pkg_path` 方法；同步改写 `:93` 与 `tests/test_pack_spec.py:63` docstring 引述 | 零引用；spec 直接用模块级 `_pkg_path` |
+| 10 | ~~`pack/_common.py:121-123`~~ | **评审轮撤回，未删除**：`pack/yate.spec:74` 与 `pack/yate-onefile.spec:63` 经 `inputs.pkg_path("__main__.py")` 消费该方法（`.spec` 不在 `.py` 探针扫描面，属取证盲区），删除将打断两个 PyInstaller 构建入口；方法与两处 docstring 引述已原样恢复（与 master 逐字节一致） | 原「零引用」判定错误——spec 消费走方法（closure-sweep R10 统一到方法），非模块级 `_pkg_path`；见 §八 D2 |
 | 11 | `tests/test_cli.py:468-471` | `_THEME_FIXTURES` 元组及反静态分析注释 | 元组零引用；fixture 本体由 pytest 参数名解析（下方两测试），元组只为消警 |
 | 12 | `tests/lua_game_harness.py:262-265,318-320` | `GameRuntime.load_entry` 方法 + `read_module_file` 函数 | 零引用；测试经 `launch()` / `bundled_source()` 直达 |
 
@@ -183,5 +183,6 @@ flowchart TD
 | # | 偏离 | 依据 |
 | --- | --- | --- |
 | D1 | 【方案】由主代理亲自执行（plan-architect-designer 未派发） | 扫描取证已由主代理完成且高度上下文密集，方案是该取证的直接整理；子代理重读全部取证材料的收益低于成本。按 task-orchestration §三「无法派发或成员零产出时主代理亲自执行」条款如实登记 |
+| D2 | 【评审轮】#10 组删除判 blocker 并全额撤回：`.spec` 文件不在 `.py` 探针与 grep 扫描面，`inputs.pkg_path` 消费被漏（pyright 只扫 `.py`、pytest 不执行 spec、既有守卫只查字段不查方法，三重盲区叠加）；补双向 AST 守卫（spec 读取的每个 `inputs.<attr>` 必须是 `SpecInputs` 成员）+ 负向演练 | code-review-expert 评审 1 BLOCKER / 2 MINOR / 2 SUGGESTION；修复 `609dd940`、守卫 `8a0c7d50` |
 | D2 | 文档面本轮零改动 | 双语对/画廊/基线/README 链接全部健康；`.trae` 归档 0 目录满足 90 天口径（§3.2）；死链接 C5 裁定不批量清理。用户目标中的「无用文档」经实测无对象 |
 | D3 | 探针工具 vulture 未引入 | 自写 AST 探针（前例 IKTR5Q 同构）已足够精确；外部工具的误报面反而增加复核成本 |
