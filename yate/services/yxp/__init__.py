@@ -23,7 +23,7 @@ Two wiring notes frozen by the unchanged test suite
   ``"yate.services.yxp"`` (not ``__name__``) -- ``tests/test_yxp.py``
   asserts caplog records on that logger name;
 * the names the tests patch on this facade namespace or call directly
-  (``_write_record``, ``read_package``, ``default_extensions_dir``,
+  (``write_record``, ``read_package``, ``default_extensions_dir``,
   ``MAX_MEMBER_BYTES``, ``os`` to reach ``os.replace``, and the
   directly-called ``_read_member`` / ``_rollback_files`` /
   ``_restore_stale_files``) are re-exported here, while their in-package
@@ -44,9 +44,9 @@ import os
 from yate.services.yxp.install import (
     _restore_stale_files,
     _rollback_files,
-    _write_record,
     install_package,
     uninstall_package,
+    write_record,
 )
 from yate.services.yxp.manifest import (
     CHECKSUM_NAME,
@@ -90,7 +90,6 @@ __all__ = [
     "_read_member",
     "_restore_stale_files",
     "_rollback_files",
-    "_write_record",
     "default_extensions_dir",
     "format_install_report",
     "format_package_list",
@@ -100,4 +99,5 @@ __all__ = [
     "os",
     "read_package",
     "uninstall_package",
+    "write_record",
 ]

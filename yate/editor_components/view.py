@@ -774,7 +774,7 @@ class EditorView(ScrollView, HighlightMixin):
             guide_offset = guide_screen - gutter_w - used
             in_pad = (
                 guide_col is not None and 0 <= guide_col < text_w
-                and (guide_idx is None or guide_idx >= end) and 0 <= guide_offset < pad
+                and start + guide_col >= end and 0 <= guide_offset < pad
             )
             if in_pad:
                 segments.append(Segment(" " * guide_offset, pad_bg))

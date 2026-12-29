@@ -215,3 +215,122 @@ def test_decode_bytes_utf16_bom_with_invalid_payload_degrades() -> None:
     assert encoding == "utf-16-le"
     assert text == "\ufffd"
     assert decode_probe(raw) == ("utf-16-le", 2)
+
+
+def test_decode_probe_truncated_utf8_head_stays_utf8() -> None:
+    """A 64 KiB probe window cut inside CJK text still reports utf-8."""
+    raw = ("测试内容" * 20000).encode("utf-8")[:65536]
+    assert decode_probe(raw) == ("utf-8", 0)
+
+
+def test_decode_probe_utf8_sig_truncated_cjk_keeps_bom_offset() -> None:
+    """A BOM over truncated CJK keeps utf-8-sig and its three-byte offset."""
+    raw = b"\xef\xbb\xbf" + ("中文测试" * 3).encode("utf-8")[:20]
+    assert decode_probe(raw) == ("utf-8-sig", 3)
+
+
+def test_decode_probe_truncated_gbk_cjk_stays_gbk() -> None:
+    """A GBK sample cut after a dangling lead byte still reports gbk."""
+    raw = ("中文\n" * 13).encode("gbk")[:61]
+    assert decode_probe(raw) == ("gbk", 0)
+
+
+def test_decode_probe_utf16_le_truncated_code_unit_keeps_offset() -> None:
+    """A UTF-16 LE BOM wins even when the probe ends mid code unit."""
+    raw = b"\xff\xfe" + ("中文测试" * 3).encode("utf-16-le")[:9]
+    assert decode_probe(raw) == ("utf-16-le", 2)
+
+
+def test_decode_probe_small_odd_utf8_sample_stays_utf8() -> None:
+    """A short odd-length utf-8 sample cut mid character stays utf-8."""
+    raw = ("测试" * 100).encode("utf-8")[:199]
+    assert decode_probe(raw) == ("utf-8", 0)
+
+
+@pytest.mark.parametrize(
+    ("whole", "head"),
+    [
+        pytest.param(
+            ("测试内容" * 20000).encode("utf-8"),
+            ("测试内容" * 20000).encode("utf-8")[:65536],
+            id="utf-8-truncated-head",
+        ),
+        pytest.param(
+            b"\xef\xbb\xbf" + ("中文测试" * 30).encode("utf-8"),
+            b"\xef\xbb\xbf" + ("中文测试" * 30).encode("utf-8")[:20],
+            id="utf-8-sig-truncated-cjk",
+        ),
+        pytest.param(
+            ("中文\n" * 13).encode("gbk"),
+            ("中文\n" * 13).encode("gbk")[:61],
+            id="gbk-truncated-dangling-lead",
+        ),
+        pytest.param(
+            b"\xff\xfe" + ("中文测试" * 3).encode("utf-16-le"),
+            b"\xff\xfe" + ("中文测试" * 3).encode("utf-16-le")[:11],
+            id="utf-16-le-truncated-code-unit",
+        ),
+        pytest.param(
+            ("测试" * 100).encode("utf-8"),
+            ("测试" * 100).encode("utf-8")[:199],
+            id="utf-8-small-odd-sample",
+        ),
+        pytest.param(
+            b"a" * 65531 + "中中中".encode("gbk"),
+            (b"a" * 65531 + "中中中".encode("gbk"))[:65535],
+            id="gbk-tail-odd-window",
+        ),
+    ],
+)
+def test_decode_probe_agrees_with_full_decode_bytes(
+    whole: bytes, head: bytes
+) -> None:
+    """The head probe picks the same codec as a full-file decode."""
+    assert decode_probe(head)[0] == decode_bytes(whole)[1]
+
+
+def test_decode_probe_window_trimmed_to_pure_ascii_is_not_utf8() -> None:
+    """A rollback removing the window's ONLY high bytes must not hand the
+    candidates a vacuous ASCII pass; the untrimmed window decides, keeping
+    the probe verdict identical to decoding the same window whole."""
+    head = b"a" * 65533 + "中".encode("gbk")
+    assert len(head) == 65535
+    assert decode_probe(head)[0] != "utf-8"
+    assert decode_probe(head)[0] == decode_bytes(head)[1]
+
+
+def test_decode_probe_gbk_evidence_at_window_tail_stays_gbk() -> None:
+    """GBK evidence concentrated in the last bytes survives the rollback.
+
+    The review iteration for the truncation fix: an ASCII window whose few
+    GBK bytes sit at the very tail must not lose the gbk candidate when the
+    utf-8-oriented trim cuts a trail byte (evidence is counted on the full
+    window and candidates are retried untrimmed).
+    """
+    head = b"a" * 65532 + "中中".encode("gbk")
+    assert len(head) == 65536
+    assert decode_probe(head) == ("gbk", 0)
+
+
+def test_decode_probe_gbk_evidence_odd_window_stays_gbk() -> None:
+    """The odd-length parity cut variant keeps the same gbk verdict.
+
+    Four GBK bytes at the tail of an odd 65535-byte window: the parity
+    step plus the dangling-lead rollback still leave two high bytes in the
+    trimmed window, where gbk strict-decodes them.
+    """
+    head = b"a" * 65531 + "中中".encode("gbk")
+    assert len(head) == 65535
+    assert decode_probe(head) == ("gbk", 0)
+
+
+def test_decode_probe_gb18030_tail_cut_by_parity_retry_stays_gb18030() -> None:
+    """A four-byte GB18030 window ending on an odd length still reports it.
+
+    The parity rollback shortens the odd window; whichever pass accepts
+    the bytes, the verdict must stay gb18030 like the full-file decode.
+    """
+    whole = "中文\n𠀀𠁀\n第二行\n".encode("gb18030")
+    assert len(whole) % 2 == 1
+    assert decode_probe(whole) == ("gb18030", 0)
+    assert decode_bytes(whole)[1] == "gb18030"

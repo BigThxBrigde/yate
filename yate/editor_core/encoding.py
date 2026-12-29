@@ -45,16 +45,37 @@ def _has_cjk_evidence(raw: bytes) -> bool:
     return sum(1 for byte in raw if byte >= 0x80) >= MIN_CJK_MULTIBYTE_BYTES
 
 
-def _try_candidates(raw: bytes) -> str | None:
-    """Return the first deterministic non-BOM codec that decodes *raw*."""
-    for codec in CANDIDATE_CODECS:
-        if codec in ("gbk", "gb18030") and not _has_cjk_evidence(raw):
-            continue
-        try:
-            raw.decode(codec)
-        except (UnicodeDecodeError, LookupError):
-            continue
-        return codec
+def _try_candidates(raw: bytes, trimmed: bytes | None = None) -> str | None:
+    """Return the first deterministic non-BOM codec that decodes *raw*.
+
+    When *trimmed* is given (head-probe path) every candidate is tried on
+    the boundary-trimmed window first, so a utf-8 window cut mid sequence
+    still reports utf-8, and then retried on the full *raw* window, so a
+    candidate rejected only because the trim cut a legacy codec's trailing
+    byte (e.g. a GB18030 four-byte sequence) still wins over the locale
+    fallback.  The CJK evidence threshold always counts the full *raw*
+    window: the trim must not push a legacy candidate below the admission
+    evidence, or a truncated head and a full-file decode would diverge.
+    """
+    attempts: tuple[bytes, ...] = (raw,)
+    if (
+        trimmed is not None
+        and trimmed != raw
+        # A rollback that removed the window's ONLY high bytes turns every
+        # strict decode into a vacuous ASCII pass; the trimmed verdict is
+        # then meaningless and only the untrimmed window may decide.
+        and any(byte >= 0x80 for byte in trimmed)
+    ):
+        attempts = (trimmed, raw)
+    for window in attempts:
+        for codec in CANDIDATE_CODECS:
+            if codec in ("gbk", "gb18030") and not _has_cjk_evidence(raw):
+                continue
+            try:
+                window.decode(codec)
+            except (UnicodeDecodeError, LookupError):
+                continue
+            return codec
     for codec in (locale.getpreferredencoding(False), "cp1252"):
         if not codec:
             continue
@@ -92,23 +113,55 @@ def decode_bytes(raw: bytes) -> tuple[str, str]:
     return raw.decode("utf-8", errors="replace"), "utf-8"
 
 
+def _trim_partial_tail(raw: bytes) -> bytes:
+    """Roll a truncated head probe back to a complete utf-8 boundary.
+
+    A 64 KiB probe window can cut a multibyte sequence in half; the
+    truncated probe would then fail strict utf-8 decoding and fall through
+    to GBK, misdetecting the whole file.  The odd-length parity rollback
+    first is a conservative tail cut (it only shortens by one byte); the
+    utf-8 continuation-byte and dangling-lead rollbacks run afterwards, so
+    the result always ends on a utf-8 character boundary regardless of the
+    parity step.  Legacy codecs are not boundary-analyzable here; callers
+    retry candidates on the untrimmed window (see :func:`_try_candidates`)
+    so a trim that cuts a GBK/GB18030 trail byte cannot lose that
+    candidate.
+    """
+    end = len(raw)
+    if end % 2 == 1:
+        end -= 1
+    backs = 0
+    while end > 0 and backs < 3 and 0x80 <= raw[end - 1] < 0xC0:
+        end -= 1
+        backs += 1
+    if end > 0 and raw[end - 1] >= 0xC0:
+        end -= 1
+    return raw[:end]
+
+
 def decode_probe(raw: bytes) -> tuple[str, int]:
     """Probe *raw* and return ``(canonical_encoding, bom_offset)``.
 
     Uses the same candidate order as :func:`decode_bytes` so a head probe
-    and a full-file decode agree.  A UTF-8 BOM that fails strict UTF-8
-    falls through; a UTF-16 BOM wins with its two-byte offset.
+    and a full-file decode agree.  Candidates are tried on the window
+    rolled back to a complete utf-8 boundary via :func:`_trim_partial_tail`
+    first (a cut multibyte sequence would otherwise fail strict utf-8 and
+    fall through to GBK) and on the untrimmed window second (the rollback
+    can cut a legacy codec's trail byte), with the CJK evidence counted on
+    the untrimmed window.  A UTF-8 BOM that still fails strict UTF-8 after
+    the rollback falls through; a UTF-16 BOM wins with its two-byte offset.
     """
+    trimmed = _trim_partial_tail(raw)
     for bom, codec in BOMS:
         if not raw.startswith(bom):
             continue
         if codec == "utf-8-sig":
             try:
-                raw.decode("utf-8-sig")
+                trimmed.decode("utf-8-sig")
             except UnicodeDecodeError:
                 break
         return codec, len(bom)
-    codec = _try_candidates(raw)
+    codec = _try_candidates(raw, trimmed)
     return (codec, 0) if codec is not None else ("utf-8", 0)
 
 

@@ -32,7 +32,7 @@ _MAX_BRACE_DEPTH: int = 32
 MAX_CACHED_DIRS: int = 256
 
 #: Directory cache: ``(st_mtime_ns, st_size, parsed)`` keyed by directory.
-_CACHE: dict[Path, tuple[int, int, ParsedEditorConfig | None]] = {}
+_CACHE: dict[Path, tuple[int, int, ParsedEditorConfig]] = {}
 
 #: Accepted ``charset`` values mapped to the codec names used by yate.
 _CHARSETS: dict[str, str] = {
@@ -354,7 +354,7 @@ def _load_config(directory: Path) -> ParsedEditorConfig | None:
         return None
     cached = _CACHE.get(directory)
     if cached is not None and cached[:2] == (stat.st_mtime_ns, stat.st_size):
-        _CACHE.pop(directory)
+        _CACHE.pop(directory, None)
         _CACHE[directory] = cached
         return cached[2]
     try:
@@ -364,10 +364,15 @@ def _load_config(directory: Path) -> ParsedEditorConfig | None:
         return None
     parsed = parse_editorconfig(text)
     result = ParsedEditorConfig(path, parsed.root, parsed.sections)
+    # Same default-pop discipline as the LRU touch above: a concurrent
+    # worker thread (open_async runs on the thread pool) may evict or clear
+    # the entry between the check and the pop.
     if directory in _CACHE:
-        _CACHE.pop(directory)
+        _CACHE.pop(directory, None)
     elif len(_CACHE) >= MAX_CACHED_DIRS:
-        _CACHE.pop(next(iter(_CACHE)))
+        oldest = next(iter(_CACHE), None)
+        if oldest is not None:
+            _CACHE.pop(oldest, None)
     _CACHE[directory] = (stat.st_mtime_ns, stat.st_size, result)
     return result
 

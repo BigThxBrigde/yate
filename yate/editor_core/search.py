@@ -186,7 +186,9 @@ class SearchEngine:
                 count += 1
             out.append(line[last:])
             new_lines[row] = "".join(out)
-        if any("\n" in line for line in new_lines):
+        # Only touched rows can carry a newline: untouched rows are verbatim
+        # buffer lines, which per the buffer's line model never contain "\n".
+        if any("\n" in new_lines[r] for r in by_row):
             # The replacement spans rows: replay the whole buffer through one
             # ``replace_range`` edit (it records its own single undo step),
             # skipping the manual commit below.

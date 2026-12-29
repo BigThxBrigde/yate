@@ -394,6 +394,15 @@ class EditorSession:
                 doc.encoding = values.encoding
             if values.eol is not None:
                 doc.eol = values.eol
+        # Trace indentation overrides only; stay silent when no config applies
+        # or declares none.
+        if values.tab_width is not None or values.use_spaces is not None:
+            log.debug(
+                "editorconfig: %s -> tab_width=%s use_spaces=%s",
+                path,
+                values.tab_width,
+                values.use_spaces,
+            )
 
     def is_open(self, path: Path) -> Document | None:
         """The document already showing *path*, or ``None``."""
