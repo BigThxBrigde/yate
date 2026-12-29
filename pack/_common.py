@@ -90,8 +90,8 @@ def _pkg_path(project_root: str, *parts: str) -> str:
     """Absolute path to a file or directory inside the yate source tree.
 
     The single implementation of the ``<project_root>/yate/<parts>`` layout
-    rule; ``collect`` uses it for inputs built before the
-    :class:`SpecInputs` instance exists.
+    rule; :meth:`SpecInputs.pkg_path` delegates here and ``collect`` uses it
+    directly for inputs built before the :class:`SpecInputs` instance exists.
     """
     return os.path.join(project_root, "yate", *parts)
 
@@ -117,6 +117,10 @@ class SpecInputs:
     datas: list[Any]  # noqa: Any - PyInstaller has no type stubs
     #: The bundled-extensions Tree, appended to ``a.datas`` by the spec.
     extensions_tree: Any  # noqa: Any - PyInstaller has no type stubs
+
+    def pkg_path(self, *parts: str) -> str:
+        """Absolute path to a file or directory inside the yate source tree."""
+        return _pkg_path(self.project_root, *parts)
 
 
 def collect(specpath: str) -> SpecInputs:
