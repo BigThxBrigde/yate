@@ -33,9 +33,6 @@ __all__ = ["SCENARIOS"]
 #: side was modified (the em dash is U+2014, exactly as in the source).
 _UNSAVED_HINT: str = "unsaved changes \u2014 press esc again to close"
 
-#: Real hint text of the same action with no modified side.
-_CLEAN_HINT: str = "press esc again to close"
-
 
 # --------------------------------------------------------------- read helpers
 # Field names below are the ones ``DiffScreen.__init__`` really assigns

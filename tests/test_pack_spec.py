@@ -60,8 +60,9 @@ _SPECS: tuple[Path, ...] = (_ONEFOLDER_SPEC, _ONEFILE_SPEC)
 
 #: ``SpecInputs`` fields a spec never reads as ``inputs.<field>`` because it is
 #: consumed through a helper instead -- ``project_root`` only reaches the specs
-#: via :meth:`SpecInputs.pkg_path`.  Listed so that adding a field without wiring
-#: it into the specs fails loudly instead of silently doing nothing.
+#: via the module-level :func:`pack._common._pkg_path`.  Listed so that adding
+#: a field without wiring it into the specs fails loudly instead of silently
+#: doing nothing.
 _SPEC_HELPER_FIELDS: frozenset[str] = frozenset({"project_root"})
 
 #: The only dynamic imports the shipped code may perform, as

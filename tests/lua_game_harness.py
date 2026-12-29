@@ -23,7 +23,6 @@ optional ``yate[lua]`` extra.
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 from typing import Any, cast
 
 import pytest
@@ -259,11 +258,6 @@ class GameRuntime:
         self.module: Any = self.runtime.execute(bundled_source(game))
         self.module.setup(self.api)
 
-    def load_entry(self) -> None:
-        """Load ``games.lua`` over the same api (the ``:game`` dispatcher)."""
-        entry: Any = self.runtime.execute(bundled_source("games"))
-        entry.setup(self.api)
-
     def command(self, args: str) -> None:
         """Run the registered ``:game`` handler with *args*."""
         handler, _description = self.api.commands["game"]
@@ -313,8 +307,3 @@ def engine_runtime(api: FakeApi | None = None) -> tuple[Any, FakeApi]:
     )
     runtime.execute('engine = require("game_engine")')
     return runtime, holder
-
-
-def read_module_file(path: Path) -> str:
-    """Read one Lua file (helper for tests that inspect shared sources)."""
-    return path.read_text(encoding="utf-8")

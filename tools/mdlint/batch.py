@@ -158,13 +158,6 @@ def iter_batches(
     pool.shutdown(wait=True)
 
 
-def run_batches(
-    items: Sequence[tuple[str, str]], *, fix: bool
-) -> list[FileOutcome]:
-    """Blocking variant of :func:`iter_batches` (all outcomes, input order)."""
-    return list(iter_batches(items, fix=fix))
-
-
 @dataclass(frozen=True)
 class TextOutcome:
     """What one in-memory document produced inside a worker: results only."""
@@ -197,11 +190,10 @@ def fix_texts(
 ) -> list[TextOutcome]:
     """Fix *items* (``(lang, text)`` pairs) across processes, in input order.
 
-    The in-memory twin of :func:`run_batches`: the wiki publisher lints page
-    text before it writes that text to disk, so the pool receives the text
-    itself instead of a path.  A page that cannot be linted comes back with
-    its original text plus an ``error`` -- one pathological document never
-    fails the batch.
+    The wiki publisher lints page text before it writes that text to disk, so
+    the pool receives the text itself instead of a path.  A page that cannot
+    be linted comes back with its original text plus an ``error`` -- one
+    pathological document never fails the batch.
 
     Tasks are handed out longest document first (LPT scheduling): the fix
     pass is superlinear in document size -- a 78 KiB manual costs ~67 s while
