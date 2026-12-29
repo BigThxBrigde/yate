@@ -43,8 +43,10 @@ SUGGESTION 中的零风险小项；登记/缓办其余项（见 §四）。
   - 方案 B（否决）：建 PYRIGHT_IGNORE_REGISTRY 登记守卫——为 4 处 unused-function
     新增永久执法机件 + 规则修订，成本高于改名且固化抑制面。
 - **MINOR 多点删除 O(k²)**：
-  - 方案 A（采纳）：比照 `insert_at_points` 的 suffix-sum + bisect 形态重写两个
-    删除路径，另加随机化性质测试（优化前算法作参照实现钉死语义）。
+  - 方案 A（采纳）：按当前行分桶重映射两个删除路径（行号由 join 计数器统一
+    换算，每编辑只重扫同一行桶），另加随机化性质测试（优化前算法作参照实现
+    钉死语义）。原拟比照 `insert_at_points` 的 suffix-sum + bisect 单遍重映射，
+    实作改为行桶化（见 §六偏离记录 8）。
   - 方案 B（否决）：仅微调内层循环——无法消除 per-point 全量重扫，k 数千时仍
     O(k²)。
 - **MINOR UI_FROZEN 陈旧登记**：方案 A（采纳）：删 10 条死键 + 在守卫 #9 内补
@@ -67,7 +69,7 @@ flowchart LR
 | 步骤 | 改动文件 | 修复内容 | 验收命令 |
 |---|---|---|---|
 | A1 | `yate/editor_core/encoding.py`、`tests/test_encoding_detection.py` | 新增 `_trim_partial_tail`（utf-8 回退连续字节与悬空引导字节、utf-16 奇长回退 1 字节），`decode_probe` 的 BOM 校验与候选链均用回退后串；新增回归：65536 截断 `测试内容*20000` 探测仍 utf-8、utf-8-sig 截断、截断 GBK 仍 gbk、utf-16 截断 | `.venv\Scripts\python.exe -m pytest tests/test_encoding_detection.py tests/test_document_chunked.py -q`；探针 `decode_probe(('测试内容'*20000).encode()[:65536])` == `('utf-8', 0)` |
-| A2 | `yate/editor_core/buffer.py`、`tests/test_editor_core.py` | `delete_at_points` / `delete_forward_at_points` 改 suffix-sum + bisect 单遍重映射（比照 `insert_at_points:1092-1130`）；新增随机化性质测试：随机多点集下新旧实现（测试内参照版）最终 lines/cursor/extra_cursors/undo 快照一致 | `pytest tests/test_editor_core.py tests/test_document_chunked.py tests/test_vim_keymap.py -q`；性质测试 200 组种子全绿 |
+| A2 | `yate/editor_core/buffer.py`、`tests/test_editor_core.py` | `delete_at_points` / `delete_forward_at_points` 改行桶化重映射（join 计数器换算行号，每编辑只重扫同桶）；新增随机化性质测试：随机多点集下新旧实现（测试内参照版）最终 lines/cursor/extra_cursors/undo 快照一致 | `pytest tests/test_editor_core.py tests/test_document_chunked.py tests/test_vim_keymap.py -q`；性质测试 200 组种子全绿 |
 | A3 | `yate/editor_core/document.py`、`yate/editor_core/search.py`、`yate/editor_core/completion.py` + 各自测试文件（不得改 `tests/test_editor_core.py`，A2 独占） | document.py:432 `split` 一次存局部复用；search.py:189 跨行检测改 `any("\n" in new_lines[r] for r in by_row)`（`new_lines` 全表仍供 join 写回）；completion.py:160 越界清理改 `range(len(buf.lines), cached.row_count)` 区间迭代 | `pytest tests/test_editorconfig_application.py tests/test_project_search.py tests/test_completion_popup.py tests/test_app_find_replace.py tests/test_diagnostics.py -q` |
 | A4 | `.trae/rules/architecture-boundaries.md`、`.trae/reviews/README.md` | §二 L2 行措辞与 R3 对齐（「不直连 LSP 状态机内部，经注入的 LspManager 只读查询除外」）；索引 #32 🔧→✅、#81 按销账条件销项 | 纯文档，按 misc-rules §三豁免测试；grep 复核措辞在位 |
 | A5 | `tests/test_architecture.py` | 删 9 条裸包名 + `window_flows` 的 `explorer` 死键；守卫 #9 增反向断言：每个登记子模块键在对应 flow 源码有活导入 | `pytest tests/test_architecture.py -q` |
@@ -134,6 +136,12 @@ MAJOR/MINOR 已闭环，SUSPECT 与同行 O(b²) SUGGESTION 转入 §四登记�
 7. **editorconfig 竞态补全（审核 MINOR-3）**：首轮只修 LRU touch 的 pop，
    迭代轮把同函数 insert 路径 check-then-pop 与淘汰 `next(iter(...))` 的
    StopIteration 窗口一并收口。
+8. **A2 算法选型偏离（合并前 pr-review MINOR）**：§二/§三原拟照搬
+   `insert_at_points` 的 suffix-sum + bisect 单遍重映射；实作 `fe7820c3`
+   采用按当前行分桶 + join 计数器换算（1000 行 2000 游标下比参照实现快
+   1.9× / 11.4×，3000×2 组随机差分与参照实现 lines/cursor/extra_cursors/undo
+   全等）。密集同行游标仍为每编辑重建整桶 O(b²)，已登记 §四；本条回填使
+   方案文本与落盘实现一致。
 
 **新登记（§四追加）**：
 
