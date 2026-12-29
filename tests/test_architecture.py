@@ -491,7 +491,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_components/view.py": 989,
     "editor_core/buffer.py": 1591,
     "editor_syntax/langdefs.py": 841,
-    "editor_lsp/manager.py": 1008,
+    "editor_lsp/manager.py": 1007,
     "editor.py": 1030,
     "commands.py": 909,
 }
