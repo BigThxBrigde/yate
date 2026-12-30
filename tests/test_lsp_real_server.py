@@ -35,7 +35,13 @@ pytestmark = pytest.mark.skipif(
 )
 
 #: The server subprocess must come up (and answer initialize) within this.
-_SPAWN_TIMEOUT_S = 60.0
+_SPAWN_TIMEOUT_S = 90.0
+
+#: Client-side initialize budget for the real-server probes.  LspClient's
+#: 20s production default is too tight for pyright-langserver on loaded
+#: Windows CI runners (xdist + coverage); keep this below _SPAWN_TIMEOUT_S
+#: so a genuinely hung server still reports FAILED with its error (m25).
+_INIT_TIMEOUT_S = 60.0
 
 #: Upper bound for didChange flushes / first pyright diagnostics.
 _POLL_TIMEOUT_S = 30.0
@@ -97,7 +103,9 @@ def test_real_pyright_negotiates_incremental_and_receives_range_patches(
         def factory(config: ServerConfig, root: Path) -> LspClient:
             """Build a real client, wrapping notify to record the wire."""
             client = LspClient(
-                config, root, on_notification=recorder.on_notification
+                config, root,
+                on_notification=recorder.on_notification,
+                init_timeout=_INIT_TIMEOUT_S,
             )
             inner = client.notify
 
@@ -240,7 +248,9 @@ def test_real_pyright_two_file_definition_references_hover(
         def factory(config: ServerConfig, root: Path) -> LspClient:
             """Build a real client, wrapping notify to record the wire."""
             client = LspClient(
-                config, root, on_notification=recorder.on_notification
+                config, root,
+                on_notification=recorder.on_notification,
+                init_timeout=_INIT_TIMEOUT_S,
             )
             clients.append(client)
             return client
