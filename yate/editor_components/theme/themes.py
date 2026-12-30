@@ -496,15 +496,8 @@ _COLOR_FIELDS: tuple[str, ...] = tuple(
     if f.init and f.name not in ("name", "label", "dark", "extra")
 )
 
-#: yate ``Theme`` color fields the bridge maps into Textual.  Validation
-#: iterates :data:`_COLOR_FIELDS` (every declared slot), not this subset.
-_MAPPED_COLOR_FIELDS: tuple[str, ...] = (
-    "bg", "panel", "surface", "fg", "fg_dim", "fg_muted", "fg_bright",
-    "accent", "accent2", "green", "yellow", "red", "orange",
-)
-
-#: Subset of :data:`_MAPPED_COLOR_FIELDS` that must be fully opaque (alpha
-#: == 1.0) so modal dim/backdrop and overlay bodies composite predictably.
+#: yate ``Theme`` color fields that must be fully opaque (alpha == 1.0) so
+#: modal dim/backdrop and overlay bodies composite predictably.
 _OPAQUE_FIELDS: tuple[str, ...] = ("bg", "panel", "surface", "fg")
 
 #: Regex for the generated doc-hit ``<hex> <percent>`` variables.

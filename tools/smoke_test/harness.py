@@ -394,11 +394,6 @@ def track(app: YateApp) -> None:
     _apps.append(app)
 
 
-def current_app() -> YateApp | None:
-    """The last app the running scenario created (``None`` before any)."""
-    return _apps[-1] if _apps else None
-
-
 # ---------------------------------------------------------------- invariants
 
 

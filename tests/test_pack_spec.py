@@ -478,6 +478,20 @@ def _spec_input_fields() -> list[str]:
     ]
 
 
+def _spec_input_members() -> set[str]:
+    """Field and method names the ``SpecInputs`` contract exposes to specs."""
+    dataclass = next(
+        node
+        for node in _parse(_COMMON_PATH).body
+        if isinstance(node, ast.ClassDef) and node.name == "SpecInputs"
+    )
+    return set(_spec_input_fields()) | {
+        node.name
+        for node in dataclass.body
+        if isinstance(node, ast.FunctionDef)
+    }
+
+
 def _collected_field_names() -> set[str]:
     """Field names ``collect()`` passes to the ``SpecInputs(...)`` constructor."""
     [collect_fn] = _functions(_parse(_COMMON_PATH), "collect")
@@ -522,6 +536,33 @@ def test_spec_when_parsed_reads_every_spec_input_field(spec_path: Path) -> None:
     """
     unread = set(_spec_input_fields()) - _inputs_attributes(spec_path)
     assert unread - _SPEC_HELPER_FIELDS == set(), f"{spec_path.name} ignores {sorted(unread)}"
+
+
+@pytest.mark.parametrize("spec_path", _SPECS, ids=["onefolder", "onefile"])
+def test_spec_when_parsed_only_touches_spec_input_members(spec_path: Path) -> None:
+    """Every ``inputs.<attr>`` a spec reads must exist on ``SpecInputs``.
+
+    The reverse direction of ``test_spec_when_parsed_reads_every_spec_input_field``:
+    pyright cannot check the specs (PyInstaller-injected globals make every
+    ``Analysis`` / ``EXE`` reference an undefined variable), so a rename or removal
+    on ``SpecInputs`` would otherwise leave the build entry points calling a member
+    that no longer exists -- found the hard way when the dead-code sweep dropped
+    ``SpecInputs.pkg_path`` while both specs still called it.
+    """
+    unknown = _inputs_attributes(spec_path) - _spec_input_members()
+    assert unknown == set(), f"{spec_path.name} reads unknown inputs attrs: {sorted(unknown)}"
+
+
+def test_spec_member_guard_would_flag_a_dead_reference(tmp_path: Path) -> None:
+    """Negative drill: a spec reading a nonexistent attr must fail the guard.
+
+    Proves ``test_spec_when_parsed_only_touches_spec_input_members`` has
+    discriminating power instead of passing vacuously on any attribute set.
+    """
+    fake = tmp_path / "fake.spec"
+    fake.write_text("entry = inputs.no_such_member\n", encoding="utf-8")
+    unknown = _inputs_attributes(fake) - _spec_input_members()
+    assert unknown == {"no_such_member"}
 
 
 # --- dynamic imports inside the shipped code ----------------------------------

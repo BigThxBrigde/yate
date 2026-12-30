@@ -328,16 +328,6 @@ class CrashService:
         return self._err_file
 
     @property
-    def err_path(self) -> Path | None:
-        """Path of the open crash report, or ``None``."""
-        return self._err_path
-
-    @property
-    def had_crash(self) -> bool:
-        """True once an uncaught exception has been logged."""
-        return self._crashed
-
-    @property
     def original_excepthook(self) -> ExcepthookFn | None:
         """The ``sys.excepthook`` captured at install time (chained after us).
 
