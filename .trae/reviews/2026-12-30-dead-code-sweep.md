@@ -6,9 +6,9 @@
 
 ## 一、执行结果
 
-- 删除总量：计划 12 组 / 28 个符号 / 13 个文件改动，其中 #10 组（`SpecInputs.pkg_path`，
-  wave-2 `tools/pack/tests` 8 符号中的 1 个）经评审轮判 blocker 全额撤回（见 §四），
-  实删 11 组 / 27 个符号；另有 1 笔守卫强制要求的登记表回填。
+- 删除总量：计划 12 组 / 28 个符号 / 13 个文件改动；#10 组（`SpecInputs.pkg_path`）经评审
+  轮判 blocker 撤回（§四），#2（icons.py 11 glyph）与 #4（chords.py 6 VK）按用户指令撤回
+  （§五），实删 9 组；另有 1 笔守卫强制要求的登记表回填。
   明细见计划 §4.1 删除清单，逐组死亡证据（AST + 全仓词边界 grep 双口径）在方案落盘前已复核。
 - 文档面 / 注释面 / 死模块 / 归档资格的扫描结论与计划 §3.2、§4.2、§4.3 一致：
   死模块 0、死文件面 0、注释掉的代码块 0、本轮可归档目录 0；98 项契约类误报全数保留。
@@ -57,9 +57,18 @@ REQUEST_CHANGES（1 BLOCKER / 0 MAJOR / 2 MINOR / 2 SUGGESTION），迭代后全
 - **SUGGESTION（1 修 1 登记）**：本记录 §二 表头口径表述已改写为「门禁逐项串行执行，
   pytest 内部 `-n auto` 并行」；`refactor(tools)` 提交 scope 与 tools/pack/tests 三域
   改动面不完全一致属命名精度问题，历史提交不改写，登记留档。
-- 其余 11 组删除经评审全仓 grep（`.py` + `.spec`/`.md`/`.lua`/`.tcss`/`.example`）+
-  `getattr`/裸值扫描反证排除，无误删；`manager.py` 行数回填实测一致（1007）。
+- 其余 11 组删除（评审时点）经评审全仓 grep（`.py` + `.spec`/`.md`/`.lua`/`.tcss`/
+  `.example`）+ `getattr`/裸值扫描反证排除，无误删；`manager.py` 行数回填实测一致（1007）。
+  其后 #2/#4 两组经用户指令撤回（§五）。
 - **终态门禁**（评审修复后重跑）：pyright 全量 0 / 全量 pytest 4671 passed·10 skipped /
   架构 65 + pack_spec 35 全绿 / 覆盖率 92.88%（门槛 75）/ 冒烟 129/129·1579/1579。
 
-提交序列（补充）：`609dd940` blocker 修复、`8a0c7d50` spec 成员守卫、本笔文档同步。
+提交序列（补充）：`609dd940` blocker 修复、`8a0c7d50` spec 成员守卫、`50dc80f1` 评审轮文档同步。
+
+## 五、用户指令撤回（收尾后）
+
+2026-12-30 收尾汇报后，用户指示恢复 icons.py 与 chords.py 两组删除（「revert icons 和
+chords」）：11 个 glyph 常量与 6 个 VK 常量原样恢复至 master 内容（`2645e6bd`），实删
+降为 9 组。全量门禁复跑全绿：pyright 0 / pytest 4671 passed·10 skipped / 架构 65 +
+pack_spec 35 / 覆盖率 92.90% / 冒烟 129/129·1579/1579。计划 §4.1 #2/#4 行与 §八 D3
+已同步登记。

@@ -80,9 +80,9 @@
 | # | 文件:行 | 删除内容 | 死亡证据（全仓零引用，AST + grep 双口径） |
 | --- | --- | --- | --- |
 | 1 | `yate/logs.py:330-333,335-338` | `CrashService.err_path` / `had_crash` 两个 property | 零 Name/Attribute Load、零字符串引用；测试走 `build_err_path` 与 `_err_path` 内部属性 |
-| 2 | `yate/editor_components/icons.py:20,72,75,78-79,80-82,84,86-87` | 11 个未用 glyph 常量：CHEVRON_DOWN / SAVE / CODE_FORK / BAN / ARROW_RIGHT / TRIANGLE_RIGHT / TRIANGLE_LEFT / LINE_NUMBERS / LIGHTNING / EYE / CLOCK | 词边界 grep 全仓仅命中定义行；无 `getattr(icons, ...)` 动态引用；L2 icons.py 不在插件可导入面 |
+| 2 | ~~`yate/editor_components/icons.py`~~ | **用户指令撤回，未删除**：11 个 glyph 常量（CHEVRON_DOWN / SAVE / CODE_FORK / BAN / ARROW_RIGHT / TRIANGLE_RIGHT / TRIANGLE_LEFT / LINE_NUMBERS / LIGHTNING / EYE / CLOCK）已原样恢复至 master 内容 | 静态判定「零引用」成立，但按用户 2026-12-30 指令保留完整 glyph 面；见 §八 D3 |
 | 3 | `yate/editor_lsp/manager.py:68` | `TRIGGER_CHARACTER` 常量 | 零引用；补全请求只发 `TRIGGER_INVOKED` |
-| 4 | `yate/keyproto/chords.py:11-15,21` | 6 个 VK 常量：VK_OEM_1 / VK_OEM_PLUS / VK_OEM_COMMA / VK_OEM_MINUS / VK_OEM_PERIOD / VK_OEM_7 | 零引用；`driver_windows._CHORD_VKS` 只收 VK_OEM_2..6（注释自证「keymaps actually reference」） |
+| 4 | ~~`yate/keyproto/chords.py`~~ | **用户指令撤回，未删除**：6 个 VK 常量（VK_OEM_1 / VK_OEM_PLUS / VK_OEM_COMMA / VK_OEM_MINUS / VK_OEM_PERIOD / VK_OEM_7）已原样恢复至 master 内容 | 静态判定「零引用」成立，但按用户 2026-12-30 指令保留完整 VK 表；见 §八 D3 |
 | 5 | `yate/editor_components/file_manager/model.py:142-156` | `RowSpec` 数据类（含 `is_marked` 字段） | 零 Name Load（构造/注解均无）；screen.py 已直接构建行数据 |
 | 6 | `yate/editor_components/theme/themes.py:499-504` | `_MAPPED_COLOR_FIELDS` 常量；同步改写 `:506` `_OPAQUE_FIELDS` 文档引用 | 校验已改走 `_COLOR_FIELDS`（:494），该子集零引用 |
 | 7 | `tools/mdlint/batch.py:161-165` | `run_batches` 函数；同步改写 `:200` fix_texts docstring 的 twin 引述 | 零引用；发布器走 `fix_texts` / `iter_batches` |
@@ -184,5 +184,6 @@ flowchart TD
 | --- | --- | --- |
 | D1 | 【方案】由主代理亲自执行（plan-architect-designer 未派发） | 扫描取证已由主代理完成且高度上下文密集，方案是该取证的直接整理；子代理重读全部取证材料的收益低于成本。按 task-orchestration §三「无法派发或成员零产出时主代理亲自执行」条款如实登记 |
 | D2 | 【评审轮】#10 组删除判 blocker 并全额撤回：`.spec` 文件不在 `.py` 探针与 grep 扫描面，`inputs.pkg_path` 消费被漏（pyright 只扫 `.py`、pytest 不执行 spec、既有守卫只查字段不查方法，三重盲区叠加）；补双向 AST 守卫（spec 读取的每个 `inputs.<attr>` 必须是 `SpecInputs` 成员）+ 负向演练 | code-review-expert 评审 1 BLOCKER / 2 MINOR / 2 SUGGESTION；修复 `609dd940`、守卫 `8a0c7d50` |
+| D3 | 【收尾后】#2（icons.py 11 glyph）与 #4（chords.py 6 VK）两组按用户 2026-12-30 指令全额撤回，两文件恢复至与 master 逐字节一致，实删降为 9 组 | 用户指令；恢复 `2645e6bd`，全量门禁复跑全绿（pyright 0 / pytest 4671 passed·10 skipped / 架构+spec 100 / 覆盖率 92.90% / 冒烟 129/129·1579/1579） |
 | D2 | 文档面本轮零改动 | 双语对/画廊/基线/README 链接全部健康；`.trae` 归档 0 目录满足 90 天口径（§3.2）；死链接 C5 裁定不批量清理。用户目标中的「无用文档」经实测无对象 |
 | D3 | 探针工具 vulture 未引入 | 自写 AST 探针（前例 IKTR5Q 同构）已足够精确；外部工具的误报面反而增加复核成本 |
