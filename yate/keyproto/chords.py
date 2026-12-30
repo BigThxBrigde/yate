@@ -8,11 +8,17 @@ from dataclasses import dataclass
 #: Win32 virtual-key codes yate can name (US-layout subset; sufficient for
 #: every chord the keymaps dispatch on).
 VK_SPACE: int = 0x20
+VK_OEM_1: int = 0xBA  # ;: on US
+VK_OEM_PLUS: int = 0xBB  # =+ on US
+VK_OEM_COMMA: int = 0xBC  # ,< on US
+VK_OEM_MINUS: int = 0xBD  # -_ on US
+VK_OEM_PERIOD: int = 0xBE  # .> on US
 VK_OEM_2: int = 0xBF  # /? on US
 VK_OEM_3: int = 0xC0  # `~ on US
 VK_OEM_4: int = 0xDB  # [{ on US
 VK_OEM_5: int = 0xDC  # \| on US
 VK_OEM_6: int = 0xDD  # ]} on US
+VK_OEM_7: int = 0xDE  # '" on US
 
 #: ``dwControlKeyState`` bits (wincon.h).  CapsLock/NumLock/ScrollLock bits
 #: are keyboard state, not modifier inputs, and must not produce chords.

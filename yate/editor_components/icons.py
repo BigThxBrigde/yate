@@ -17,6 +17,7 @@ FOLDER_OPEN: str = "\uf07c"     # 
 FILE: str = "\uf15b"            # 
 FILE_TEXT: str = "\uf0f6"       # 
 CHEVRON_RIGHT: str = "\uf054"   # 
+CHEVRON_DOWN: str = "\uf078"    # 
 DOT: str = "\uf111"             #  (modified marker)
 
 # --- file type icons (nf-dev / nf-seti)
@@ -68,12 +69,22 @@ FILE_ICONS: dict[str, str] = {
 # --- UI symbols (nf-fa / powerline)
 SEARCH: str = "\uf002"         # 
 TERMINAL: str = "\uf120"       # 
+SAVE: str = "\uf0c7"           # 
 GEAR: str = "\uf013"           # 
 KEYBOARD: str = "\uf11c"       # 
+CODE_FORK: str = "\uf126"      # 
 CHECK: str = "\uf00c"          # 
 TIMES: str = "\uf00d"          # 
+BAN: str = "\uf05e"            # 
+ARROW_RIGHT: str = "\uf061"    # 
+TRIANGLE_RIGHT: str = "\ue0b0"  #  (powerline)
+TRIANGLE_LEFT: str = "\ue0b2"   # 
+LINE_NUMBERS: str = "\uf0cb"   # 
 BRANCH: str = "\ue0a0"         #  (powerline branch)
+LIGHTNING: str = "\uf0e7"      # 
 PENCIL: str = "\uf303"         # 
+EYE: str = "\uf06e"            # 
+CLOCK: str = "\uf017"          # 
 PLUG: str = "\uf1e6"           #  (extensions)
 LOCK: str = "\uf023"           #  (read-only buffer)
 
