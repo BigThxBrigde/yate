@@ -1,6 +1,147 @@
 # Changelog
 
-> Generated from the git history on 2026-12-20 · yate 0.2.19
+> Generated from the git history on 2026-12-30 · yate 0.2.20
+
+## [0.2.20] - 2026-12-30 · [compare](https://gitee.com/jermaine/yate/compare/v0.2.19...v0.2.20)
+
+### Features
+
+- log applied editorconfig overrides at debug level ([`4d9fcca`](https://gitee.com/jermaine/yate/commit/4d9fccac168e22d191e6ed85f5c7001382d364a3))
+- annotate effective configuration sources (issue IL6AT1) ([`c050e17`](https://gitee.com/jermaine/yate/commit/c050e173f6bc52e29a695acec83569d507097540))
+- show max_line_length in status bar and guide column (issue IL6AT1) ([`970eda2`](https://gitee.com/jermaine/yate/commit/970eda2f320d95ff74cece6426c3a9c6f8525c7f))
+- apply per-file overrides on open and save (issue IL6AT1) ([`10ebe3d`](https://gitee.com/jermaine/yate/commit/10ebe3dd619a3384cd77f08cb2a6966f0d3a29b5))
+- add L0 INI, root-chain and glob parser (issue IL6AT1) ([`d83a6f3`](https://gitee.com/jermaine/yate/commit/d83a6f3c653b86c23dfeb09ebd0cf32fb6650477))
+- add fileformat and fileencoding options from OPTION_SPECS ([`c76453c`](https://gitee.com/jermaine/yate/commit/c76453c2843a3328281c97d12d2c68e78bb26a15))
+- display encoding and line-ending indicator ([`cddda67`](https://gitee.com/jermaine/yate/commit/cddda671f640e5d37f20cb1ba7efaa7552ba2476))
+- align UTF-16 and GBK chunk decoding with full-file probe ([`292d164`](https://gitee.com/jermaine/yate/commit/292d164eaef019e1292011f83a5c7608c0915a1a))
+- detect BOM, UTF-16 and GBK/GB18030 encodings ([`120ceca`](https://gitee.com/jermaine/yate/commit/120ceca1ccb3054c0154b2449e3ad1cc7dd18012))
+- generate the governance corpus index from the filesystem ([`e2f9c34`](https://gitee.com/jermaine/yate/commit/e2f9c34b394309d7ee46d0aac6a41e448c7aaa9f))
+
+### Bug Fixes
+
+- give real pyright probes a realistic initialize budget ([`67548ec`](https://gitee.com/jermaine/yate/commit/67548ecc3a4b0ce98bd0e4f100af0c1b7d9df5b3))
+- restore SpecInputs.pkg_path consumed by PyInstaller specs ([`609dd94`](https://gitee.com/jermaine/yate/commit/609dd9406704f5169868106ca144e3cfe43a9755))
+- log editorconfig indentation overrides only when applied ([`d8d541a`](https://gitee.com/jermaine/yate/commit/d8d541af7473add56494abe89f5cc1573c6f4acf))
+- default-pop the remaining cache mutations ([`5d8ada8`](https://gitee.com/jermaine/yate/commit/5d8ada849bbb1ec43175c42a9aae26567de54dfe))
+- retry probe candidates untrimmed and count evidence on the window ([`adbd3a9`](https://gitee.com/jermaine/yate/commit/adbd3a9ba28d10373a8af0ae1f4a903aaad81f01))
+- roll truncated head probes back to a character boundary ([`28d7aa4`](https://gitee.com/jermaine/yate/commit/28d7aa48729ae01309e4fda79180fe8c6cb09416))
+- make LRU touch race-safe and narrow cache value type ([`2987276`](https://gitee.com/jermaine/yate/commit/298727604f506f519a6ace9f9a5bec1e709c3a80))
+- escape class metachars and bound brace recursion ([`96b084c`](https://gitee.com/jermaine/yate/commit/96b084cc8e150d51eace690b4801b18ef1c0cf63))
+- harden glob char classes and preamble-only root ([`07c64ae`](https://gitee.com/jermaine/yate/commit/07c64ae067c1683fea5bf61200be58a1c3a24f32))
+- anchor leading-slash section patterns to config dir ([`4e5306e`](https://gitee.com/jermaine/yate/commit/4e5306edb1bf60e652faf4d5c3717bd78feb6a8f))
+- bound directory parse cache with LRU eviction ([`0aaed39`](https://gitee.com/jermaine/yate/commit/0aaed399c85b5679b3e68fdd0209ccee2fadd754))
+- strip UTF-8 BOM when reading .editorconfig ([`a7e83fb`](https://gitee.com/jermaine/yate/commit/a7e83fb4bc5e2e0e8e3a169a66b97bbc5a956f61))
+- read oversized lines in linear time instead of byte-by-byte concatenation ([`6e41bdf`](https://gitee.com/jermaine/yate/commit/6e41bdf6ec412edb1acce14fa15e9245be834dc9))
+- pin the remaining review suggestions (S-1/S-2/S-4) ([`0c8ef36`](https://gitee.com/jermaine/yate/commit/0c8ef366855fbf3bbafe89c00007058e913fc46e))
+- address review findings from the branch pre-review ([`9d05149`](https://gitee.com/jermaine/yate/commit/9d05149d742acae6c876005dcbe9ab0897f66521))
+- stop CRLF files reporting trailing-space on every line ([`d1f001c`](https://gitee.com/jermaine/yate/commit/d1f001cd5ac50f5d206ab507e7b7c51cc535c27e))
+- strip comma-chained line anchors and anchor the .trae check ([`c070edf`](https://gitee.com/jermaine/yate/commit/c070edfb41175e39c07df0e34dd71511738c9e8a))
+- install pytest in the docs consistency workflow ([`f26817f`](https://gitee.com/jermaine/yate/commit/f26817f44f7d983e66d1c9d35cff162965854f47))
+- widen the on_key method annotation for async defs ([`21571ae`](https://gitee.com/jermaine/yate/commit/21571ae129b51b5da582f63cf7b5e2f9fc1482b7))
+
+### Performance
+
+- split save text only on the EOL replay path ([`d8affdd`](https://gitee.com/jermaine/yate/commit/d8affdd1c2072ff9906549512ff7e2560f864632))
+- bucket multi-point delete remap (O(k^2) -> per-row scan) ([`fe7820c`](https://gitee.com/jermaine/yate/commit/fe7820c345c6b4f47e71e900a960f9ed966a4082))
+- trim redundant scans in save, replace-all and completion refresh ([`dbbb3cd`](https://gitee.com/jermaine/yate/commit/dbbb3cdecdd35ce3da868ea66085300d93f2bd9a))
+
+### Refactors
+
+- restore icons glyphs and keyproto VK constants ([`2645e6b`](https://gitee.com/jermaine/yate/commit/2645e6bd69088853a3e27c5323ea2af75a3bca1e))
+- remove unreferenced helpers in tools, pack, and tests ([`ab009a3`](https://gitee.com/jermaine/yate/commit/ab009a389f9edc0d034516b611e2987187814421))
+- remove unreferenced constants, properties, and dataclass ([`ca248e4`](https://gitee.com/jermaine/yate/commit/ca248e45faa766e1d54536e9d98797c2d2f51474))
+- unify object widening on cast in validate_theme ([`7e92208`](https://gitee.com/jermaine/yate/commit/7e922082ac983682811cfff52dfd4ae393a7d422))
+- drop reportUnnecessaryIsInstance suppressions via object casts ([`102263b`](https://gitee.com/jermaine/yate/commit/102263bad6be4900501fb03913a38723ed93dfc1))
+- drop dead guide_idx None check in pad guide condition ([`13cba8e`](https://gitee.com/jermaine/yate/commit/13cba8e3a0bd8242509b5369c03b153c19b96f8b))
+- drop reportUnusedFunction suppressions via public naming ([`801ea0f`](https://gitee.com/jermaine/yate/commit/801ea0f564176b0e3c9f63ab4d187d94c8772f6b))
+- resolve editorconfig chain once for option sources ([`6351685`](https://gitee.com/jermaine/yate/commit/6351685434c4de01bebdfd2b0148ddcb2df9a4d8))
+- remove unread Document provenance fields ([`97ba5e2`](https://gitee.com/jermaine/yate/commit/97ba5e236cb271cba33b2adeb257799076fece0d))
+- remove unused _dominant_eol wrapper ([`bd02de5`](https://gitee.com/jermaine/yate/commit/bd02de579c8eedc5a266e0c247da28bf3300f579))
+- collect line endings in one linear pass ([`4e92afb`](https://gitee.com/jermaine/yate/commit/4e92afb90523f54e079babfe7dc9f22e5fb111bd))
+
+### Documentation
+
+- align deletion-list heading with withdrawn groups ([`385a047`](https://gitee.com/jermaine/yate/commit/385a047b4f0aa2d4b7c171746ad76ae31ed3d6b1))
+- register user-directed withdrawal of sweep groups #2 and #4 ([`85b9d8c`](https://gitee.com/jermaine/yate/commit/85b9d8c057a4b32fcf39dc8530d276782db697fc))
+- sync plan, review record, and index after review round ([`50dc80f`](https://gitee.com/jermaine/yate/commit/50dc80f1f3cd8e9fbb39bffbc2affaa160428c35))
+- record dead-code-sweep execution and gate results ([`4cdb71c`](https://gitee.com/jermaine/yate/commit/4cdb71cc90f04700be6de5a553a1f6e7af3c475d))
+- add dead-code-sweep removal plan ([`07f9c48`](https://gitee.com/jermaine/yate/commit/07f9c4874a46019d815cd83e799cfcf5dba44288))
+- align A2 algorithm description with bucketed implementation ([`4e53340`](https://gitee.com/jermaine/yate/commit/4e533404f8fc3f031943d0ce3ba4b3db7e06d559))
+- backfill audit-r4 fixes execution record and gate results ([`d2959bb`](https://gitee.com/jermaine/yate/commit/d2959bba5635471a4d9119e88e7cbbd764f32f98))
+- link the audit r4 record to its fixes plan ([`11f3949`](https://gitee.com/jermaine/yate/commit/11f39498bdcbe66c51cbaec44dc6de9254238d62))
+- fix index hygiene for #32 status and #81 closure ([`2d56bea`](https://gitee.com/jermaine/yate/commit/2d56bea2abdd78e06628b007ca4d0fe440009e8d))
+- align L2 duty table LSP wording with R3 injection whitelist ([`8a64ada`](https://gitee.com/jermaine/yate/commit/8a64adae7c3aa84e591d49c741d07fe6c147992e))
+- add review-audit-r4 fixes plan ([`9ecc4ea`](https://gitee.com/jermaine/yate/commit/9ecc4ea8a6302fd6c28152b886a031356455bceb))
+- record full-repo audit r4 and update review index ([`afe5fba`](https://gitee.com/jermaine/yate/commit/afe5fbaa56785a568022231cfa6971853c0f6ccd))
+- backfill second pr-review minor closure ([`5e7175f`](https://gitee.com/jermaine/yate/commit/5e7175fac78a097454d20f9d1d60d39956ae691c))
+- archive editorconfig pr-review and backfill fixes ([`b516ce9`](https://gitee.com/jermaine/yate/commit/b516ce9a3ba781e616f25c1f6a468a47df54569c))
+- document cell-based reference-column approximation ([`a937b7f`](https://gitee.com/jermaine/yate/commit/a937b7f5345ffa09975ab3b1c5e41cfcac8940e8))
+- backfill EditorConfig execution results and deviations ([`7644ca2`](https://gitee.com/jermaine/yate/commit/7644ca24a7790faa153556561a767d1b77fbed29))
+- document leading-slash path anchoring ([`e9b2bb1`](https://gitee.com/jermaine/yate/commit/e9b2bb1f00f41149e999dd5a88a989872efc3d21))
+- document the reference-column status bar segment ([`2a133ff`](https://gitee.com/jermaine/yate/commit/2a133ff8a62e6ae9c1c494371335cdc201fc8465))
+- align mixed-EOL replay wording with implementation ([`7d8384b`](https://gitee.com/jermaine/yate/commit/7d8384bf1237e4a134f6ccf3ee06f4e5e5a631d6))
+- regenerate bilingual unreleased entries for IL6AT1 ([`266819f`](https://gitee.com/jermaine/yate/commit/266819f994886554354aa245f637d64e8cf08cad))
+- add bilingual guide and yaterc precedence notes ([`a95fe8f`](https://gitee.com/jermaine/yate/commit/a95fe8f7138b7e137d71d095c76bb13d0307f5a1))
+- index IL678W branch review record ([`6511d7f`](https://gitee.com/jermaine/yate/commit/6511d7f6764a2a16e2103cef529295f4d99e02e3))
+- backfill IL678W execution record and gate measurements ([`3261c3f`](https://gitee.com/jermaine/yate/commit/3261c3fc014eed14e2981638c15ff644e94a50e1))
+- archive IL678W branch review and closure results ([`0517656`](https://gitee.com/jermaine/yate/commit/0517656073a3a79220f9d4cd553fe868ca91c3fd))
+- document encoding, line endings and new :set options ([`4bec670`](https://gitee.com/jermaine/yate/commit/4bec6703de63608384da52d6cc7327b19086b5ee))
+- add file encoding and line ending support plan ([`16a2ccb`](https://gitee.com/jermaine/yate/commit/16a2ccb58c4b7c93f55101d648e4cd2250a32140))
+- record the suggestion-fix hashes in the review table ([`d7b8e43`](https://gitee.com/jermaine/yate/commit/d7b8e43a26f1f60c4452013eff6c3e015fde6fb0))
+- backfill final gates and review closure record ([`c478e44`](https://gitee.com/jermaine/yate/commit/c478e449ccc2abe4b17e296c100cc2ea82cde337))
+- admit ref as the sanctioned refactor abbreviation ([`70a9422`](https://gitee.com/jermaine/yate/commit/70a94223d852e035b99b9a55f1435774cea59487))
+- backfill open-issues-closure execution record (waves W-R1..W-R3) ([`f4acfa1`](https://gitee.com/jermaine/yate/commit/f4acfa151b733334349752b469ccb60b5fc721a7))
+- add repayment execution waves for the remaining open items ([`3348af5`](https://gitee.com/jermaine/yate/commit/3348af57eadcdb15f556911bd334565c73f18d72))
+- close stale open checkboxes and overdue snapshots ([`5aa06e9`](https://gitee.com/jermaine/yate/commit/5aa06e99ce8dea6c8944f27bb2b426c97fb2f330))
+- index the arch-review record and its pr-review ([`11370d5`](https://gitee.com/jermaine/yate/commit/11370d5866665c591e7d510168d813426529cdf3))
+- archive pr-review findings for arch-review closure branch ([`f95473c`](https://gitee.com/jermaine/yate/commit/f95473cc45d04e90604b26c03f596e039f5fb39d))
+- backfill gate results and deviations for the closure wave ([`e8b3194`](https://gitee.com/jermaine/yate/commit/e8b3194dbde383d4a4035dc04a1e4e679ad13ae4))
+- add 2026-12-20 status addendum per finding ([`42e67f0`](https://gitee.com/jermaine/yate/commit/42e67f02553cf23de3210ac6643b54bd36731c94))
+- unify review vocabulary, thresholds and test invocations ([`1ec9f4b`](https://gitee.com/jermaine/yate/commit/1ec9f4b9672b2a4205ecdba991bcbea9a53a3ee7))
+- close out the post-merge follow-up ledger ([`927873c`](https://gitee.com/jermaine/yate/commit/927873c465f4d53b902100f61731e5dae2fcb450))
+- fix stale anchors and add lifecycle knowledge ([`53b1f83`](https://gitee.com/jermaine/yate/commit/53b1f83447352cd379ff92554c816c60ca34297e))
+- add arch-review closure plan for unattended fix waves ([`886db9c`](https://gitee.com/jermaine/yate/commit/886db9cb0a83683d07ff39923edcf2700718d03f))
+
+### Tests
+
+- reject spec references to nonexistent SpecInputs members ([`8a0c7d5`](https://gitee.com/jermaine/yate/commit/8a0c7d5005171079d5f12347af91e3d9a47682e9))
+- backfill editor_lsp/manager.py line count to 1007 ([`f124053`](https://gitee.com/jermaine/yate/commit/f124053754396f099fc04a4c3e3fd573efcf921a))
+- keep the delete oracle inside a TextBuffer subclass ([`0dd0367`](https://gitee.com/jermaine/yate/commit/0dd0367f09a5271c296eccdb538e739f2ac61891))
+- cite the public MAX_CACHED_DIRS constant name ([`7680708`](https://gitee.com/jermaine/yate/commit/7680708d5e4d446a948179bf50d6ef442d655c7b))
+- rename mixed-EOL replay test to match its assertions ([`fa59b8c`](https://gitee.com/jermaine/yate/commit/fa59b8cba8b3184655ac9184871537cc9939d12f))
+- prune stale UI_FROZEN entries and add reverse live-import check ([`5e4277b`](https://gitee.com/jermaine/yate/commit/5e4277bca4f75a7ee383d49c0d3e5de60cf80827))
+- pin screen-anchored guide on wrapped rows ([`af97d45`](https://gitee.com/jermaine/yate/commit/af97d45e58e2974698d828a23aff4e5d6e5415c5))
+- poll for status bar layout after terminal resize ([`7bda677`](https://gitee.com/jermaine/yate/commit/7bda677f0c29ea1c14912bec50fb7f187d566c13))
+- register editorconfig parser as an L0 UI-free leaf ([`d56a80f`](https://gitee.com/jermaine/yate/commit/d56a80fbd768fc5d43de5c2b6b6f5fc5c4770762))
+- cover save-as BOM after :set fileencoding ([`edf1a4b`](https://gitee.com/jermaine/yate/commit/edf1a4b5fef217cc9c77f7005b5399136a5bce17))
+- cover live :set fileformat and fileencoding repaint ([`79fb94b`](https://gitee.com/jermaine/yate/commit/79fb94bd0d7e9e3fbce64f53da0800b477237b72))
+- cover CR-only indicator rendering ([`c39bf0b`](https://gitee.com/jermaine/yate/commit/c39bf0b5a1c95b5967d97261b8b833c7a40077b9))
+- cover corrupted BOM fallback and UTF-16 replacement paths ([`58f5796`](https://gitee.com/jermaine/yate/commit/58f57966e31dc4411ce807d6070eb732bd43d750))
+- align oversized UTF-16 line expectation with trailing empty row ([`ffca06a`](https://gitee.com/jermaine/yate/commit/ffca06a9f3aa68d5c58af6d181a9f4a3769a04f7))
+- cover oversized UTF-16 lines spanning multiple chunks ([`320ca35`](https://gitee.com/jermaine/yate/commit/320ca35158b4a4c297bca476b8edb7490688b2f7))
+- expect fileformat and fileencoding in :set file completions ([`ac0054f`](https://gitee.com/jermaine/yate/commit/ac0054fd51b78fb0f909bc104a517f2f863ac701))
+- keep the guard table in lockstep with the tests ([`e5b50d0`](https://gitee.com/jermaine/yate/commit/e5b50d015df8715cd75cf963b4efc069196df10a))
+- carve services/extensions out of R4 and sync grammar groups ([`f5a55d8`](https://gitee.com/jermaine/yate/commit/f5a55d82818cac38e96f0b1e2f9a01d939bcb029))
+- require layer-rank keys to appear in the rule text ([`e594187`](https://gitee.com/jermaine/yate/commit/e594187deecb49f681b86b42447c942fdd262306))
+- give type-ignore suppressions a registration surface ([`2db2e63`](https://gitee.com/jermaine/yate/commit/2db2e63f389f2ecb2d27b64aa0a602fae8c47b1b))
+- enforce R9 id/tcss sync and R10 single dispatch ([`017d7f6`](https://gitee.com/jermaine/yate/commit/017d7f66cd482a911211d997ed25a882cab88373))
+- freeze bare run_worker sites behind the teardown gate ([`a2abad6`](https://gitee.com/jermaine/yate/commit/a2abad6737ef86daef4bcc582613aa30509e32fc))
+
+### Tooling
+
+- report the documents index instead of gating on dead links ([`58bcae8`](https://gitee.com/jermaine/yate/commit/58bcae8e3712930ce6b872f01d28fc6c4d65061d))
+- run consistency guards on .trae-only changes ([`6cc267b`](https://gitee.com/jermaine/yate/commit/6cc267b62f2cb23722f5508608304127054e465a))
+
+### Other Changes
+
+- redesign yate logo and Windows icon in flat style ([`d30e9b0`](https://gitee.com/jermaine/yate/commit/d30e9b0c9edc8ffc0ff6dc08b3f056e768aed3cf))
+- update .trae/reviews/2026-10-06-pack-bundle-layout-review.md. ([`0d284d6`](https://gitee.com/jermaine/yate/commit/0d284d6977f4a208efc0199109ff0a2a2e789a1f))
+- inject explorer/prompt verbs into file manager flows ([`f42ae5a`](https://gitee.com/jermaine/yate/commit/f42ae5a95227999be8d7f912455946565195f406))
+- move buffer completion machinery to the L0 leaf ([`3d3a511`](https://gitee.com/jermaine/yate/commit/3d3a511f3b0dc2c0bc0cfeb632e5c53efe199d3a))
+- decouple shell flows from the widget package ([`6af4bf9`](https://gitee.com/jermaine/yate/commit/6af4bf9f184a0ccf7176a60d8b5d84d6782810a3))
+- decouple whichkey flows from the widget package ([`c337d42`](https://gitee.com/jermaine/yate/commit/c337d421e651a095ee4bc5bb2a9567e8c53bf65d))
+- decouple quickfix flows from the widget package ([`5d041ab`](https://gitee.com/jermaine/yate/commit/5d041abff325591e057d963f47d61c84cf9a67b3))
+- converge widget-level worker spawns onto the gated spawn ([`c53b31c`](https://gitee.com/jermaine/yate/commit/c53b31c03ddc127edace38826506b48e6d7f7d79))
 
 ## [0.2.19] - 2026-12-20 · [compare](https://gitee.com/jermaine/yate/compare/v0.2.18...v0.2.19)
 

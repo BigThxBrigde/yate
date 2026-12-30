@@ -3,10 +3,11 @@
 > 本文件由 `python -m tools.changelog` 自动生成 —— 请勿手工编辑。
 > 英文版：[CHANGELOG.md](CHANGELOG.md)
 
-## [未发布] · [compare](https://gitee.com/jermaine/yate/compare/v0.2.19...HEAD)
+## [0.2.20] - 2026-12-30 · [compare](https://gitee.com/jermaine/yate/compare/v0.2.19...v0.2.20)
 
 ### 新功能
 
+- log applied editorconfig overrides at debug level [缺中文] ([`4d9fcca`](https://gitee.com/jermaine/yate/commit/4d9fccac168e22d191e6ed85f5c7001382d364a3))
 - annotate effective configuration sources (issue IL6AT1) [缺中文] ([`c050e17`](https://gitee.com/jermaine/yate/commit/c050e173f6bc52e29a695acec83569d507097540))
 - show max_line_length in status bar and guide column (issue IL6AT1) [缺中文] ([`970eda2`](https://gitee.com/jermaine/yate/commit/970eda2f320d95ff74cece6426c3a9c6f8525c7f))
 - apply per-file overrides on open and save (issue IL6AT1) [缺中文] ([`10ebe3d`](https://gitee.com/jermaine/yate/commit/10ebe3dd619a3384cd77f08cb2a6966f0d3a29b5))
@@ -19,6 +20,18 @@
 
 ### 问题修复
 
+- give real pyright probes a realistic initialize budget [缺中文] ([`67548ec`](https://gitee.com/jermaine/yate/commit/67548ecc3a4b0ce98bd0e4f100af0c1b7d9df5b3))
+- restore SpecInputs.pkg_path consumed by PyInstaller specs [缺中文] ([`609dd94`](https://gitee.com/jermaine/yate/commit/609dd9406704f5169868106ca144e3cfe43a9755))
+- log editorconfig indentation overrides only when applied [缺中文] ([`d8d541a`](https://gitee.com/jermaine/yate/commit/d8d541af7473add56494abe89f5cc1573c6f4acf))
+- default-pop the remaining cache mutations [缺中文] ([`5d8ada8`](https://gitee.com/jermaine/yate/commit/5d8ada849bbb1ec43175c42a9aae26567de54dfe))
+- retry probe candidates untrimmed and count evidence on the window [缺中文] ([`adbd3a9`](https://gitee.com/jermaine/yate/commit/adbd3a9ba28d10373a8af0ae1f4a903aaad81f01))
+- roll truncated head probes back to a character boundary [缺中文] ([`28d7aa4`](https://gitee.com/jermaine/yate/commit/28d7aa48729ae01309e4fda79180fe8c6cb09416))
+- make LRU touch race-safe and narrow cache value type [缺中文] ([`2987276`](https://gitee.com/jermaine/yate/commit/298727604f506f519a6ace9f9a5bec1e709c3a80))
+- escape class metachars and bound brace recursion [缺中文] ([`96b084c`](https://gitee.com/jermaine/yate/commit/96b084cc8e150d51eace690b4801b18ef1c0cf63))
+- harden glob char classes and preamble-only root [缺中文] ([`07c64ae`](https://gitee.com/jermaine/yate/commit/07c64ae067c1683fea5bf61200be58a1c3a24f32))
+- anchor leading-slash section patterns to config dir [缺中文] ([`4e5306e`](https://gitee.com/jermaine/yate/commit/4e5306edb1bf60e652faf4d5c3717bd78feb6a8f))
+- bound directory parse cache with LRU eviction [缺中文] ([`0aaed39`](https://gitee.com/jermaine/yate/commit/0aaed399c85b5679b3e68fdd0209ccee2fadd754))
+- strip UTF-8 BOM when reading .editorconfig [缺中文] ([`a7e83fb`](https://gitee.com/jermaine/yate/commit/a7e83fb4bc5e2e0e8e3a169a66b97bbc5a956f61))
 - read oversized lines in linear time instead of byte-by-byte concatenation [缺中文] ([`6e41bdf`](https://gitee.com/jermaine/yate/commit/6e41bdf6ec412edb1acce14fa15e9245be834dc9))
 - pin the remaining review suggestions (S-1/S-2/S-4) [缺中文] ([`0c8ef36`](https://gitee.com/jermaine/yate/commit/0c8ef366855fbf3bbafe89c00007058e913fc46e))
 - address review findings from the branch pre-review [缺中文] ([`9d05149`](https://gitee.com/jermaine/yate/commit/9d05149d742acae6c876005dcbe9ab0897f66521))
@@ -27,13 +40,49 @@
 - install pytest in the docs consistency workflow [缺中文] ([`f26817f`](https://gitee.com/jermaine/yate/commit/f26817f44f7d983e66d1c9d35cff162965854f47))
 - widen the on_key method annotation for async defs [缺中文] ([`21571ae`](https://gitee.com/jermaine/yate/commit/21571ae129b51b5da582f63cf7b5e2f9fc1482b7))
 
+### 性能优化
+
+- split save text only on the EOL replay path [缺中文] ([`d8affdd`](https://gitee.com/jermaine/yate/commit/d8affdd1c2072ff9906549512ff7e2560f864632))
+- bucket multi-point delete remap (O(k^2) -> per-row scan) [缺中文] ([`fe7820c`](https://gitee.com/jermaine/yate/commit/fe7820c345c6b4f47e71e900a960f9ed966a4082))
+- trim redundant scans in save, replace-all and completion refresh [缺中文] ([`dbbb3cd`](https://gitee.com/jermaine/yate/commit/dbbb3cdecdd35ce3da868ea66085300d93f2bd9a))
+
 ### 重构
 
+- restore icons glyphs and keyproto VK constants [缺中文] ([`2645e6b`](https://gitee.com/jermaine/yate/commit/2645e6bd69088853a3e27c5323ea2af75a3bca1e))
+- remove unreferenced helpers in tools, pack, and tests [缺中文] ([`ab009a3`](https://gitee.com/jermaine/yate/commit/ab009a389f9edc0d034516b611e2987187814421))
+- remove unreferenced constants, properties, and dataclass [缺中文] ([`ca248e4`](https://gitee.com/jermaine/yate/commit/ca248e45faa766e1d54536e9d98797c2d2f51474))
+- unify object widening on cast in validate_theme [缺中文] ([`7e92208`](https://gitee.com/jermaine/yate/commit/7e922082ac983682811cfff52dfd4ae393a7d422))
+- drop reportUnnecessaryIsInstance suppressions via object casts [缺中文] ([`102263b`](https://gitee.com/jermaine/yate/commit/102263bad6be4900501fb03913a38723ed93dfc1))
+- drop dead guide_idx None check in pad guide condition [缺中文] ([`13cba8e`](https://gitee.com/jermaine/yate/commit/13cba8e3a0bd8242509b5369c03b153c19b96f8b))
+- drop reportUnusedFunction suppressions via public naming [缺中文] ([`801ea0f`](https://gitee.com/jermaine/yate/commit/801ea0f564176b0e3c9f63ab4d187d94c8772f6b))
+- resolve editorconfig chain once for option sources [缺中文] ([`6351685`](https://gitee.com/jermaine/yate/commit/6351685434c4de01bebdfd2b0148ddcb2df9a4d8))
+- remove unread Document provenance fields [缺中文] ([`97ba5e2`](https://gitee.com/jermaine/yate/commit/97ba5e236cb271cba33b2adeb257799076fece0d))
 - remove unused _dominant_eol wrapper [缺中文] ([`bd02de5`](https://gitee.com/jermaine/yate/commit/bd02de579c8eedc5a266e0c247da28bf3300f579))
 - collect line endings in one linear pass [缺中文] ([`4e92afb`](https://gitee.com/jermaine/yate/commit/4e92afb90523f54e079babfe7dc9f22e5fb111bd))
 
 ### 文档
 
+- align deletion-list heading with withdrawn groups [缺中文] ([`385a047`](https://gitee.com/jermaine/yate/commit/385a047b4f0aa2d4b7c171746ad76ae31ed3d6b1))
+- register user-directed withdrawal of sweep groups #2 and #4 [缺中文] ([`85b9d8c`](https://gitee.com/jermaine/yate/commit/85b9d8c057a4b32fcf39dc8530d276782db697fc))
+- sync plan, review record, and index after review round [缺中文] ([`50dc80f`](https://gitee.com/jermaine/yate/commit/50dc80f1f3cd8e9fbb39bffbc2affaa160428c35))
+- record dead-code-sweep execution and gate results [缺中文] ([`4cdb71c`](https://gitee.com/jermaine/yate/commit/4cdb71cc90f04700be6de5a553a1f6e7af3c475d))
+- add dead-code-sweep removal plan [缺中文] ([`07f9c48`](https://gitee.com/jermaine/yate/commit/07f9c4874a46019d815cd83e799cfcf5dba44288))
+- align A2 algorithm description with bucketed implementation [缺中文] ([`4e53340`](https://gitee.com/jermaine/yate/commit/4e533404f8fc3f031943d0ce3ba4b3db7e06d559))
+- backfill audit-r4 fixes execution record and gate results [缺中文] ([`d2959bb`](https://gitee.com/jermaine/yate/commit/d2959bba5635471a4d9119e88e7cbbd764f32f98))
+- link the audit r4 record to its fixes plan [缺中文] ([`11f3949`](https://gitee.com/jermaine/yate/commit/11f39498bdcbe66c51cbaec44dc6de9254238d62))
+- fix index hygiene for #32 status and #81 closure [缺中文] ([`2d56bea`](https://gitee.com/jermaine/yate/commit/2d56bea2abdd78e06628b007ca4d0fe440009e8d))
+- align L2 duty table LSP wording with R3 injection whitelist [缺中文] ([`8a64ada`](https://gitee.com/jermaine/yate/commit/8a64adae7c3aa84e591d49c741d07fe6c147992e))
+- add review-audit-r4 fixes plan [缺中文] ([`9ecc4ea`](https://gitee.com/jermaine/yate/commit/9ecc4ea8a6302fd6c28152b886a031356455bceb))
+- record full-repo audit r4 and update review index [缺中文] ([`afe5fba`](https://gitee.com/jermaine/yate/commit/afe5fbaa56785a568022231cfa6971853c0f6ccd))
+- backfill second pr-review minor closure [缺中文] ([`5e7175f`](https://gitee.com/jermaine/yate/commit/5e7175fac78a097454d20f9d1d60d39956ae691c))
+- archive editorconfig pr-review and backfill fixes [缺中文] ([`b516ce9`](https://gitee.com/jermaine/yate/commit/b516ce9a3ba781e616f25c1f6a468a47df54569c))
+- document cell-based reference-column approximation [缺中文] ([`a937b7f`](https://gitee.com/jermaine/yate/commit/a937b7f5345ffa09975ab3b1c5e41cfcac8940e8))
+- backfill EditorConfig execution results and deviations [缺中文] ([`7644ca2`](https://gitee.com/jermaine/yate/commit/7644ca24a7790faa153556561a767d1b77fbed29))
+- document leading-slash path anchoring [缺中文] ([`e9b2bb1`](https://gitee.com/jermaine/yate/commit/e9b2bb1f00f41149e999dd5a88a989872efc3d21))
+- document the reference-column status bar segment [缺中文] ([`2a133ff`](https://gitee.com/jermaine/yate/commit/2a133ff8a62e6ae9c1c494371335cdc201fc8465))
+- align mixed-EOL replay wording with implementation [缺中文] ([`7d8384b`](https://gitee.com/jermaine/yate/commit/7d8384bf1237e4a134f6ccf3ee06f4e5e5a631d6))
+- regenerate bilingual unreleased entries for IL6AT1 [缺中文] ([`266819f`](https://gitee.com/jermaine/yate/commit/266819f994886554354aa245f637d64e8cf08cad))
+- add bilingual guide and yaterc precedence notes [缺中文] ([`a95fe8f`](https://gitee.com/jermaine/yate/commit/a95fe8f7138b7e137d71d095c76bb13d0307f5a1))
 - index IL678W branch review record [缺中文] ([`6511d7f`](https://gitee.com/jermaine/yate/commit/6511d7f6764a2a16e2103cef529295f4d99e02e3))
 - backfill IL678W execution record and gate measurements [缺中文] ([`3261c3f`](https://gitee.com/jermaine/yate/commit/3261c3fc014eed14e2981638c15ff644e94a50e1))
 - archive IL678W branch review and closure results [缺中文] ([`0517656`](https://gitee.com/jermaine/yate/commit/0517656073a3a79220f9d4cd553fe868ca91c3fd))
@@ -56,6 +105,14 @@
 
 ### 测试
 
+- reject spec references to nonexistent SpecInputs members [缺中文] ([`8a0c7d5`](https://gitee.com/jermaine/yate/commit/8a0c7d5005171079d5f12347af91e3d9a47682e9))
+- backfill editor_lsp/manager.py line count to 1007 [缺中文] ([`f124053`](https://gitee.com/jermaine/yate/commit/f124053754396f099fc04a4c3e3fd573efcf921a))
+- keep the delete oracle inside a TextBuffer subclass [缺中文] ([`0dd0367`](https://gitee.com/jermaine/yate/commit/0dd0367f09a5271c296eccdb538e739f2ac61891))
+- cite the public MAX_CACHED_DIRS constant name [缺中文] ([`7680708`](https://gitee.com/jermaine/yate/commit/7680708d5e4d446a948179bf50d6ef442d655c7b))
+- rename mixed-EOL replay test to match its assertions [缺中文] ([`fa59b8c`](https://gitee.com/jermaine/yate/commit/fa59b8cba8b3184655ac9184871537cc9939d12f))
+- prune stale UI_FROZEN entries and add reverse live-import check [缺中文] ([`5e4277b`](https://gitee.com/jermaine/yate/commit/5e4277bca4f75a7ee383d49c0d3e5de60cf80827))
+- pin screen-anchored guide on wrapped rows [缺中文] ([`af97d45`](https://gitee.com/jermaine/yate/commit/af97d45e58e2974698d828a23aff4e5d6e5415c5))
+- poll for status bar layout after terminal resize [缺中文] ([`7bda677`](https://gitee.com/jermaine/yate/commit/7bda677f0c29ea1c14912bec50fb7f187d566c13))
 - register editorconfig parser as an L0 UI-free leaf [缺中文] ([`d56a80f`](https://gitee.com/jermaine/yate/commit/d56a80fbd768fc5d43de5c2b6b6f5fc5c4770762))
 - cover save-as BOM after :set fileencoding [缺中文] ([`edf1a4b`](https://gitee.com/jermaine/yate/commit/edf1a4b5fef217cc9c77f7005b5399136a5bce17))
 - cover live :set fileformat and fileencoding repaint [缺中文] ([`79fb94b`](https://gitee.com/jermaine/yate/commit/79fb94bd0d7e9e3fbce64f53da0800b477237b72))
@@ -78,6 +135,7 @@
 
 ### 其他变更
 
+- redesign yate logo and Windows icon in flat style [缺中文] ([`d30e9b0`](https://gitee.com/jermaine/yate/commit/d30e9b0c9edc8ffc0ff6dc08b3f056e768aed3cf))
 - update .trae/reviews/2026-10-06-pack-bundle-layout-review.md. [缺中文] ([`0d284d6`](https://gitee.com/jermaine/yate/commit/0d284d6977f4a208efc0199109ff0a2a2e789a1f))
 - inject explorer/prompt verbs into file manager flows [缺中文] ([`f42ae5a`](https://gitee.com/jermaine/yate/commit/f42ae5a95227999be8d7f912455946565195f406))
 - move buffer completion machinery to the L0 leaf [缺中文] ([`3d3a511`](https://gitee.com/jermaine/yate/commit/3d3a511f3b0dc2c0bc0cfeb632e5c53efe199d3a))
