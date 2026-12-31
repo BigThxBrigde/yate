@@ -8,7 +8,9 @@
 # -- only a full run after the merge to master would catch it (the Gitee-side
 # pipeline has no paths filter, so it did catch it, but only post-merge).
 #
-# This workflow inverts the filter: it runs ONLY when `.trae/**` changed, and
+# This workflow inverts the filter: it runs when the guard suite's inputs
+# change -- the governance corpus (`.trae/**`) and the shipped/root guides the
+# architecture guards parse (README.md / README.zh.md / yate/docs/**) -- and
 # runs only the cheap consistency surface (seconds): the architecture guard
 # suite (AST/file scans, no Textual UI) plus the documents-index link check.
 # Code changes keep skipping this workflow; docs changes keep skipping the
@@ -20,17 +22,17 @@
 # Reproduce locally:
 #   python -m pip install -e ".[dev]"
 #   python -m pytest tests/test_architecture.py tests/test_docs_index.py -q
-#   python -m tools.docs.index
+#   python -m tools.docs.index --check
 
 name: yate-docs-consistency
 
 on:
   push:
     branches: [master]
-    paths: ['.trae/**']
+    paths: ['.trae/**', 'README.md', 'README.zh.md', 'yate/docs/**']
   pull_request:
     branches: [master]
-    paths: ['.trae/**']
+    paths: ['.trae/**', 'README.md', 'README.zh.md', 'yate/docs/**']
 
 # Least privilege: this workflow only checks out code and runs checks.
 permissions:

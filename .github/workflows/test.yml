@@ -3,9 +3,11 @@
 # no manual enablement needed.
 #
 # Triggers: push to master, and PRs targeting master.  Docs churn (plans,
-# reviews, manuals, READMEs) skips the whole workflow via paths-ignore --
-# CHANGELOG* is deliberately NOT ignored because the changelog gate exists to
-# validate exactly those edits.
+# reviews, manuals, READMEs, bundled guides) skips this heavy workflow via
+# paths-ignore; the cheap architecture guards that READ those files run in
+# docs-consistency.yml on the same paths, so a README-only edit is still
+# checked.  CHANGELOG* is deliberately NOT ignored because the changelog gate
+# exists to validate exactly those edits.
 # Reproduce locally:
 #   pip install -e ".[dev]"
 #   python -m pytest tests
@@ -24,7 +26,6 @@ on:
       - 'README.md'
       - 'README.zh.md'
       - 'yate/docs/**'
-      - 'docs/**'
   pull_request:
     branches: [master]
     paths-ignore:
@@ -32,7 +33,6 @@ on:
       - 'README.md'
       - 'README.zh.md'
       - 'yate/docs/**'
-      - 'docs/**'
 
 # Least privilege: this workflow only checks out code and runs tests.
 permissions:
