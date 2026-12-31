@@ -257,6 +257,12 @@ flowchart TD
    （`session.py` 的 `find_leaf` / `replace_node` …）一律用函数。
 7. **文件体量阈值处置（2026-10-07，评审 A11）**：单文件超过 **800 行**触发处置评审。
    守卫面覆盖 `yate/` 与 `tools/`（`tests/` 不设限）。
+   - 函数级预算（2026-12-31 评审 P2-6）：模块级函数 / 类方法超过 **120 行**触发
+     拆分评估（守卫 `test_functions_within_size_budget`）；确有单一职责长流程时
+     登记 `tests/test_architecture.py` 的 `FUNC_EXEMPT`（键 `路径::符号`，
+     值 = 拆分评估结论：拆缝在哪、为何本次不拆），拆分或缩写后须删登记。
+     2026-12-31 首轮已拆 `commands.py::register_commands`（536 行）与
+     `actions.py::populate`（321 行）为按域注册器，R7 单表入口不变。
    - 拆分判定：多职责混合型**必拆**（判据：模块 docstring 无法用一句话概括，或文件含
      ≥2 个互不引用的职责块）；单一职责长文件可登记豁免。
    - 豁免名单（登记即合规；与守卫集合 `SIZE_EXEMPT_FILES`（登记表在
@@ -448,6 +454,7 @@ flowchart TD
 | 67 | `test_rule_docs_cite_symbols_not_line_numbers` | P2-12 规范正文禁裸行号锚点（`.trae/rules/*.md` 不得出现 `path.py:NN`，一律改引 `path.py::Symbol`；防"手抄坐标"漂移类回潮） |
 | 68 | `test_size_exemption_growth_within_budget` | P2-5 体量预算可执行化（`SIZE_EXEMPT_BUDGETS` 授权上限，超限即红；`editor.py` 恒等冻结；非豁免 >720 行以 warning 输出观察清单，不判红） |
 | 69 | `test_no_new_internal_process_ids_in_comments` | P2-9 注释防过程编号（`yate/` + `tools/` 注释/docstring 不得新增评审/审计/波次/issue 标记；`INTERNAL_ID_BUDGET` 只减不增、清零须删键） |
+| 70 | `test_functions_within_size_budget` | P2-6 函数级体量预算（模块级函数/方法 >120 行须拆分或登记 `FUNC_EXEMPT` 并附拆分结论；键双向镜像，拆分/缩写后须删登记） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 

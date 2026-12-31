@@ -575,7 +575,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1007,
     "editor.py": 1030,
-    "commands.py": 909,
+    "commands.py": 973,
 }
 
 #: Authorized ceiling for every exempt file (audit M4, executable since the
@@ -593,7 +593,102 @@ SIZE_EXEMPT_BUDGETS: dict[str, int] = {
     "editor_syntax/langdefs.py": 891,
     "editor_lsp/manager.py": 1057,
     "editor.py": 1030,
-    "commands.py": 959,
+    "commands.py": 1023,
+}
+
+#: Function-level budget (review P2-6): a module-level function or class
+#: method longer than this must be split or registered in FUNC_EXEMPT with
+#: a split assessment.  The two largest bodies (``register_commands`` 536
+#: lines, ``populate`` 321) were split into per-domain registrars; the rest
+#: are sequential/declarative bodies whose split would add indirection
+#: without removing shared state, recorded here for re-evaluation.
+MAX_FUNCTION_LINES: int = 120
+
+FUNC_EXEMPT: dict[str, str] = {
+    "yate/keymaps/vim.py::VimKeymap._handle_normal": (
+        "modal dispatch state machine: one branch per pending operator and "
+        "motion; splitting scatters the pending-count/register protocol"
+    ),
+    "yate/cli.py::main": (
+        "CLI front door: ordered startup and teardown steps; splitting "
+        "hides the single-entry lifecycle"
+    ),
+    "yate/editor_components/view.py::EditorView.render_line": (
+        "single-row renderer: one pass over gutters, marks, syntax and "
+        "selection; splitting per segment recomputes shared row state"
+    ),
+    "yate/cli.py::build_parser": (
+        "declarative argparse table; splitting per flag group adds "
+        "indirection without reducing branching"
+    ),
+    "yate/keymaps/vim.py::VimKeymap._handle_visual": (
+        "visual-mode counterpart of _handle_normal: same pending-operator "
+        "protocol, split alongside it or not at all"
+    ),
+    "yate/editor_compose.py::_build_pane_flows": (
+        "pane-stack assembly factory: construction order is data pinned by "
+        "ASSEMBLY_STEPS; splitting reorders the frozen sequence"
+    ),
+    "tools/pack/wiki/translate.py::_translate_pending": (
+        "translation batch orchestrator: one queue/publish loop; splitting "
+        "breaks the interrupt-safe publish contract"
+    ),
+    "tools/pack/wiki/run.py::run": (
+        "wiki pipeline: ordered collect/lint/translate/publish stages "
+        "sharing one repository state"
+    ),
+    "yate/editor_components/statusbar.py::StatusBar.refresh_status": (
+        "one status-row composition pass over segments and providers; "
+        "splitting recomputes the same flattened row"
+    ),
+    "yate/editor_lsp/diff.py::build_change_patches": (
+        "text-edit to patch conversion: one positional walk sharing an "
+        "offset cursor; splitting loses the shared cursor"
+    ),
+    "tools/changelog/cli.py::generate": (
+        "changelog generator: one ordered render/validate/write pass over "
+        "version sections"
+    ),
+    "yate/editor_syntax/regex_backend.py::_tokenize_code_line": (
+        "regex tokenizer sweep: one priority-ordered match loop; splitting "
+        "changes precedence semantics"
+    ),
+    "yate/editor_dispatch.py::_handle_key": (
+        "key dispatch ladder: ordered fall-through contract (R10); "
+        "splitting hides the precedence"
+    ),
+    "yate/keyproto/driver_windows.py::ChordEventMonitor.run": (
+        "Windows input loop: one blocking read/parse/emit cycle tied to the "
+        "driver thread lifetime"
+    ),
+    "yate/keymaps/vim.py::VimKeymap.build_bindings": (
+        "declarative vim key table; splitting the table breaks the "
+        "single-source keymap shape"
+    ),
+    "yate/flows/lsp_navigation_flows.py::LspNavigationFlows._apply_workspace_edit": (
+        "workspace-edit application: ordered open/apply/save loop sharing "
+        "one edited-document set"
+    ),
+    "yate/editor_components/highlighting.py::HighlightMixin._rebuild_tokens_on_edit": (
+        "incremental token rebuild: one dirty-range pass sharing caches; "
+        "splitting duplicates invalidation"
+    ),
+    "tools/pack/zip_dist.py::archive_stage": (
+        "archive writer: one walk/hash/write pass sharing the checksum "
+        "accumulator"
+    ),
+    "yate/editor_compose.py::_build_shell_flows_and_late_bindings": (
+        "late-binding assembly step: order pinned by ASSEMBLY_STEPS and "
+        "mutual wiring"
+    ),
+    "yate/editor_core/document.py::Document.save": (
+        "save pipeline: encode/atomic-write/notify in one transaction; "
+        "splitting breaks the single failure boundary"
+    ),
+    "tools/pack/cli.py::build_parser": (
+        "declarative argparse table; splitting per subcommand adds "
+        "indirection without reducing branching"
+    ),
 }
 
 #: Observation line for non-exempt sources: the guard warns above this so a
@@ -1295,6 +1390,55 @@ def test_size_exemption_growth_within_budget() -> None:
             f"({NEAR_THRESHOLD_LINES}): {', '.join(sorted(near))}",
             stacklevel=1,
         )
+
+
+def _function_span(node: ast.FunctionDef | ast.AsyncFunctionDef) -> int:
+    """Line span of *node* (both bounds come from the parsed source)."""
+    assert node.end_lineno is not None
+    return node.end_lineno - node.lineno + 1
+
+
+def _long_functions(path: Path) -> list[tuple[str, int]]:
+    """Names and spans of module-level functions and class methods."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    out: list[tuple[str, int]] = []
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
+            out.append((node.name, _function_span(node)))
+        elif isinstance(node, ast.ClassDef):
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef):
+                    out.append((f"{node.name}.{item.name}", _function_span(item)))
+    return out
+
+
+def test_functions_within_size_budget() -> None:
+    """Functions stay within the function-level budget or are registered.
+
+    File size was guarded, but the largest complexity hotspots lived inside
+    single functions (``register_commands`` 536 lines, ``populate`` 321);
+    nothing measured them.  The two were split into per-domain registrars
+    that keep the single registry entry (R7).  Every remaining body above
+    :data:`MAX_FUNCTION_LINES` is registered with a split assessment, and a
+    split or shrunk function must drop its entry (no dead exemptions).
+    """
+    over: list[str] = []
+    live: set[str] = set()
+    for path in _source_files():
+        rel = path.relative_to(PROJECT).as_posix()
+        for name, lines in _long_functions(path):
+            if lines <= MAX_FUNCTION_LINES:
+                continue
+            key = f"{rel}::{name}"
+            live.add(key)
+            if key not in FUNC_EXEMPT:
+                over.append(f"{key}: {lines}")
+    assert not over, over
+    stale = sorted(set(FUNC_EXEMPT) - live)
+    assert not stale, f"split or shrunk functions keep dead exemptions: {stale}"
+    for key, reason in FUNC_EXEMPT.items():
+        assert len(reason) >= 20, key
+        assert reason.isascii(), key
 
 
 def test_rule_size_exemption_carries_no_line_count_table() -> None:
@@ -2340,7 +2484,6 @@ _INTERNAL_ID_RE: re.Pattern[str] = re.compile(
 #: (2026-12-31 review measured 46 files in ``yate/``); a file that reaches
 #: zero must drop its entry, and new code must carry none.
 INTERNAL_ID_BUDGET: dict[str, int] = {
-    "yate/actions.py": 1,
     "yate/app.py": 2,
     "yate/cli.py": 1,
     "yate/config.py": 3,

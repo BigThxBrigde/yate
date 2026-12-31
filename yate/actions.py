@@ -1,8 +1,8 @@
 """The built-in action table.
 
 Actions are named operations (``"save"``, ``"move_left"`` ...) decoupled from
-keys: key maps bind keys to action names, the command line calls them by
-name, and extensions can register new ones.
+keys: key maps bind keys to action names, the command line calls them by name,
+and extensions can register new ones.
 
 The registry itself lives in :mod:`yate.registries` (a leaf module); this
 module wires the built-in table against a concrete :class:`~yate.editor.Editor`:
@@ -25,15 +25,9 @@ __all__ = ["Action", "ActionRegistry", "populate"]
 log = tracing.get_logger(__name__)
 
 
-def populate(registry: ActionRegistry, editor: Editor) -> None:
-    """Register all built-in actions on *registry*.
-
-    Editing actions work on :attr:`ActionContext.buffer`; session-level
-    actions call *editor* (the running editor).
-    """
+def _register_editing(registry: ActionRegistry) -> None:
+    """Register buffer editing actions (newline / delete / indent / comment)."""
     reg = registry.register
-
-    # ------------------------------------------------------------- editing
 
     def _newline(ctx: ActionContext) -> None:
         if ctx.buffer.has_extra_cursors():
@@ -132,7 +126,10 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
 
     reg("toggle_comment", _toggle_comment, "Toggle comment on line / selection")
 
-    # ---------------------------------------------------------- navigation
+
+def _register_navigation(registry: ActionRegistry, editor: Editor) -> None:
+    """Register cursor movement and editor paging actions."""
+    reg = registry.register
 
     reg("move_left", lambda ctx: ctx.buffer.move_left(), "Move left")
     reg("move_right", lambda ctx: ctx.buffer.move_right(), "Move right")
@@ -149,7 +146,10 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
     reg("page_half_up", lambda ctx: editor.page(-1, half=True), "Half page up")
     reg("page_half_down", lambda ctx: editor.page(1, half=True), "Half page down")
 
-    # ----------------------------------------------------------- selection
+
+def _register_selection(registry: ActionRegistry) -> None:
+    """Register selection and multi-cursor actions."""
+    reg = registry.register
 
     reg("select_left", lambda ctx: ctx.buffer.move_left(select=True), "Select left")
     reg("select_right", lambda ctx: ctx.buffer.move_right(select=True), "Select right")
@@ -184,7 +184,10 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
 
     reg("clear_selection", _clear_selection, "Clear selection")
 
-    # ------------------------------------------------------- history/clip
+
+def _register_history(registry: ActionRegistry) -> None:
+    """Register undo / redo and the clipboard actions."""
+    reg = registry.register
 
     reg("undo", lambda ctx: ctx.buffer.undo(), "Undo")
     reg("redo", lambda ctx: ctx.buffer.redo(), "Redo")
@@ -244,7 +247,10 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
     reg("copy", copy, "Copy")
     reg("paste", paste, "Paste")
 
-    # --------------------------------------------------------------- files
+
+def _register_files(registry: ActionRegistry, editor: Editor) -> None:
+    """Register file and tab lifecycle actions."""
+    reg = registry.register
 
     reg("save", lambda ctx: editor.document_flows.save_document(), "Save file")
     reg("open_prompt", lambda ctx: editor.document_flows.prompt_open(),
@@ -255,7 +261,10 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
         "Close current tab")
     reg("quit", lambda ctx: editor.quit(), "Quit yate")
 
-    # -------------------------------------------------------------- search
+
+def _register_search(registry: ActionRegistry, editor: Editor) -> None:
+    """Register find / replace actions."""
+    reg = registry.register
 
     reg("find", lambda ctx: editor.prompt_flows.find_prompt(True), "Find")
     reg("find_next", lambda ctx: editor.prompt_flows.find_next(True),
@@ -268,12 +277,15 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
         lambda ctx: editor.overlays.open_project_replace(),
         "Find & replace in project (ctrl+h)")
 
-    # ---------------------------------------------------------------- view
+
+def _register_view(registry: ActionRegistry, editor: Editor) -> None:
+    """Register prompt / overlay / explorer / terminal view actions."""
+    reg = registry.register
 
     reg("command_prompt", lambda ctx: editor.command_prompt(), "Ex command prompt")
     reg("show_hover_docs", lambda ctx: editor.hover.request_at_cursor(),
         "Show API documentation at cursor")
-    # LSP navigation (wave d supplies the flow object methods; the lambdas
+    # LSP navigation (the flow objects supply the methods; the lambdas
     # resolve ``editor.lsp_navigation`` lazily, exactly like the other
     # editor-level actions below -- registration never touches the editor).
     reg("goto_definition", lambda ctx: editor.lsp_navigation.goto_definition(),
@@ -316,6 +328,11 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
         "Toggle the idle screensaver",
     )
 
+
+def _register_macros_and_jumps(registry: ActionRegistry, editor: Editor) -> None:
+    """Register macro, jump-list, mark and quickfix navigation actions."""
+    reg = registry.register
+
     reg("macro_record", lambda ctx: editor.macro_flows.toggle_record(),
         "Toggle macro recording")
     reg("macro_play",
@@ -334,10 +351,9 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
     reg("marks_overlay", lambda ctx: editor.navigation_flows.show_marks(),
         "Open the marks overview (alt+m)")
 
-    # Quickfix result navigation (plan c supplies the flow object methods;
-    # the lambdas resolve ``editor.quickfix_flows`` lazily, exactly like the
-    # other editor-level actions above -- registration never touches the
-    # editor).
+    # Quickfix result navigation (the lambdas resolve ``editor.quickfix_flows``
+    # lazily, exactly like the other editor-level actions above -- registration
+    # never touches the editor).
     reg("quickfix_next", lambda ctx: editor.quickfix_flows.next(),
         "Go to the next quickfix entry (alt+j)")
     reg("quickfix_prev", lambda ctx: editor.quickfix_flows.prev(),
@@ -345,4 +361,21 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
     reg("quickfix_open", lambda ctx: editor.quickfix_flows.open(),
         "Open the quickfix result panel (alt+q)")
 
+
+def populate(registry: ActionRegistry, editor: Editor) -> None:
+    """Register all built-in actions on *registry*.
+
+    Editing actions work on :attr:`ActionContext.buffer`; session-level
+    actions call *editor* (the running editor).  The single registry entry
+    stays here while the table itself is split into per-domain registrars,
+    so no function body owns the whole surface (review P2-6).
+    """
+    _register_editing(registry)
+    _register_navigation(registry, editor)
+    _register_selection(registry)
+    _register_history(registry)
+    _register_files(registry, editor)
+    _register_search(registry, editor)
+    _register_view(registry, editor)
+    _register_macros_and_jumps(registry, editor)
     log.info("builtin actions populated: %d", len(registry.names()))

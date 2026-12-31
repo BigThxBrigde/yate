@@ -371,8 +371,8 @@ def _make_cd_completer(editor: Editor) -> ArgCompleter:
     return _complete
 
 
-def register_commands(registry: CommandRegistry, editor: Editor) -> None:
-    """Register the built-in ex commands on *registry*."""
+def _register_file_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register save / quit / write-as commands."""
     reg = registry.register
 
     # ---- save / quit -------------------------------------------------------
@@ -407,6 +407,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("q!", _qbang, "quit, discarding changes")
     reg("wq", _wq, "save and quit")
 
+def _register_pane_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register pane split / close commands."""
+    reg = registry.register
+
     # ---- panes -------------------------------------------------------------
 
     def _split(args: str) -> None:
@@ -436,6 +440,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("close", _close,
         "close the active pane (no-op on the last one; use :q to quit)")
     reg("cl", _close, "alias for :close")
+
+def _register_buffer_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register open / buffer / workspace commands."""
+    reg = registry.register
 
     # ---- open / buffers ----------------------------------------------------
 
@@ -525,6 +533,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("trust", _trust,
         "trust the current workspace and load its ./extensions now")
 
+def _register_session_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register named-session persistence commands."""
+    reg = registry.register
+
     # ---- sessions ----------------------------------------------------------
 
     def _mksession(args: str) -> None:
@@ -569,6 +581,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("listsession", _listsession, "list saved sessions")
     reg("delsession", _delsession, "delete a saved session")
     reg("recent", _recent, "quick open over recently used files")
+
+def _register_option_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register :set / :theme / :filetype commands."""
+    reg = registry.register
 
     # ---- options / appearance ---------------------------------------------
 
@@ -645,6 +661,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("colorscheme", _theme, "alias for :theme",
         arg_completer=_make_theme_completer(editor))
 
+def _register_keymap_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register keymap switching and help commands."""
+    reg = registry.register
+
     # ---- keymap / help ----------------------------------------------------
 
     def _vim(args: str) -> None:
@@ -684,6 +704,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("changelog", _changelog,
         "open the changelog (:changelog zh|en, default en)")
 
+def _register_ui_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register explorer / terminal / diagnostics / quickfix commands."""
+    reg = registry.register
+
     # ---- explorer / terminal / diagnostics -------------------------------
 
     def _explorer(args: str) -> None:
@@ -721,6 +745,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("cprev", _cprev, "go to the previous quickfix entry")
     reg("font", _font, "install the bundled Nerd Font")
 
+def _register_diff_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register diff and hex-view commands."""
+    reg = registry.register
+
     # ---- diff ---------------------------------------------------------------
 
     def _diff(args: str) -> None:
@@ -752,6 +780,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
         editor.overlays.toggle_hex_view()
 
     reg("hex", _hex, "toggle hex view for the current file")
+
+def _register_extension_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register .yxp extension-package commands."""
+    reg = registry.register
 
     # ---- extension packages ------------------------------------------------
 
@@ -795,12 +827,20 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("list-extensions", _list_extensions,
         "show the installed extension packages")
 
+def _register_keybinding_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register the key-conflict report command."""
+    reg = registry.register
+
     # ---- key bindings ------------------------------------------------------
 
     def _check_keys(args: str) -> None:
         editor.overlays.show_output("key conflicts", editor.whichkey.conflicts_report())
 
     reg("check-keys", _check_keys, "report key binding conflicts")
+
+def _register_macro_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register macro record / play commands."""
+    reg = registry.register
 
     # ---- macros ------------------------------------------------------------
 
@@ -877,6 +917,10 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("macro-replay-last", _macro_replay_last, "repeat the last replay [count]",
         arg_completer=_complete_register)
 
+def _register_mark_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register mark and jump-list commands."""
+    reg = registry.register
+
     def _marks(args: str) -> None:
         editor.navigation_flows.show_marks()
 
@@ -906,4 +950,24 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("delmark", _delmark, "delete a mark (a-z)")
     reg("jumps", _jumps, "open the jump list overview")
 
+
+def register_commands(registry: CommandRegistry, editor: Editor) -> None:
+    """Register the built-in ex commands on *registry*.
+
+    The single registry entry stays here while the table itself is split into
+    per-domain registrars, so no function body owns the whole surface
+    (review P2-6).
+    """
+    _register_file_commands(registry, editor)
+    _register_pane_commands(registry, editor)
+    _register_buffer_commands(registry, editor)
+    _register_session_commands(registry, editor)
+    _register_option_commands(registry, editor)
+    _register_keymap_commands(registry, editor)
+    _register_ui_commands(registry, editor)
+    _register_diff_commands(registry, editor)
+    _register_extension_commands(registry, editor)
+    _register_keybinding_commands(registry, editor)
+    _register_macro_commands(registry, editor)
+    _register_mark_commands(registry, editor)
     log.info("builtin commands registered: %d", len(registry.names()))
