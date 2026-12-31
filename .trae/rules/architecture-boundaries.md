@@ -313,6 +313,17 @@ flowchart TD
       同步 §一 L3 清单与本清单。
    （逐波接入记录见 ledger §5。）
 
+9. **何时建子包（2026-12-31 评审 P2-8，判据成文）**：满足任一即建子包，否则保持
+   平铺模块——① 同一 UI 域有 ≥2 个模块共享私有基类、常量表或键位映射
+   （如 `file_manager/` 的 keys / model / screen）；② 单模块已承载一整屏且持有
+   ≥2 个非公开协作者，拆出后协作者有独立演进路径（如 `diff/` 的 pane / screen）；
+   ③ 主题、资源或门面需要独立的再导出边界（如 `theme/`）；④ 目录内 ≥5 个
+   文件且能以域名一词概括（如 `theme/`、`file_manager/`）。反例：`manual.py` /
+   `palette.py` / `terminal.py` / `find_replace.py` 虽各是一整屏，但没有共享
+   私有协作者，保持平铺；不得以"文件多"为由批量子包化。跨层目录
+   （`keymaps/` 含 L0 `keys.py` 与 L1 其余；`services/extensions/` 为 L3）只在
+   §一 登记说明，不因层级不同而拆包。
+
 ## 四、跨模块交互
 
 | 场景 | 规定机制 |
@@ -436,6 +447,7 @@ flowchart TD
 | 66 | `test_readme_structure_matches_the_tree` | P1-2 README 结构段 ↔ 真实树双向比对（列出的 `yate/*.py` / 顶层包必须存在，真实根模块与顶层包必须被列出；双语两份条目集一致；含"幽灵模块"负向演练） |
 | 67 | `test_rule_docs_cite_symbols_not_line_numbers` | P2-12 规范正文禁裸行号锚点（`.trae/rules/*.md` 不得出现 `path.py:NN`，一律改引 `path.py::Symbol`；防"手抄坐标"漂移类回潮） |
 | 68 | `test_size_exemption_growth_within_budget` | P2-5 体量预算可执行化（`SIZE_EXEMPT_BUDGETS` 授权上限，超限即红；`editor.py` 恒等冻结；非豁免 >720 行以 warning 输出观察清单，不判红） |
+| 69 | `test_no_new_internal_process_ids_in_comments` | P2-9 注释防过程编号（`yate/` + `tools/` 注释/docstring 不得新增评审/审计/波次/issue 标记；`INTERNAL_ID_BUDGET` 只减不增、清零须删键） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 

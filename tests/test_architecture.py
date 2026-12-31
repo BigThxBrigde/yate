@@ -110,6 +110,7 @@ from __future__ import annotations
 import ast
 import asyncio
 import importlib.util
+import io
 import logging
 import re
 import sys
@@ -2324,6 +2325,140 @@ def _print_hosts(path: Path) -> list[tuple[int, str]]:
         ):
             out.append((node.lineno, hosts.get(node.lineno, "<module>")))
     return out
+
+
+#: Internal review / audit / wave / plan markers that must not appear in new
+#: comments or docstrings (review P2-9): the product source must explain
+#: behaviour, not cite private process documents that are never shipped.
+_INTERNAL_ID_RE: re.Pattern[str] = re.compile(
+    r"\bI[KL][A-Z0-9]{4,}\b|\bwave[- ][a-z]\b|\bplan-[a-z]\b"
+    r"|\barch-audit\b|\barch-review\b|\bbig-module-split\b"
+)
+
+#: Existing internal-id hits per file, budgeted so a touched file may only
+#: shrink its count.  The corpus carried these before the rule existed
+#: (2026-12-31 review measured 46 files in ``yate/``); a file that reaches
+#: zero must drop its entry, and new code must carry none.
+INTERNAL_ID_BUDGET: dict[str, int] = {
+    "yate/actions.py": 1,
+    "yate/app.py": 2,
+    "yate/cli.py": 1,
+    "yate/config.py": 3,
+    "yate/diagnostics.py": 2,
+    "yate/editor.py": 3,
+    "yate/editor_components/cells.py": 3,
+    "yate/editor_components/chrome.py": 3,
+    "yate/editor_components/diff/pane.py": 3,
+    "yate/editor_components/diff/screen.py": 3,
+    "yate/editor_components/explorer.py": 3,
+    "yate/editor_components/file_manager/keys.py": 2,
+    "yate/editor_components/file_manager/screen.py": 1,
+    "yate/editor_components/find_replace.py": 1,
+    "yate/editor_components/hexview.py": 1,
+    "yate/editor_components/highlighting.py": 3,
+    "yate/editor_components/icons.py": 2,
+    "yate/editor_components/manual.py": 2,
+    "yate/editor_components/modals.py": 1,
+    "yate/editor_components/palette.py": 2,
+    "yate/editor_components/panes.py": 1,
+    "yate/editor_components/preview.py": 4,
+    "yate/editor_components/scrollbars.py": 2,
+    "yate/editor_components/statusbar.py": 2,
+    "yate/editor_components/theme/__init__.py": 3,
+    "yate/editor_components/theme/files.py": 4,
+    "yate/editor_components/theme/themes.py": 2,
+    "yate/editor_components/view.py": 3,
+    "yate/editor_components/welcome.py": 2,
+    "yate/editor_components/worker_spawn.py": 1,
+    "yate/editor_components/wrap_layout.py": 1,
+    "yate/editor_compose.py": 12,
+    "yate/editor_core/buffer.py": 1,
+    "yate/editor_core/diff.py": 1,
+    "yate/editor_dispatch.py": 2,
+    "yate/editor_lsp/document_sync.py": 2,
+    "yate/editor_lsp/parsing.py": 3,
+    "yate/editor_lsp/requests.py": 3,
+    "yate/editor_syntax/langdefs.py": 3,
+    "yate/flows/__init__.py": 5,
+    "yate/flows/document_flows.py": 8,
+    "yate/flows/file_manager_flows.py": 1,
+    "yate/flows/file_watch_flows.py": 3,
+    "yate/flows/git_flows.py": 4,
+    "yate/flows/lsp_navigation_flows.py": 7,
+    "yate/flows/lsp_sync.py": 2,
+    "yate/flows/navigation_flows.py": 3,
+    "yate/flows/overlay_flows.py": 1,
+    "yate/flows/quickfix_flows.py": 2,
+    "yate/flows/session_flows.py": 4,
+    "yate/flows/whichkey_flows.py": 1,
+    "yate/keymaps/keys.py": 3,
+    "yate/keymaps/vim.py": 3,
+    "yate/keyproto/driver_windows.py": 2,
+    "yate/keyproto/frames.py": 2,
+    "yate/services/clipboard.py": 1,
+    "yate/services/git.py": 1,
+    "yate/services/yxp/__init__.py": 2,
+    "yate/session.py": 1,
+    "yate/yaterc.py": 2,
+    "yate/yaterc_options.py": 4,
+    "tools/changelog/gitdata.py": 1,
+    "tools/pack/cli.py": 1,
+    "tools/pack/wiki/publish.py": 1,
+    "tools/pack/wiki/report.py": 2,
+    "tools/pack/wiki/sources.py": 1,
+    "tools/pack/wiki/translate.py": 1,
+    "tools/smoke_test/scenarios/core.py": 1,
+    "tools/smoke_test/scenarios/hexview.py": 1,
+    "tools/smoke_test/scenarios/hover.py": 1,
+    "tools/smoke_test/scenarios/modules.py": 1,
+    "tools/smoke_test/scenarios/multi_cursor.py": 1,
+    "tools/yxp/cli.py": 1,
+}
+
+
+def _internal_id_sites(path: Path) -> int:
+    """Count internal process markers in *path*'s comments and docstrings."""
+    text = path.read_text(encoding="utf-8")
+    count = 0
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(
+            node, ast.Module | ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef
+        ):
+            doc = ast.get_docstring(node, clean=False)
+            if doc:
+                count += len(_INTERNAL_ID_RE.findall(doc))
+    try:
+        for token in tokenize.generate_tokens(io.StringIO(text).readline):
+            if token.type == tokenize.COMMENT:
+                count += len(_INTERNAL_ID_RE.findall(token.string))
+    except tokenize.TokenError:
+        pass
+    return count
+
+
+def test_no_new_internal_process_ids_in_comments() -> None:
+    """Comments explain behaviour, not the private process that made them.
+
+    ``yate/`` and ``tools/`` carried 170 review/audit/wave/issue markers in
+    comments and docstrings (review P2-9), tying shipped source to a
+    governance corpus that is archived and never distributed.  New or edited
+    code must not add one: each file has a frozen budget here and may only
+    shrink it.  A file cleaned to zero must drop its entry (no dead budgets).
+    """
+    actual: dict[str, int] = {}
+    for path in _source_files():
+        key = path.relative_to(PROJECT).as_posix()
+        count = _internal_id_sites(path)
+        if count:
+            actual[key] = count
+    grown = [
+        f"{key}: {count} > budget {INTERNAL_ID_BUDGET.get(key, 0)}"
+        for key, count in actual.items()
+        if count > INTERNAL_ID_BUDGET.get(key, 0)
+    ]
+    assert not grown, grown
+    stale = sorted(set(INTERNAL_ID_BUDGET) - set(actual))
+    assert not stale, f"cleaned files keep dead budget entries: {stale}"
 
 
 def test_no_debug_prints_in_library_modules() -> None:

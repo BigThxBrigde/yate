@@ -36,8 +36,8 @@ status-block count, coverage, four-state classes) equal the measured
 corpus, printing the offender list and exiting 1 when violated.
 ``--check-links`` asserts zero dead relative links across the registered
 documents (overview.md included) -- kept as a separate local gate because
-the historical corpus still carries known dead links (arch-review C5 ruled
-them to be migrated on next touch, not mass-cleaned).  ``--write``
+the historical corpus still carries known dead links (ruled to be
+migrated on next touch, not mass-cleaned).  ``--write``
 regenerates the count section from the measurement, so the numbers have
 one generator and one checked copy.
 

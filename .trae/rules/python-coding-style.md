@@ -199,6 +199,12 @@ LEVEL_NAMES: tuple[str, ...] = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 - 行内注释以 `# `（`#` + 空格）开头，放在代码右侧 2 空格以外
 - 避免多余注释（代码自解释时不加注释）
 - 复杂逻辑、临时 workaround、已知限制必须加注释说明
+- **注释解释行为，不复述过程（2026-12-31 架构评审 P2-9）**：新增或修改的
+  注释 / docstring 不得携带评审、审计、波次与 issue 编号（`IL…` / `IK…`、
+  `arch-audit` / `arch-review`、`wave x`、`plan-x`、`big-module-split` 等
+  内部过程标记）——代码不应依赖会被归档的私有文档来解释自己；要说明"为什么
+  这样写"，写行为与约束本身。存量命中按 `tests/test_architecture.py` 的
+  `INTERNAL_ID_BUDGET` 只减不增，随下次修改消化。
 
 ```python
 config.errors.append(
