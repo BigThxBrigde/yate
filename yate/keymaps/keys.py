@@ -5,7 +5,7 @@
 layer may import, including the L0 key codecs in :mod:`yate.keyproto`.
 ``keymaps/base.py`` (L1) re-exports them for the historical import surface;
 **L0 code must import them from here** -- the layer guard in
-``tests/test_architecture.py`` rejects an L0 module reaching into ``base``.
+``tests/architecture/`` rejects an L0 module reaching into ``base``.
 """
 
 from __future__ import annotations

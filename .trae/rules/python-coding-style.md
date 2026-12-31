@@ -203,7 +203,7 @@ LEVEL_NAMES: tuple[str, ...] = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
   注释 / docstring 不得携带评审、审计、波次与 issue 编号（`IL…` / `IK…`、
   `arch-audit` / `arch-review`、`wave x`、`plan-x`、`big-module-split` 等
   内部过程标记）——代码不应依赖会被归档的私有文档来解释自己；要说明"为什么
-  这样写"，写行为与约束本身。存量命中按 `tests/test_architecture.py` 的
+  这样写"，写行为与约束本身。存量命中按 `tests/architecture/_support.py` 的
   `INTERNAL_ID_BUDGET` 只减不增，随下次修改消化。
 
 ```python
@@ -244,7 +244,7 @@ if isinstance(tab_width, int) and not isinstance(tab_width, bool):
 ### 3.3 `Any` 的使用
 
 - **默认禁写 `Any`**（any-elimination-plan，2026-12-14）：新代码不得在注解位写 `Any`。
-  例外必须是 `ANY_REGISTRY`（`tests/test_architecture.py`）登记的三类之一——
+  例外必须是 `ANY_REGISTRY`（`tests/architecture/_support.py`）登记的三类之一——
   **库无类型面**（如 lupa）/ **跨层不可 import 的句柄**（如动态模块句柄、L2 主题对象）/
   **插件 API 透传壳**——由守卫 `test_any_annotations_are_registered`（每个注解位 `Any`
   必须落在登记键）与 `test_any_registry_has_no_dead_entries`（登记键必须仍有活注解，
@@ -289,7 +289,7 @@ type Node = Leaf | Split
 （那是§三.1 废止的"公共类型层"）。是否值得起名按三条判据：跨模块复用、
 位置不可自解释（多参数、参数含义靠文档）、模块内成组重复；一次性且参数名
 已自解释的形态保持内联。守护用例
-`tests/test_architecture.py::test_callable_aliases_use_type_statements` 拦截
+`tests/architecture/test_protocols.py::test_callable_aliases_use_type_statements` 拦截
 `yate/` **模块级 / 类级**的 `X = Callable[...]` 赋值写法与
 `typing.TypeAlias` / `TypeAliasType` 导入。
 

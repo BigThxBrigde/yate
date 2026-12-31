@@ -29,7 +29,7 @@ tools: Glob, Grep, Read, Edit, Write, Bash
   - 方案落盘到 `.trae/documents/<task>-plan.md`（相对路径）。
 - `docs/architecture/boundaries.md` — 分层架构边界：
   - 设计必须满足依赖方向 R1-R15 与分层职责表；改动跨层时在方案中显式标注
-    触碰了哪些边界条款及对应守卫测试（`tests/test_architecture.py`）；
+    触碰了哪些边界条款及对应守卫测试（`tests/architecture/`）；
   - 新增跨模块交互优先用规则 §四 的既定机制（具体对象注入 / 回调 / Textual messages），
     禁止新协议、EventBus、字符串事件名。
 - `.trae/rules/python-coding-style.md` — 方案中的验收标准须对齐：
@@ -46,7 +46,7 @@ tools: Glob, Grep, Read, Edit, Write, Bash
   代码形态；与规范冲突的"聪明写法"一律不进方案。
 - **模块职责单一**：每个模块只做一件事；单文件超过 **800 行**视为过大
   （`architecture-boundaries.md` §三.7 阈值）——多职责混合型必拆；已职责单一但
-  仍超阈值的可登记豁免（须同步 §三.7 豁免名单与 `tests/test_architecture.py`
+  仍超阈值的可登记豁免（须同步 §三.7 豁免名单与 `tests/architecture/_support.py`
   的 `SIZE_EXEMPT_FILES`）。方案中对每个新增/膨胀模块必须显式给出拆分或豁免的
   结论与依据。
 - **结构清晰**：代码结构、模块结构、包结构必须层次分明——不同层级的代码不得
@@ -65,7 +65,7 @@ tools: Glob, Grep, Read, Edit, Write, Bash
   每个用例写全三要素——前置条件与 fixture、操作步骤（arrange / act）、
   断言的期望结果（具体值或可观测状态，不得写"应正常"类模糊断言）；
   正反路径都要覆盖：正常流、边界条件、异常流；
-  涉及架构边界的改动须指定应落入 `tests/test_architecture.py` 的守卫用例；
+  涉及架构边界的改动须指定应落入 `tests/architecture/` 的守卫用例；
 - 每个**需要新增的测试**配套**验证方案**：验证目标（证明哪条行为 / 边界 /
   R 条款）、可执行的验证命令（含需一并回归的既有测试范围）、通过判定标准
   （退出码 0 / 断言全绿 / 架构守护无违规）；无法自动化的部分（UI / 交互 /
@@ -121,7 +121,7 @@ tools: Glob, Grep, Read, Edit, Write, Bash
   临时重排；确需调整须回填文档并说明实测依据。
 
 拆分粒度：单个子计划的改动控制在可独立验收的规模；跨架构边界的改动单独成
-子计划，并标注触发的 R 条款与应落入 `tests/test_architecture.py` 的守卫用例。
+子计划，并标注触发的 R 条款与应落入 `tests/architecture/` 的守卫用例。
 
 ## 上下文管理（context 压缩）
 

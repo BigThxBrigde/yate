@@ -19,7 +19,7 @@ The repayment shape keeps gate and ownership where they belong:
 
 This module hosts the ONLY widget-level ``.run_worker`` call sites in the
 codebase (frozen by ``WORKER_SPAWN_LEGACY_SITES`` in
-``tests/test_architecture.py``).  Components never call it directly: their
+``tests/architecture/``).  Components never call it directly: their
 constructors take an optional :obj:`WidgetSpawnFactory` and bind the
 resulting spawn once; production wiring always injects a factory built
 with ``functools.partial(gated_widget_spawn, app)`` (constructor

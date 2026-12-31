@@ -13,13 +13,13 @@ scene: architecture
 本文件只携带规范条款、当前名单与守卫索引；取证记录（逐波登记叙事、复测流水、
 历史行数表、用例计数史）已迁往
 [`.trae/documents/arch-boundary-ledger.md`](../../.trae/documents/arch-boundary-ledger.md)（只读历史，不强制加载）。
-一切数字型事实（豁免行数、登记键数、用例数）以 `tests/test_architecture.py` 的登记表为**唯一事实源**，本文件不复制数字。
+一切数字型事实（豁免行数、登记键数、用例数）以 `tests/architecture/_support.py` 的登记表为**唯一事实源**，本文件不复制数字。
 
 ## 一、依赖方向（硬性规则）
 
 ```
 L4 外壳：app.py（YateApp）/ cli.py（唯一入口）/ __main__.py（`python -m yate`
-         入口 shim，仅 import cli；守卫 `_LAYER_RANKS` 已按 L4 计）
+         入口 shim，仅 import cli；守卫 `LAYER_RANKS` 已按 L4 计）
 L3 调度：editor.py（Editor）/ editor_compose.py（Editor 组装工厂）/
          editor_dispatch.py（按键/鼠标分派函数）/ actions.py / commands.py /
          flows/ 子包
@@ -37,7 +37,7 @@ L1 会话与模型：session.py（EditorSession + 窗格树模型：Leaf / Split
          registries.py（依赖 keymaps.base 的 ActionContext，层级位于 keymaps 之上、
          actions/commands/editor 之下）/
          cmdline_completions.py（根级 L1 纯函数，直接消费 L1 registries/session 与
-         L0 services/workspace；层秩登记见 tests/test_architecture.py 的 `_LAYER_RANKS`）/
+         L0 services/workspace；层秩登记见 tests/architecture/_support.py 的 `LAYER_RANKS`）/
          session_snapshot.py（L1 会话持久化模型，session-persist 波次产物；
          直接消费 yate.session 同层；UI-free 单文件面见 R4 的 `UI_FREE_FILES`；
          本条为 2026-12-20 arch-review P1-2 补登，修复"守卫登记、规则正文 0 提及"的漏登漂移）/
@@ -60,7 +60,7 @@ L0 叶子：editor_core / editor_lsp / editor_syntax / editor_term / keyproto /
   （`__main__.py --> cli.py --> app.py`）外，其余一律**严格向下**；
   `UPWARD_EDGES_FROZEN` 现为**空集**（最后一条 L2→L3 例外已随 statusbar 解耦清除，
   见 R14）；图中**未画出的连线一律禁止**（含反向箭头与跨层跳跃）。R1 / R3 / R4 /
-  R5 / R11 / R14 的禁线条款与 §六 守卫用例（计数以 `tests/test_architecture.py`
+  R5 / R11 / R14 的禁线条款与 §六 守卫用例（计数以 `tests/architecture/_support.py`
   为准）共同构成本图的执法面。新增任何 import 连线前，先对照本图与 §一 各 R 条款；
   需要新增合法连线时必须先修订本图并补守卫用例。
 
@@ -120,14 +120,14 @@ flowchart TD
   （`EditorSession` / `Workspace` / `PromptBar` / `LspManager` / `KeymapSet` / `Textual App`）
   或 `Callable` 回调。
 - **R4 — `keymaps/*`、`services/*`、`keyproto/*`、`editor_sprites/*`、`editor_core/*`、`session.py`、`registries.py`、`config.py`、`yaterc.py`、`yaterc_options.py`、`dist_meta.py` 不得 import `editor_components`**。
-  守卫面见 `tests/test_architecture.py` 的 `UI_FREE_PACKAGES` / `UI_FREE_FILES`
+  守卫面见 `tests/architecture/_support.py` 的 `UI_FREE_PACKAGES` / `UI_FREE_FILES`
   （`config.py` / `yaterc.py` / `yaterc_options.py` 为 L0 单文件守卫面：yaterc 主题能力由
   L4 `cli.py` 以回调注入 `load_config(register_theme=..., load_theme_paths=...)`，
   L0 不反向拉起 L2 组件包）。根级 `cmdline_completions.py` 按 §一 归 L1，不在本名单
-  （名单分歧为有意，其依赖方向由 `_LAYER_RANKS` 与层秩守卫覆盖）。
+  （名单分歧为有意，其依赖方向由 `LAYER_RANKS` 与层秩守卫覆盖）。
   R4 是 **UI 耦合**约束，与层秩无关：`keymaps/*` 同时是 UI-free 面与该包按文件切分的
   L0/L1 混合面，见 §一。**裁定（2026-12-20 arch-review P2-2）**：`services/extensions/`
-  按 `_LAYER_RANKS` 是 L3（R14 扩展机件），不受本条 UI-free 约束——该目录的 widget 耦合
+  按 `LAYER_RANKS` 是 L3（R14 扩展机件），不受本条 UI-free 约束——该目录的 widget 耦合
   由 R11 的登记制管辖；守卫 `test_keymaps_services_and_models_stay_ui_free` 已把
   `services/extensions/` 从 rglob 面排除。此前两条规则对同一目录给出相反裁决，靠
   "到时候改守卫"维持和平，现以本条收口。
@@ -143,7 +143,7 @@ flowchart TD
   `app.py` / `cli.py`，名单见 §一）**允许** import `editor_components`（存量耦合，
   冻结）；除 L4 的 `app.py` / `cli.py` 外禁止向上 import `yate.editor` /
   `yate.app`；**新增** `editor_components` 导入必须先在
-  `tests/test_architecture.py` 的 `UI_FROZEN_FILES` 白名单登记（键为 `yate/` 下
+  `tests/architecture/_support.py` 的 `UI_FROZEN_FILES` 白名单登记（键为 `yate/` 下
   相对路径；**先登记后 import**）。守卫
   `test_collaborators_keep_widget_coupling_frozen` 扫描 `yate/` 全部模块
   （`editor_components/` 自身除外）——未登记的 widget import 本身即违规。
@@ -259,14 +259,14 @@ flowchart TD
    守卫面覆盖 `yate/` 与 `tools/`（`tests/` 不设限）。
    - 函数级预算（2026-12-31 评审 P2-6）：模块级函数 / 类方法超过 **120 行**触发
      拆分评估（守卫 `test_functions_within_size_budget`）；确有单一职责长流程时
-     登记 `tests/test_architecture.py` 的 `FUNC_EXEMPT`（键 `路径::符号`，
+     登记 `tests/architecture/_support.py` 的 `FUNC_EXEMPT`（键 `路径::符号`，
      值 = 拆分评估结论：拆缝在哪、为何本次不拆），拆分或缩写后须删登记。
      2026-12-31 首轮已拆 `commands.py::register_commands`（536 行）与
      `actions.py::populate`（321 行）为按域注册器，R7 单表入口不变。
    - 拆分判定：多职责混合型**必拆**（判据：模块 docstring 无法用一句话概括，或文件含
      ≥2 个互不引用的职责块）；单一职责长文件可登记豁免。
    - 豁免名单（登记即合规；与守卫集合 `SIZE_EXEMPT_FILES`（登记表在
-     tests/test_architecture.py）双向互查，守卫 `test_editor_size_exemption_is_registered` 执法；
+     tests/architecture/_support.py）双向互查，守卫 `test_editor_size_exemption_is_registered` 执法；
      big-module-split 各波拆分完成后同步收缩。各文件只写一句豁免理由，
      复测流水与历史行数见 ledger §3）：
      - `keymaps/vim.py` —— 模态按键分派状态机 + operator/motion/text-object 编排（arch-review
@@ -283,11 +283,11 @@ flowchart TD
      - `commands.py` —— 内置 `:` 命令注册表单一职责（闭包 + `reg` 声明式数据，拆表会破坏 R7 钉死的单表形态）。
    - 负面清单：`logs.py` 明确不拆——crash/tracing/devtools 桥三服务内聚，
      模块 docstring 已论证共存理由。
-   - 行数唯一事实源：实测行数只登记在 `tests/test_architecture.py` 的
+   - 行数唯一事实源：实测行数只登记在 `tests/architecture/_support.py` 的
      `SIZE_EXEMPT_LINE_COUNTS`（守卫 `test_size_exemption_line_counts_match_source`
      逐项比对 `splitlines()`）；本节不再携带数字，改文件时只回填该表。
    - 增量预算（2026-12-18，IL3XKW M4；2026-12-31 评审 P2-5 改为可执行）：
-     每个豁免文件在 `tests/test_architecture.py` 的 `SIZE_EXEMPT_BUDGETS` 登记
+     每个豁免文件在 `tests/architecture/_support.py` 的 `SIZE_EXEMPT_BUDGETS` 登记
      授权上限（初始 = 基线实测 + 50 行；`editor.py` 恒等冻结）；实测行数超过
      上限即红（守卫 `test_size_exemption_growth_within_budget`）。上限只在同批
      附「拆分评估结论（拆缝在哪、为何本次不拆）」时才得手工上调，评审可见；
@@ -314,7 +314,7 @@ flowchart TD
    3. 在工厂内构造，注入具体协作者与回调（不得持有 App 句柄，
       守卫 `test_flow_modules_hold_no_app_handle`；注入参数超预算时按主题打包为
       frozen `*Ui` 记录，守卫 `test_flow_constructors_within_param_budget`）；
-   4. 如需 `editor_components` 导入，先登记 `tests/test_architecture.py` 的
+   4. 如需 `editor_components` 导入，先登记 `tests/architecture/_support.py` 的
       `UI_FROZEN_FILES` 并在 `UI_FROZEN_REPAYMENT` 同批写明偿还路径（R11）；
       同步 §一 L3 清单与本清单。
    （逐波接入记录见 ledger §5。）
@@ -380,7 +380,7 @@ flowchart TD
 
 ## 六、防回归
 
-守卫用例以 `tests/test_architecture.py` 为准（下表为条款索引，计数不设快照；
+守卫用例以 `tests/architecture/` 包为准（下表为条款索引，计数不设快照；
 前言复测流水、守卫描述叙事与计数史见 ledger §6）：
 
 | # | 用例 | 守卫项 |
@@ -434,7 +434,7 @@ flowchart TD
 | 47 | `test_lsp_navigation_keys_are_shared_and_identical` | LSP 导航键位漂移守卫（AST 断言两套表各自引用共享常量 `GOTO_DEF_KEY` / `FIND_REFS_KEY` / `GOTO_DEF_VSC_KEY` / `FIND_REFS_VSC_KEY` / `HOVER_POPUP_KEY` 且不写 `"gd"` / `"gr"` / `"<alt-g>"` / `"<alt-r>"` / `"<shift-k>"` 字面量；运行时断言对应键解析到 `goto_definition` / `find_references` / `show_hover_docs`） |
 | 48 | `test_quickfix_keys_are_shared_and_identical` | quickfix 键位漂移守卫（AST 断言两套表都引用 `QUICKFIX_NEXT_KEY` / `QUICKFIX_PREV_KEY` / `QUICKFIX_PANEL_KEY` 且不写 `"<alt-j>"` / `"<alt-k>"` / `"<alt-q>"` 字面量；运行时断言对应键解析到 `quickfix_next` / `quickfix_prev` / `quickfix_open`） |
 | 49 | `test_support_mouse_gate_after_forward_would_fail_the_guard` | support_mouse 闸门负向演练（对演练用的错误源码断言 AST 行号比较判红，证明 #27 守卫对「闸门排在转发之后」回归有判别力） |
-| 50 | `test_any_annotations_are_registered` | any-elimination：AST 扫 `yate/**/*.py` 注解位（参数 / 返回 / 变量注解 / `type` 别名值，含字符串前向引用）的 `Any`，每个命中必须落在 `ANY_REGISTRY`（键 `相对路径#符号/字段名`，值非空英文理由；**当前键集以 `tests/test_architecture.py` 的 `ANY_REGISTRY` 为准**），未登记即红 |
+| 50 | `test_any_annotations_are_registered` | any-elimination：AST 扫 `yate/**/*.py` 注解位（参数 / 返回 / 变量注解 / `type` 别名值，含字符串前向引用）的 `Any`，每个命中必须落在 `ANY_REGISTRY`（键 `相对路径#符号/字段名`，值非空英文理由；**当前键集以 `tests/architecture/_support.py` 的 `ANY_REGISTRY` 为准**），未登记即红 |
 | 51 | `test_any_registry_has_no_dead_entries` | any-elimination 反向守卫：`ANY_REGISTRY` 每个键仍能在源码找到活注解位，防"改完代码忘了删登记"的注释失真回归 |
 | 52 | `test_ui_frozen_files_carry_repayment_paths` | R11 限期偿还登记（`UI_FROZEN_REPAYMENT` 与 `UI_FROZEN_FILES` 键集双向镜像；每值非空、纯 ASCII、≥20 字符，防空串占位） |
 | 53 | `test_keyguard_helper_discriminates_one_sided_drift` | 键位守卫共享骨架负向演练（arch-audit plan-a：stub 键表树对单侧字面量、缺共享常量、动作漂移三类回归逐条判红，合规 stub 放行） |
@@ -446,7 +446,7 @@ flowchart TD
 | 59 | `test_key_dispatch_stops_after_handling` | R10 单次派发（arch-review P0-2：AST 取 `EditorView.on_key` 方法体，断言 `event.stop()` 与 `event.prevent_default()` 双调用在位，未消费键不得冒泡二次派发） |
 | 60 | `test_type_ignores_are_registered` | P1-5 抑制登记（AST/tokenize 扫 `yate/**` 全部 `# type: ignore[...]`，`(路径#错误码)` 二元组须落 `TYPE_IGNORE_REGISTRY`，未登记即红） |
 | 61 | `test_type_ignore_registry_has_no_dead_entries` | P1-5 反向守卫（`TYPE_IGNORE_REGISTRY` 每键仍能在源码找到活抑制位，防"改完代码忘删登记"） |
-| 62 | `test_layer_ranks_keys_appear_in_rule_text` | P1-2 漏登漂移（`_LAYER_RANKS` 每个键必须在本规则正文出现；终结"守卫登记、规则 0 提及"的单向漂移类，首个修复对象即 `session_snapshot.py` 补登） |
+| 62 | `test_layer_ranks_keys_appear_in_rule_text` | P1-2 漏登漂移（`LAYER_RANKS` 每个键必须在本规则正文出现；终结"守卫登记、规则 0 提及"的单向漂移类，首个修复对象即 `session_snapshot.py` 补登） |
 | 63 | `test_ts_and_dev_grammar_groups_match` | E5 依赖双份同步（解析 `pyproject.toml`，断言 `dev` 与 `ts` 两个 extras 的 tree-sitter 规格集合相等，替代 `keep in sync` 注释） |
 | 64 | `test_rule_guard_table_covers_collected_cases` | P1-1 表格互查（AST 收集本文件全部 `test_*` 名与本表行名双向相等、编号从 1 无缺口；新增守卫不补表行即红，终结"手抄计数漂移"类） |
 | 65 | `test_editorconfig_parser_is_l0_ui_free` | R4/R12（editorconfig.py 纯 L0 UI-free、零上层依赖） |

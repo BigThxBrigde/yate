@@ -62,7 +62,7 @@ tools: Glob, Grep, Read, Bash, Skill, TodoWrite
   - 依赖方向 R1-R15（如 `editor_components/*` 不得 import `yate.editor` / `yate.app`、
     禁止 `TYPE_CHECKING` / 新 `Protocol`、日志统一 tracing、组件自持主题）；
   - 新增功能自检清单（§五）逐项核对；
-  - 架构测试 `tests/test_architecture.py` 的守卫面——评审发现的架构问题，
+  - 架构测试 `tests/architecture/` 的守卫面——评审发现的架构问题，
     能写成守卫用例的建议补充用例。
 - `.trae/rules/python-coding-style.md` — Python 编码风格：
   - `from __future__ import annotations` 强制、pyright strict 零诊断、
@@ -78,7 +78,7 @@ tools: Glob, Grep, Read, Bash, Skill, TodoWrite
 ```powershell
 .venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/
 .venv\Scripts\python.exe -m pytest tests/ -q -n auto
-.venv\Scripts\python.exe -m pytest tests/test_architecture.py -q
+.venv\Scripts\python.exe -m pytest tests/architecture -q
 .venv\Scripts\python.exe -m pytest tests --cov=yate --cov-branch --cov-report=term-missing --cov-fail-under=75 -n auto
 .venv\Scripts\python.exe -m tools.smoke_test run --jobs 4
 ```
