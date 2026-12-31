@@ -200,8 +200,8 @@ def setup(api):
 
 Loading sources (combinable):
 
-- **Bundled**: every `*.py` in `yate/extensions/` auto-loads at startup (from
-  any working directory); disable stems in yaterc via
+- **Bundled**: every `*.py` and `*.lua` in `yate/extensions/` auto-loads at startup
+  (from any working directory); disable stems in yaterc via
   `disabled_extensions = ["python_lsp"]`
 - Drop into `./extensions/` or `~/.yate/extensions/` (auto-loaded at startup);
   a project-local `./extensions/` only auto-loads in a **trusted workspace** —
@@ -256,14 +256,18 @@ yate/
                  #   optional tree-sitter backend, per-filetype backend selection
   editor_components/   # Textual UI: editor, file tree, status bar, palette, terminal, themes
   editor_sprites/ # screensaver sprite pack: pixel frames, character roster, half-block rendering
+  flows/          # per-area operation flows driven by Editor: completion, prompt, document,
+                  #   window, extension, shell, overlay, which-key, LSP sync/navigation,
+                  #   mouse, hover, chunked, file-manager, macro, session, git, file-watch
   keymaps/        # vsc / vim keymap definitions and action dispatch
   keyproto/       # low-level key-chord model + byte codecs for the Windows input channel
   services/       # workspace traversal, shell, extension loading, font installation
-  extensions/     # bundled extension: python_lsp (built-in LSP) + *.py.example templates
-                  #   (example_ext and syntax templates for batch/ini/fsharp/git/diff;
-                  #   the .example suffix is never auto-loaded)
-  docs/           # bilingual docs: yaterc config, extension API, themes, LSP recipes,
-                  #   games, which-key (*.zh.md / *.en.md)
+  extensions/     # bundled extensions: python_lsp.py (built-in LSP) + the Lua game pack
+                  #   (games.lua, nethack/pacman/snake/tetris, lib/ engine, _yate API stubs)
+                  #   + *.py.example templates (example_ext, yatesh/lua, batch/ini/fsharp/
+                  #   git/diff syntax); the .example suffix is never auto-loaded
+  docs/           # bilingual docs (*.zh.md / *.en.md): yaterc, extensions, themes, LSP,
+                  #   games, which-key, editorconfig, file-manager, git
   resources/      # manual.zh.md / manual.en.md bilingual manual, build-generated
                   #   changelog.en.md / changelog.zh.md, *.tcss stylesheets,
                   #   fonts/, theme_examples/ (copy-to-activate theme templates)
@@ -273,29 +277,34 @@ yate/
   config.py       # yaterc configuration system
   app.py          # YateApp: the thin Textual shell (CSS, theme bridge, lifecycle, key forwarding)
   editor.py       # Editor: the running editor (session/services, widget tree, operations)
+  editor_compose.py   # assembly factories for the Editor widget tree (`compose_editor` entry)
+  editor_dispatch.py  # key and mouse dispatch routing (thin delegates on Editor)
   session.py      # EditorSession: open documents, active doc/buffer, search state
+  session_snapshot.py # pure data model + JSON codec for persisted session snapshots
   registries.py   # UI-free ActionRegistry / CommandRegistry leaf module
+  editorconfig.py # UI-free `.editorconfig` parser: INI subset, root chain, globs
   cli.py          # command-line entry point
   commands.py     # the built-in `:` command table
-  completion.py   # completion orchestration: debounce, LSP/buffer query, popup
   cmdline_completions.py  # Tab-completion candidates for the bottom prompt line (pure functions)
   diagnostics.py  # `yate --diag` environment & configuration report
+  dist_meta.py    # Requires-Dist parsing shared by runtime diagnostics and the build scripts
   logs.py         # crash reports + opt-in runtime tracing singletons
   paths.py        # single resource-location authority (source / wheel / PyInstaller frozen layouts)
-  *_flows.py      # per-area operation flows driven by Editor: document / extension /
-                  #   prompt / shell / window
+  yaterc.py       # yaterc loading: Python-based configuration files (vimrc style)
+  yaterc_options.py   # yaterc option extraction and validation (pure validators)
   yaterc.example  # configuration template
 tests/            # unit tests + Textual pilot end-to-end tests
-tools/            # maintenance tooling: changelog, release, smoke_test, pack (icon builder),
-                  #   screenshots (README gallery generator)
+tools/            # maintenance tooling: changelog, docs, mdlint, pack, release, screenshots,
+                  #   smoke_test, translate, yxp
 screenshots/      # generated feature screenshots + gallery: `python -m tools.screenshots`
 pack/             # PyInstaller specs (yate*.spec) + build scripts: pack.ps1 / pack.bat (Windows), pack.sh (Linux)
                   #   + yate.ico: the executable icon, built by `python -m tools.pack icon`
 ```
 
-Out-of-tree guides live in `yate/docs/` too: [games](yate/docs/games.en.md)
-([中文](yate/docs/games.zh.md)) and [which-key](yate/docs/which-key.en.md)
-([中文](yate/docs/which-key.zh.md)).
+Out-of-tree guides live in `yate/docs/` too: [editorconfig](yate/docs/editorconfig.en.md),
+[file manager](yate/docs/file-manager.en.md), [git](yate/docs/git.en.md),
+[games](yate/docs/games.en.md) and [which-key](yate/docs/which-key.en.md)
+(each paired with a `.zh.md` edition).
 
 ## Packaging
 

@@ -223,8 +223,8 @@ def setup(api):
 
 加载方式（可组合）：
 
-- **随包扩展**：`yate/extensions/` 中的 `*.py` 启动时自动加载（任何工作目录下）；
-  yaterc 中 `disabled_extensions = ["python_lsp"]` 可按文件名主干禁用
+- **随包扩展**：`yate/extensions/` 中的 `*.py` 与 `*.lua` 启动时自动加载（任何
+  工作目录下）；yaterc 中 `disabled_extensions = ["python_lsp"]` 可按文件名主干禁用
 - 放入 `./extensions/` 或 `~/.yate/extensions/`（启动自动加载）；项目内的
   `./extensions/` 只在**受信任工作区**中自动加载——先在该目录执行一次
   `:trust`，否则启动会跳过它并提示
@@ -273,14 +273,18 @@ yate/
                  #   可选 tree-sitter 后端、按文件类型选择后端
   editor_components/   # Textual 界面：编辑器、文件树、状态栏、命令面板、终端、主题
   editor_sprites/ # 屏保精灵包：像素帧、角色名册、半块渲染
+  flows/          # Editor 驱动的分领域操作流：补全、prompt、文档、窗口、扩展、shell、
+                  #   覆盖层、which-key、LSP 同步/导航、鼠标、hover、分块、文件管理器、
+                  #   宏、会话、git、文件监视
   keymaps/        # vsc / vim 键位定义与动作分发
   keyproto/       # 底层按键和弦模型与字节编解码（Windows 输入通道）
   services/       # workspace 遍历、shell、扩展加载、字体安装
-  extensions/     # 随包扩展：python_lsp（内置 LSP）+ *.py.example 模板
-                  #   （example_ext 与 batch/ini/fsharp/git/diff 语法模板，
-                  #   .example 后缀不会自动加载）
-  docs/           # 中英双语文档：yaterc 配置、扩展 API、主题、LSP 配置食谱、
-                  #   games、which-key（*.zh.md / *.en.md）
+  extensions/     # 随包扩展：python_lsp.py（内置 LSP）+ Lua 游戏包（games.lua、
+                  #   nethack/pacman/snake/tetris、lib/ 引擎、_yate API 声明）
+                  #   + *.py.example 模板（example_ext、yatesh/lua、batch/ini/fsharp/
+                  #   git/diff 语法）；.example 后缀不会自动加载
+  docs/           # 中英双语文档（*.zh.md / *.en.md）：yaterc、扩展、主题、LSP、
+                  #   游戏、which-key、editorconfig、文件管理器、git
   resources/      # manual.zh.md / manual.en.md 双语用户手册、构建期生成的
                   #   changelog.en.md / changelog.zh.md、*.tcss 样式表、
                   #   fonts/、theme_examples/（拷贝即用的主题模板）
@@ -290,29 +294,34 @@ yate/
   config.py       # yaterc 配置系统
   app.py          # YateApp：瘦外壳（CSS、主题桥、生命周期、按键转发）
   editor.py       # Editor：运行中的编辑器（会话/服务、控件树、各项操作）
+  editor_compose.py   # Editor 控件树的组装工厂（入口 `compose_editor`）
+  editor_dispatch.py  # 按键与鼠标分派路由（Editor 上的薄委托）
   session.py      # EditorSession：打开的文档、当前文档/缓冲区、搜索状态
+  session_snapshot.py # 会话持久化快照的纯数据模型 + JSON 编解码
   registries.py   # 与 UI 无关的 ActionRegistry / CommandRegistry 叶子模块
+  editorconfig.py # 与 UI 无关的 `.editorconfig` 解析：INI 子集、root 链、glob
   cli.py          # 命令行入口
   commands.py     # 内置 `:` 命令表
-  completion.py   # 补全编排：防抖、LSP/缓冲区查询、弹窗
   cmdline_completions.py  # 底部命令行的 Tab 补全候选（纯函数）
   diagnostics.py  # `yate --diag` 环境与配置诊断报告
+  dist_meta.py    # Requires-Dist 解析（运行期诊断与构建脚本共用）
   logs.py         # 崩溃报告 + 可选的运行时 trace 单例
   paths.py        # 统一资源定位（源码 / wheel / PyInstaller frozen 三种布局）
-  *_flows.py      # Editor 驱动的分领域操作流：document / extension /
-                  #   prompt / shell / window
+  yaterc.py       # yaterc 加载：Python 形式的配置文件（vimrc 风格）
+  yaterc_options.py   # yaterc 选项提取与校验（纯校验函数）
   yaterc.example  # 配置模板
 tests/            # 单元测试 + Textual pilot 端到端测试
-tools/            # 维护工具：changelog、release、smoke_test、pack（图标生成）、
-                  #   screenshots（README 画廊生成器）
+tools/            # 维护工具：changelog、docs、mdlint、pack、release、screenshots、
+                  #   smoke_test、translate、yxp
 screenshots/      # 生成的功能截图与画廊：`python -m tools.screenshots`
 pack/             # PyInstaller spec（yate*.spec）与打包脚本：pack.ps1 / pack.bat（Windows）、pack.sh（Linux）
                   #   + yate.ico：可执行程序图标，由 `python -m tools.pack icon` 生成
 ```
 
-站外指南同样存放在 `yate/docs/`：[games](yate/docs/games.zh.md)
-（[English](yate/docs/games.en.md)）与 [which-key](yate/docs/which-key.zh.md)
-（[English](yate/docs/which-key.en.md)）。
+站外指南同样存放在 `yate/docs/`：[editorconfig](yate/docs/editorconfig.zh.md)、
+[文件管理器](yate/docs/file-manager.zh.md)、[git](yate/docs/git.zh.md)、
+[games](yate/docs/games.zh.md) 与 [which-key](yate/docs/which-key.zh.md)
+（各配一份 `.en.md`）。
 
 ## 打包
 

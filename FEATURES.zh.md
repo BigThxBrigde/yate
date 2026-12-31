@@ -146,7 +146,8 @@
 
 - `F1` 键位帮助、`F8`/`:manual` 中英双语用户手册（会话内直接看）
 - `:changelog [en|zh]` 浏览变更日志；双语 README 与
-  [yate/docs/](yate/docs/)（yaterc/扩展/LSP/主题/which-key/games 六篇 × en/zh）
+  [yate/docs/](yate/docs/)（yaterc/扩展/LSP/主题/which-key/games/editorconfig/
+  文件管理器/git，各 × en/zh）
 - `YATE_TRACE` 运行日志与崩溃报告（`~/.yate/data/`）
 
 ## 17. CLI 完整选项
@@ -161,7 +162,7 @@
 - wheel 安装 + PyInstaller 独立可执行（Windows `pack.ps1`/`pack.bat`、Linux `pack.sh`，
   单目录/单文件两种形态，内置 tree-sitter 与 Lua 桥）
 - 维护工具链：`tools.smoke_test`（端到端冒烟 + 基线对比）、`tools.changelog`/`tools.release`
-  （自动 changelog 与发布）、`tools.pack wiki`（双语 Wiki 生成）+ 38 条架构守卫测试
+  （自动 changelog 与发布）、`tools.pack wiki`（双语 Wiki 生成）+ 架构守卫测试套件
 
 ## 附：README 未重点提及的功能
 

@@ -216,7 +216,7 @@ theme = "my-mocha"
 ```
 
 The `Theme` fields (defined in
-[yate/editor_components/theme.py](../editor_components/theme.py)) grouped by purpose:
+[yate/editor_components/theme/themes.py](../editor_components/theme/themes.py)) grouped by purpose:
 
 - **Backgrounds**: `bg` (editor), `panel` (tab bar/sidebar/status bar),
   `surface` (current line/inputs), `gutter_bg` (line-number gutter),

@@ -194,7 +194,7 @@ register_theme(replace(
 theme = "my-mocha"
 ```
 
-`Theme` 的字段（定义见 [yate/editor_components/theme.py](../editor_components/theme.py)）按用途分组：
+`Theme` 的字段（定义见 [yate/editor_components/theme/themes.py](../editor_components/theme/themes.py)）按用途分组：
 
 - **背景**：`bg`（编辑区）、`panel`（tab 栏/侧栏/状态栏）、`surface`
   （当前行/输入框）、`gutter_bg`（行号槽）、`border`（分隔线）

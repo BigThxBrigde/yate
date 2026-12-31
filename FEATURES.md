@@ -178,7 +178,7 @@ start see [README.md](README.md), and for the full usage guide see the
 - `F1` keymap help; `F8`/`:manual` opens the bilingual user manual in-session
 - `:changelog [en|zh]` browses the release history; bilingual README and
   [yate/docs/](yate/docs/) (yaterc / extensions / LSP / themes / which-key /
-  games, each × en/zh)
+  games / editorconfig / file-manager / git, each × en/zh)
 - `YATE_TRACE` runtime logging and crash reports (under `~/.yate/data/`)
 
 ## 17. Full CLI Options
@@ -196,8 +196,8 @@ start see [README.md](README.md), and for the full usage guide see the
   tree-sitter backend and the Lua bridge)
 - Maintenance toolchain: `tools.smoke_test` (end-to-end smoke tests with
   baseline comparison), `tools.changelog`/`tools.release` (automated changelog
-  and releases), `tools.pack wiki` (bilingual wiki generation) + 38
-  architecture-guard tests
+  and releases), `tools.pack wiki` (bilingual wiki generation) + the
+  architecture-guard test suite
 
 ## Appendix: Features Not Highlighted in the README
 
