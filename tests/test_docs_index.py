@@ -32,6 +32,7 @@ from tools.docs.index import (
 PROJECT = Path(__file__).resolve().parents[1]
 DOCUMENTS = PROJECT / ".trae" / "documents"
 RULES = PROJECT / ".trae" / "rules"
+ARCH_DOCS = PROJECT / "docs" / "architecture"
 
 #: doc-conventions.md cites the ``archive/`` directory that the 90-day
 #: archival convention will create on its first migration batch; until
@@ -71,6 +72,16 @@ def test_rules_documents_stay_within_the_known_dead_reference() -> None:
         )
         found |= {link.target for link in dead}
     assert found <= RULES_DEAD_ALLOWLIST
+
+
+def test_architecture_contract_has_no_dead_relative_links() -> None:
+    found: set[str] = set()
+    for path in sorted(ARCH_DOCS.glob("*.md")):
+        dead = find_dead_links(
+            path.read_text(encoding="utf-8"), ARCH_DOCS, PROJECT, path.name
+        )
+        found |= {link.target for link in dead}
+    assert found == set()
 
 
 def test_build_report_aggregates_the_real_corpus() -> None:

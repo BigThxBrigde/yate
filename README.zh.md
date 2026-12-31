@@ -310,6 +310,7 @@ yate/
   yaterc.py       # yaterc 加载：Python 形式的配置文件（vimrc 风格）
   yaterc_options.py   # yaterc 选项提取与校验（纯校验函数）
   yaterc.example  # 配置模板
+docs/             # 仓库级架构契约：docs/architecture/boundaries.md
 tests/            # 单元测试 + Textual pilot 端到端测试
 tools/            # 维护工具：changelog、docs、mdlint、pack、release、screenshots、
                   #   smoke_test、translate、yxp

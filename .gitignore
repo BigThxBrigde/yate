@@ -142,6 +142,7 @@ cython_debug/
 .vscode/*
 !.vscode/settings.json
 .idea/
+.qwen/
 # CodeBuddy workspace data (agents / teams / automations), machine-local
 # — except the master rules loader, which must survive in worktrees
 # (it forces loading the tracked .trae/rules/* as the rule source)

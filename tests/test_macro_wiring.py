@@ -26,7 +26,7 @@ from yate.flows.macro_flows import MacroFlows
 from yate.session import EditorSession
 
 PROJECT = Path(__file__).resolve().parent.parent
-RULES = PROJECT / ".trae" / "rules" / "architecture-boundaries.md"
+RULES = PROJECT / "docs" / "architecture" / "boundaries.md"
 LEDGER = PROJECT / ".trae" / "documents" / "arch-boundary-ledger.md"
 EDITOR_SRC = PROJECT / "yate" / "editor.py"
 COMPOSE_SRC = PROJECT / "yate" / "editor_compose.py"

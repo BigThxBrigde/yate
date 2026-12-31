@@ -58,7 +58,7 @@ tools: Glob, Grep, Read, Bash, Skill, TodoWrite
 
 评审 yate 项目代码时，必须先读取 `.trae/rules/` 下的规则文档并逐条对照：
 
-- `.trae/rules/architecture-boundaries.md` — 分层架构边界（权威来源）：
+- `docs/architecture/boundaries.md` — 分层架构边界（权威来源）：
   - 依赖方向 R1-R15（如 `editor_components/*` 不得 import `yate.editor` / `yate.app`、
     禁止 `TYPE_CHECKING` / 新 `Protocol`、日志统一 tracing、组件自持主题）；
   - 新增功能自检清单（§五）逐项核对；

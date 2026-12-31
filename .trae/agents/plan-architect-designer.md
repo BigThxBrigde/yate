@@ -27,7 +27,7 @@ tools: Glob, Grep, Read, Edit, Write, Bash
   - 方案必须含：目标与非目标、备选方案与否决理由、分步实施（每步含输入、
     改动文件清单、输出、可执行的验收命令）、风险清单与回滚路径；
   - 方案落盘到 `.trae/documents/<task>-plan.md`（相对路径）。
-- `.trae/rules/architecture-boundaries.md` — 分层架构边界：
+- `docs/architecture/boundaries.md` — 分层架构边界：
   - 设计必须满足依赖方向 R1-R15 与分层职责表；改动跨层时在方案中显式标注
     触碰了哪些边界条款及对应守卫测试（`tests/test_architecture.py`）；
   - 新增跨模块交互优先用规则 §四 的既定机制（具体对象注入 / 回调 / Textual messages），

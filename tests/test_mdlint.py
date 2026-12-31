@@ -285,7 +285,7 @@ def test_lang_for_path_zh_suffix() -> None:
 
 def test_lang_for_path_trae_dir() -> None:
     """Anything below a .trae directory maps to the zh profile."""
-    assert lang_for_path(".trae/rules/architecture-boundaries.md") == "zh"
+    assert lang_for_path(".trae/rules/python-coding-style.md") == "zh"
     assert lang_for_path("sub/dir/.trae/notes.md") == "zh"
 
 

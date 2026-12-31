@@ -293,6 +293,7 @@ yate/
   yaterc.py       # yaterc loading: Python-based configuration files (vimrc style)
   yaterc_options.py   # yaterc option extraction and validation (pure validators)
   yaterc.example  # configuration template
+docs/             # repository-level architecture contract: docs/architecture/boundaries.md
 tests/            # unit tests + Textual pilot end-to-end tests
 tools/            # maintenance tooling: changelog, docs, mdlint, pack, release, screenshots,
                   #   smoke_test, translate, yxp

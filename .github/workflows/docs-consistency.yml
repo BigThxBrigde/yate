@@ -29,10 +29,10 @@ name: yate-docs-consistency
 on:
   push:
     branches: [master]
-    paths: ['.trae/**', 'README.md', 'README.zh.md', 'yate/docs/**']
+    paths: ['.trae/**', 'docs/architecture/**', 'README.md', 'README.zh.md', 'yate/docs/**']
   pull_request:
     branches: [master]
-    paths: ['.trae/**', 'README.md', 'README.zh.md', 'yate/docs/**']
+    paths: ['.trae/**', 'docs/architecture/**', 'README.md', 'README.zh.md', 'yate/docs/**']
 
 # Least privilege: this workflow only checks out code and runs checks.
 permissions:

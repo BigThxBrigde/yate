@@ -42,6 +42,6 @@ coverage.)
   `USERPROFILE` / `HOME`) to a per-test temp dir so no test touches the real
   user `~/.yate`.
 - Architecture guards: `test_architecture.py`, backed by
-  `.trae/rules/architecture-boundaries.md` §六.
+  `docs/architecture/boundaries.md` §六.
 - Dependency-group drift guard (dev vs ts, review item A6):
   `test_dependency_groups.py`.

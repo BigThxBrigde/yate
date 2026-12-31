@@ -1,7 +1,7 @@
 """Architecture guards: the narrow-interface rules must not regress.
 
 These tests enforce the boundaries documented in
-``.trae/rules/architecture-boundaries.md`` (R1-R15) and
+``docs/architecture/boundaries.md`` (R1-R15) and
 ``.trae/documents/app-layering-refactoring-plans/overview.md`` (section 4,
 "dependency rules (hard)"):
 
@@ -122,7 +122,7 @@ import pytest
 
 PROJECT: Path = Path(__file__).resolve().parent.parent
 YATE: Path = PROJECT / "yate"
-RULES: Path = PROJECT / ".trae" / "rules" / "architecture-boundaries.md"
+RULES: Path = PROJECT / "docs" / "architecture" / "boundaries.md"
 
 _SELF: Path = Path(__file__).resolve()
 
@@ -464,7 +464,7 @@ BANNED_NAMES: set[str] = {"AppProtocol"}
 #: Single-file size threshold (A11, rules section 3.7): a ``yate/`` file
 #: beyond *MAX_SOURCE_LINES* lines must be split or registered in the
 #: exemption list below.  The list mirrors
-#: ``.trae/rules/architecture-boundaries.md`` section 3.7 -- the two are
+#: ``docs/architecture/boundaries.md`` section 3.7 -- the two are
 #: maintained in sync (each big-module-split wave shrinks both).
 MAX_SOURCE_LINES: int = 800
 
@@ -1565,12 +1565,15 @@ def test_rule_docs_cite_symbols_not_line_numbers() -> None:
     future ``file:NN`` from being reintroduced (arch-review P2-12).
     """
     offenders: list[str] = []
-    for path in sorted((PROJECT / ".trae" / "rules").glob("*.md")):
-        for lineno, line in enumerate(
-            path.read_text(encoding="utf-8").splitlines(), start=1
-        ):
-            if _RULE_LINE_ANCHOR_RE.search(line):
-                offenders.append(f"{path.name}:{lineno}")
+    for root in (PROJECT / ".trae" / "rules", PROJECT / "docs" / "architecture"):
+        for path in sorted(root.glob("*.md")):
+            for lineno, line in enumerate(
+                path.read_text(encoding="utf-8").splitlines(), start=1
+            ):
+                if _RULE_LINE_ANCHOR_RE.search(line):
+                    offenders.append(
+                        f"{path.relative_to(PROJECT).as_posix()}:{lineno}"
+                    )
     assert not offenders, offenders
 
 

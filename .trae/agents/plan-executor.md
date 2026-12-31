@@ -18,7 +18,7 @@ tools: Glob, Grep, Read, Edit, Write, Bash, TodoWrite
 - **文件独占**：只改计划文档 / 任务书中列名的文件，不碰其它任何文件；
   需要改产品源码之外的范围时停下上报，由主代理决定。
 - **改 yate 源码时对照 `.trae/rules/`**（读到哪个条款改到哪一步，不做计划外"顺手优化"）：
-  - `.trae/rules/architecture-boundaries.md` — 提交前逐项过 §五自检清单
+  - `docs/architecture/boundaries.md` — 提交前逐项过 §五自检清单
     （依赖方向、无新 Protocol / `TYPE_CHECKING` / `Any`、日志走 tracing、组件自持主题）；
   - `.trae/rules/python-coding-style.md` — `from __future__ import annotations`、
     完整类型注解、原生小写泛型 / `X | None`、禁止裸 `except:`、日志惰性 `%` 格式化。
