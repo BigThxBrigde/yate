@@ -20,20 +20,20 @@
 
 ---
 
-## 一、状态速览（2026-11-20 机械实测）
+## 一、状态速览
 
-实测口径与命令见文末「六、计数核验注记」；四态归类按各文档状态块正文的
-状态词（`已完成` 归入 `已实施`，图标 `📌` 归入 `已被取代`）：
+本节由 `python -m tools.docs.index --write` 生成；`--check` 在
+`docs-consistency.yml` 中逐项比对。四态归类按状态块正文的状态词
+（`已完成` 归入 `已实施`，图标 `📌` 归入 `已被取代`）；存量缺块文档
+按「随下次修改注入」补写，不做批量补写：
 
-- `.trae/documents/` 递归 `*.md` 共 **582** 篇
-- 含 `**实施状态**` 字面状态块的文件 **171** 篇
+- `.trae/documents/` 递归 `*.md` 共 **687** 篇
+- 含 `**实施状态**` 块的文件 **169** 篇（覆盖率 **24.6%**）
 - ✅ **已实施**：155 篇
 - 🟡 **部分实施**：4 篇
-- ❌ **未实施**：2 篇
+- ❌ **未实施**：3 篇
 - ↩️ **已被取代**：7 篇
-- 四态可归类合计 **168** 篇；其余 3 处字面量为本文件与
-  `doc-review-sweep-plan.md` 的格式示例围栏、`full-repo-sweep-issue-brief.md`
-  的行文引用，非状态块
+- 四态可归类合计 **169** 篇；其余 **0** 篇状态词无法归类
 
 ---
 
@@ -48,8 +48,9 @@
 - [`win-keybinding-protocol-plan.md`](win-keybinding-protocol-plan.md) —— `keyproto/` 已落地 5 模块；`kitty.py`、`negotiate.py`、`--key-protocol`、`tools/probe_keys.py` 未落地
 - [`wt-keybinding-fix-plan.md`](wt-keybinding-fix-plan.md) —— SP1–SP3 已执行；后续路线由 `keybinding-fix-wt-plans/keybinding-fix-wt-steps-plan-g.md` 承接
 
-### ❌ 未实施（2 篇）
+### ❌ 未实施（3 篇）
 
+- [`any-elimination-plan.md`](any-elimination-plan.md) —— 状态块自述「未开始」；索引按机械口径登记，产物完成情况以该文 §7 为准
 - [`dap-support-plan.md`](dap-support-plan.md) —— `yate/editor_dap*` 实测零文件；`extensions/python_dap.py`、`yate/docs/dap.*.md` 不存在；`config.py` 无 `debug_options`
 - [`highlight-comment-flicker-plan.md`](highlight-comment-flicker-plan.md) —— 无专属产物；前置 `typing-flicker-debounce-plan.md` 已实施但本篇未做
 
@@ -265,23 +266,21 @@
 
 ---
 
-## 六、计数核验注记（2026-11-20）
+## 六、计数核验注记
 
 - 本节以下的计数不是表格行数：表格是人工精选索引，计数是对目录全量的机械实测，
   因此两列数字可以合法地不同。
-- 实测命令（在仓库根执行）：
+- 实测与生成命令（在仓库根执行）：
 
   ```text
-  python -c "import pathlib; root=pathlib.Path('.trae/documents'); \
-  files=list(root.rglob('*.md')); \
-  status=[f for f in files if '**实施状态**' in f.read_text(encoding='utf-8', errors='replace')]; \
-  print(len(files), len(status))"
+  python -m tools.docs.index           # 报告：总数 / 状态块 / 覆盖率 / 死链
+  python -m tools.docs.index --write   # 重写 §一 的计数块
+  python -m tools.docs.index --check   # 校验 §一 与实测一致（CI 门禁）
   ```
 
-- 2026-11-21 实测结果：`*.md` 共 **582** 篇，含 `**实施状态**` 字面量 **171** 篇；
-  按状态词四态归类可归 **168** 篇（✅ 155 / 🟡 4 / ❌ 2 / ↩️ 7，`已完成` 归入
-  `已实施`、`📌` 归入 `已被取代`），其余 3 处字面量为格式示例围栏或行文引用。
-  D1 初填的 141 / 5 / 15 / 7 未把 `已完成` 归入已实施、也把本轮主计划与子计划总纲
-  记作部分/未实施；2026-11-21 收尾按文件实况重测并校正为上述数字。
+- 计数口径：`*.md` 全量递归；状态块按 §一 的块引用格式严格识别（围栏内不计），
+  四态归类取状态块正文最早出现的状态词；无法归类的计入「其余」。
+- 历史记录：2026-11-21 的粗口径实测（字面量包含格式示例）为 582 / 171；
+  2026-12-31 起 §一 改由 `--write` 生成、`--check` 校验，存量与增量同一口径。
 - 本轮（2026-11-20 full-repo-sweep）新增的本文件改动即出自子计划
   [`full-repo-sweep-plans/full-repo-sweep-doc-index-plan-h.md`](full-repo-sweep-plans/full-repo-sweep-doc-index-plan-h.md)。

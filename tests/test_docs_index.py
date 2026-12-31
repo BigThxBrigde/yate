@@ -22,6 +22,8 @@ from pathlib import Path
 
 from tools.docs.index import (
     build_report,
+    classify_status,
+    count_violations,
     find_dead_links,
     registered_documents,
     scan_documents,
@@ -82,6 +84,38 @@ def test_build_report_aggregates_the_real_corpus() -> None:
     # known-dead references; drop this assert once the registered
     # documents have been cleaned up and carry none.
     assert report.dead_links
+
+
+def test_overview_counts_match_the_corpus() -> None:
+    """overview.md's section 1 numbers equal the measured corpus (P1-4).
+
+    The numbers used to be hand-maintained and had drifted by 104 files
+    (582 vs 686) while the workflow ran the report in exit-0 mode, so the
+    drift could never fail anything.  ``--write`` now generates the block
+    and ``--check`` (also wired into docs-consistency.yml) asserts it; this
+    test pins the same comparison locally, with a one-file negative drill.
+    """
+    report = build_report(DOCUMENTS, PROJECT)
+    text = (DOCUMENTS / "overview.md").read_text(encoding="utf-8")
+    assert count_violations(text, report) == []
+    needle = f"共 **{report.total_files}** 篇"
+    assert needle in text
+    drifted = text.replace(needle, f"共 **{report.total_files + 1}** 篇", 1)
+    violations = count_violations(drifted, report)
+    assert any(item.startswith("total:") for item in violations), violations
+
+
+def test_status_classification_reads_the_earliest_marker() -> None:
+    """A status line is classified by its leading marker, not a keyword scan."""
+    assert (
+        classify_status(
+            "> **实施状态**：✅ 已实施 —— 原状态头「仅为计划，未实施」作废"
+        )
+        == "done"
+    )
+    assert classify_status("> **实施状态**：❌ 未实施 —— 待批准") == "pending"
+    assert classify_status("> **实施状态**：📌 已被取代 —— 见新计划") == "superseded"
+    assert classify_status("> **实施状态**：未开始。批准后执行") == "pending"
 
 
 def test_find_dead_links_resolution_rules(tmp_path: Path) -> None:

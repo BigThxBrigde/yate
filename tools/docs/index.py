@@ -31,14 +31,22 @@ Link resolution rules (deterministic, documented):
 
 The default mode prints the report only and always exits 0: the
 unregistered list and the coverage figures are displayed, never failed
-on.  ``--check`` asserts zero dead relative links across the registered
-documents (overview.md included), printing the offender list and
-exiting 1 when violated, 0 when clean.
+on.  ``--check`` asserts that overview.md's section 1 counts (total files,
+status-block count, coverage, four-state classes) equal the measured
+corpus, printing the offender list and exiting 1 when violated.
+``--check-links`` asserts zero dead relative links across the registered
+documents (overview.md included) -- kept as a separate local gate because
+the historical corpus still carries known dead links (arch-review C5 ruled
+them to be migrated on next touch, not mass-cleaned).  ``--write``
+regenerates the count section from the measurement, so the numbers have
+one generator and one checked copy.
 
 Usage::
 
-    python -m tools.docs.index            # full report, exit 0
-    python -m tools.docs.index --check    # registered dead-link gate
+    python -m tools.docs.index                # full report, exit 0
+    python -m tools.docs.index --check        # overview count gate
+    python -m tools.docs.index --check-links  # registered dead-link gate
+    python -m tools.docs.index --write        # regenerate overview section 1
 """
 
 from __future__ import annotations
@@ -59,6 +67,32 @@ REGISTRY_END = "## 四、"
 #: overview.md's documented status-block form: a blockquote line opening
 #: with the bold implementation-status marker.
 STATUS_BLOCK_RE = re.compile(r"^\s*>\s*\*\*实施状态\*\*：")
+
+#: Status classes parsed from a status-block line (earliest marker wins).
+#: The "completed" phrase folds into ``done`` and the pushpin icon into
+#: ``superseded``, matching overview.md's documented classification.
+STATUS_STATES: tuple[str, ...] = (
+    "done",
+    "partial",
+    "pending",
+    "superseded",
+    "unclassified",
+)
+
+#: overview.md section 1 heading (the generated count block).
+STATUS_SECTION_HEADING = "## 一、状态速览"
+
+#: Bullet patterns of the generated count block, in document order.
+_STATUS_COUNT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("total", re.compile(r"递归 `\*\.md` 共 \*\*(\d+)\*\* 篇")),
+    ("blocks", re.compile(r"含 `\*\*实施状态\*\*` 块的文件 \*\*(\d+)\*\* 篇")),
+    ("done", re.compile(r"✅ \*\*已实施\*\*：(\d+) 篇")),
+    ("partial", re.compile(r"🟡 \*\*部分实施\*\*：(\d+) 篇")),
+    ("pending", re.compile(r"❌ \*\*未实施\*\*：(\d+) 篇")),
+    ("superseded", re.compile(r"↩️ \*\*已被取代\*\*：(\d+) 篇")),
+    ("classified", re.compile(r"四态可归类合计 \*\*(\d+)\*\* 篇")),
+    ("unclassified", re.compile(r"其余 \*\*(\d+)\*\* 篇")),
+)
 
 #: Markdown inline links ``[text](target)``; angle-bracket targets are
 #: unwrapped and a parenthesised title suffix is ignored.
@@ -87,6 +121,31 @@ class DocFile:
     rel: str  # posix path relative to the corpus root
     lines: int  # splitlines() measure
     status_block: bool  # carries the documented header status block
+    status_state: str  # one of STATUS_STATES, empty without a block
+
+
+def classify_status(line: str) -> str:
+    """Classify one status-block line into one of :data:`STATUS_STATES`.
+
+    The earliest marker wins: a done document may quote an old "not
+    implemented" header in its rationale, so a fixed keyword order would
+    misread it.  A "not started" marker is the pending state; the pushpin
+    icon marks a superseded document regardless of other words.
+    """
+    body = line.split("：", 1)[1] if "：" in line else line
+    markers: tuple[tuple[str, tuple[str, ...]], ...] = (
+        ("superseded", ("已被取代", "\U0001F4CC")),
+        ("partial", ("部分实施",)),
+        ("pending", ("未实施", "未开始")),
+        ("done", ("已实施", "已完成", "\u2705")),
+    )
+    best: tuple[int, str] | None = None
+    for state, needles in markers:
+        for needle in needles:
+            index = body.find(needle)
+            if index >= 0 and (best is None or index < best[0]):
+                best = (index, state)
+    return best[1] if best is not None else "unclassified"
 
 
 @dataclass(frozen=True)
@@ -106,6 +165,7 @@ class CorpusReport:
     total_files: int
     total_lines: int
     status_blocks: int
+    status_counts: dict[str, int]  # one bucket per STATUS_STATES entry
     registered_count: int
     unregistered: tuple[str, ...]  # on disk but not in the registry
     stale: tuple[str, ...]  # in the registry but missing on disk
@@ -128,14 +188,17 @@ def scan_documents(root: Path) -> list[DocFile]:
     docs: list[DocFile] = []
     for path in sorted(root.rglob("*.md"), key=lambda p: p.relative_to(root).as_posix()):
         text = path.read_text(encoding="utf-8", errors="replace")
-        status = any(
-            STATUS_BLOCK_RE.match(line) for _, line in iter_lines_outside_fences(text)
-        )
+        state = ""
+        for _, line in iter_lines_outside_fences(text):
+            if STATUS_BLOCK_RE.match(line):
+                state = classify_status(line)
+                break
         docs.append(
             DocFile(
                 rel=path.relative_to(root).as_posix(),
                 lines=len(text.splitlines()),
-                status_block=status,
+                status_block=bool(state),
+                status_state=state,
             )
         )
     return docs
@@ -255,6 +318,10 @@ def build_report(documents_root: Path, repo_root: Path) -> CorpusReport:
         total_files=len(docs),
         total_lines=sum(doc.lines for doc in docs),
         status_blocks=sum(1 for doc in docs if doc.status_block),
+        status_counts={
+            state: sum(1 for doc in docs if doc.status_state == state)
+            for state in STATUS_STATES
+        },
         registered_count=len(registered),
         # overview.md is the registry carrier, not a registerable plan.
         unregistered=tuple(sorted(actual - registered - {overview_rel})),
@@ -275,6 +342,8 @@ def format_report(report: CorpusReport) -> str:
         f"markdown files: {report.total_files}",
         f"lines: {report.total_lines}",
         f"status blocks: {report.status_blocks}/{report.total_files} ({coverage:.1f}%)",
+        "status classes: "
+        + ", ".join(f"{state}={count}" for state, count in report.status_counts.items()),
         f"registered in overview.md: {report.registered_count}",
         f"unregistered documents: {len(report.unregistered)} (display only)",
         *[f"  - {rel}" for rel in report.unregistered],
@@ -290,6 +359,77 @@ def format_report(report: CorpusReport) -> str:
     return "\n".join(lines)
 
 
+def render_status_section(report: CorpusReport) -> str:
+    """Render overview.md's section 1 count block from *report*."""
+    coverage = (
+        100.0 * report.status_blocks / report.total_files if report.total_files else 0.0
+    )
+    counts = report.status_counts
+    classified = sum(
+        counts[state] for state in ("done", "partial", "pending", "superseded")
+    )
+    lines = [
+        STATUS_SECTION_HEADING,
+        "",
+        "本节由 `python -m tools.docs.index --write` 生成；`--check` 在",
+        "`docs-consistency.yml` 中逐项比对。四态归类按状态块正文的状态词",
+        "（`已完成` 归入 `已实施`，图标 `📌` 归入 `已被取代`）；存量缺块文档",
+        "按「随下次修改注入」补写，不做批量补写：",
+        "",
+        f"- `.trae/documents/` 递归 `*.md` 共 **{report.total_files}** 篇",
+        f"- 含 `**实施状态**` 块的文件 **{report.status_blocks}** 篇"
+        f"（覆盖率 **{coverage:.1f}%**）",
+        f"- ✅ **已实施**：{counts['done']} 篇",
+        f"- 🟡 **部分实施**：{counts['partial']} 篇",
+        f"- ❌ **未实施**：{counts['pending']} 篇",
+        f"- ↩️ **已被取代**：{counts['superseded']} 篇",
+        f"- 四态可归类合计 **{classified}** 篇；其余 "
+        f"**{counts['unclassified']}** 篇状态词无法归类",
+        "",
+    ]
+    return "\n".join(lines)
+
+
+def replace_status_section(text: str, report: CorpusReport) -> str:
+    """Replace overview.md's section 1 with the freshly rendered block."""
+    start = text.index(STATUS_SECTION_HEADING)
+    end = text.index("\n---", start)
+    return text[:start] + render_status_section(report) + "\n" + text[end + 1 :]
+
+
+def status_section_counts(text: str) -> dict[str, int]:
+    """Parse the generated count bullets out of an overview.md text."""
+    values: dict[str, int] = {}
+    for key, pattern in _STATUS_COUNT_PATTERNS:
+        match = pattern.search(text)
+        if match is not None:
+            values[key] = int(match.group(1))
+    return values
+
+
+def count_violations(text: str, report: CorpusReport) -> list[str]:
+    """Return every section-1 count that disagrees with the measurement."""
+    counts = report.status_counts
+    expected = {
+        "total": report.total_files,
+        "blocks": report.status_blocks,
+        "done": counts["done"],
+        "partial": counts["partial"],
+        "pending": counts["pending"],
+        "superseded": counts["superseded"],
+        "classified": sum(
+            counts[state] for state in ("done", "partial", "pending", "superseded")
+        ),
+        "unclassified": counts["unclassified"],
+    }
+    actual = status_section_counts(text)
+    return [
+        f"{key}: overview {actual.get(key)} != measured {value}"
+        for key, value in expected.items()
+        if actual.get(key) != value
+    ]
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Build the argument parser for ``python -m tools.docs.index``."""
     parser = argparse.ArgumentParser(
@@ -303,15 +443,39 @@ def build_parser() -> argparse.ArgumentParser:
         "--check",
         action="store_true",
         help=(
+            "assert that overview.md's section 1 counts match the corpus; "
+            "exit 1 with the drift list when violated"
+        ),
+    )
+    parser.add_argument(
+        "--check-links",
+        action="store_true",
+        help=(
             "assert zero dead relative links in the registered documents; "
             "exit 1 with the offender list when violated"
         ),
     )
+    parser.add_argument(
+        "--write",
+        action="store_true",
+        help="regenerate overview.md's section 1 count block from the scan",
+    )
     return parser
 
 
-def _print_check(report: CorpusReport) -> int:
+def _print_check(report: CorpusReport, counts: list[str]) -> int:
     """Print the ``--check`` verdict and return the process exit code."""
+    if not counts:
+        print("overview.md section 1 counts match the corpus")
+        return 0
+    print("overview.md section 1 count drift:")
+    for item in counts:
+        print(f"  {item}")
+    return 1
+
+
+def _print_link_check(report: CorpusReport) -> int:
+    """Print the ``--check-links`` verdict and return the process exit code."""
     if not report.dead_links:
         print(
             "registered documents carry no dead relative links "
@@ -325,12 +489,24 @@ def _print_check(report: CorpusReport) -> int:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Run the report or the ``--check`` gate; return the exit code."""
+    """Run the report, the count/link gates or ``--write``; return the code."""
     args = build_parser().parse_args(argv)
     repo_root = Path(__file__).resolve().parents[2]
-    report = build_report(repo_root / DOCUMENTS_DIR, repo_root)
+    documents_root = repo_root / DOCUMENTS_DIR
+    report = build_report(documents_root, repo_root)
+    overview_path = documents_root / "overview.md"
+    if args.write:
+        text = overview_path.read_text(encoding="utf-8")
+        overview_path.write_text(
+            replace_status_section(text, report), encoding="utf-8"
+        )
+        print(f"rewrote {DOCUMENTS_DIR.as_posix()}/overview.md section 1")
+        return 0
     if args.check:
-        return _print_check(report)
+        text = overview_path.read_text(encoding="utf-8")
+        return _print_check(report, count_violations(text, report))
+    if args.check_links:
+        return _print_link_check(report)
     print(format_report(report))
     return 0
 
