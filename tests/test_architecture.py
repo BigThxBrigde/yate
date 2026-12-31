@@ -206,10 +206,60 @@ UI_FREE_FILES: tuple[str, ...] = (
     "editorconfig.py",
 )
 
-#: L3 collaborator modules that do drive a few widget types by design: they
-#: still may not depend upward, and their ``editor_components`` coupling is frozen
-#: here, so a new widget import fails until it is justified (R11).
+#: L3/L4 collaborator modules that do drive widget types by design: they
+#: still may not depend upward, and their ``editor_components`` coupling is
+#: frozen here, so a new widget import fails until it is justified (R11).
+#: The surface is every module OUTSIDE the widget package itself (review
+#: P1-3: it used to be ``flows/`` only, leaving the two largest consumers --
+#: ``editor.py`` + ``editor_compose.py``, 28 imports -- entirely unguarded).
 UI_FROZEN_FILES: dict[str, set[str]] = {
+    "app.py": {
+        "yate.editor_components.screensaver",
+        "yate.editor_components.theme",
+    },
+    "cli.py": {
+        "yate.editor_components.manual",
+        "yate.editor_components.theme",
+    },
+    "diagnostics.py": {
+        "yate.editor_components.theme",
+    },
+    "editor.py": {
+        "yate.editor_components.canvas_screen",
+        "yate.editor_components.chrome",
+        "yate.editor_components.commandline",
+        "yate.editor_components.completion",
+        "yate.editor_components.explorer",
+        "yate.editor_components.hover_popup",
+        "yate.editor_components.panes",
+        "yate.editor_components.quickfix_panel",
+        "yate.editor_components.statusbar",
+        "yate.editor_components.terminal",
+        "yate.editor_components.theme",
+        "yate.editor_components.view",
+        "yate.editor_components.welcome",
+        "yate.editor_components.whichkey",
+        "yate.editor_components.worker_spawn",
+    },
+    "editor_compose.py": {
+        "yate.editor_components.chrome",
+        "yate.editor_components.commandline",
+        "yate.editor_components.completion",
+        "yate.editor_components.explorer",
+        "yate.editor_components.hover_popup",
+        "yate.editor_components.lsp_chooser",
+        "yate.editor_components.modals",
+        "yate.editor_components.panes",
+        "yate.editor_components.quickfix_panel",
+        "yate.editor_components.statusbar",
+        "yate.editor_components.terminal",
+        "yate.editor_components.whichkey",
+        "yate.editor_components.worker_spawn",
+    },
+    "editor_dispatch.py": {
+        "yate.editor_components.terminal",
+        "yate.editor_components.view",
+    },
     "flows/window_flows.py": {
         "yate.editor_components.commandline",
         "yate.editor_components.panes",
@@ -264,6 +314,36 @@ UI_FROZEN_FILES: dict[str, set[str]] = {
 #: sets both ways; a decoupled module leaves BOTH lists at once (precedent:
 #: ``git_flows.py`` / ``file_watch_flows.py`` never entered either list).
 UI_FROZEN_REPAYMENT: dict[str, str] = {
+    "app.py": (
+        "L4 shell lifecycle: theme preload and the screensaver mount are "
+        "shell-owned hooks (R13); repayment is 'by design, none' and is "
+        "reviewed per wave -- the shell must not grow more widget imports"
+    ),
+    "cli.py": (
+        "startup bootstrap opens the manual screen and preloads themes "
+        "before the app exists; repay by injecting both as L4 bootstrap "
+        "callables in a follow-up wave"
+    ),
+    "diagnostics.py": (
+        "read-only theme state in the --diag report; repay by carrying a "
+        "theme snapshot inside DiagnosticsInput so the report stops "
+        "importing the widget package"
+    ),
+    "editor.py": (
+        "L3 assembly root constructs and wires the widget tree; these are "
+        "construction-time handles by design (R9 id ownership); reduce "
+        "only, no growth"
+    ),
+    "editor_compose.py": (
+        "assembly factories construct the widget tree (factory-time "
+        "constructors); repayment would need a view-factory layer, "
+        "rejected with the thin-delegate verdict; reduce only"
+    ),
+    "editor_dispatch.py": (
+        "dispatch routes key and mouse events into the terminal and view "
+        "widgets; repay by moving the hit-test and terminal-toggle verbs "
+        "behind injected callables in a follow-up wave"
+    ),
     "flows/window_flows.py": (
         "repay with plan-h-style verb seams (follow-up wave, not yet "
         "scheduled): PaneManager/PromptBar appear only as "
@@ -962,38 +1042,76 @@ def test_ts_backend_never_imports_regex_backend() -> None:
     assert not violations, violations
 
 
+def _widget_imports(path: Path) -> set[str]:
+    """Every ``yate.editor_components`` module *path* imports, aliases expanded.
+
+    ``from yate.editor_components import theme`` names the submodule in the
+    alias, not in ``node.module``, so the plain ``_yate_imports`` reader
+    would report the bare package and hide which widget module is coupled.
+    """
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    out: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module is not None:
+            if node.module == "yate.editor_components":
+                out.update(
+                    f"yate.editor_components.{alias.name}" for alias in node.names
+                )
+            elif node.module.startswith("yate.editor_components."):
+                out.add(node.module)
+        elif isinstance(node, ast.Import):
+            out.update(
+                alias.name
+                for alias in node.names
+                if alias.name.startswith("yate.editor_components")
+            )
+    return out
+
+
 def test_collaborators_keep_widget_coupling_frozen() -> None:
-    """The ``flows/`` keys registered in ``UI_FROZEN_FILES`` are
-    editor-level collaborators: each may drive its known widgets but never
-    depend upward, and a new ``editor_components`` import must be added there
-    first (R11).  The scan covers every ``yate/flows/*.py`` module, not just
-    the registered keys (review G1): an unregistered flows file importing
-    ``editor_components`` is itself the violation.  The assertion is
-    bidirectional: each registered submodule must still have a live import
-    in the flow source, so a stale entry (module renamed or import repaid)
-    cannot linger."""
+    """Every module outside the widget package freezes its coupling (R11).
+
+    The scan covers all of ``yate/`` except ``editor_components/`` itself:
+    each ``editor_components`` import must be registered for that file, and
+    each registered key must still have a live import (bidirectional, so a
+    repaid module cannot linger).  ``flows/`` was the only scanned surface
+    before the 2026-12-31 review; the two largest consumers (``editor.py``
+    and ``editor_compose.py``, 28 imports together) now need an explicit
+    registration too.  Registered L3 keys must also never import
+    ``yate.editor`` / ``yate.app``; the L4 keys (``app.py`` / ``cli.py``)
+    legitimately import the editor.
+    """
     for name, allowed in UI_FROZEN_FILES.items():
-        live = set(_yate_imports(YATE / name))
+        live = _widget_imports(YATE / name)
         stale = allowed - live
         assert not stale, (
             f"stale registered module without a live import in {name}: "
             f"{sorted(stale)}"
         )
-    for path in sorted((YATE / "flows").glob("*.py")):
-        name = path.relative_to(YATE).as_posix()
-        allowed = UI_FROZEN_FILES.get(name, set())
-        for module in _yate_imports(path):
-            assert not _imports_upward(module), (path, module)
-            if module.startswith("yate.editor_components"):
-                assert module in allowed, (path, module)
-    for name, allowed in UI_FROZEN_FILES.items():
-        if name.startswith("flows/"):
+    for path in _yate_files():
+        rel = path.relative_to(YATE).as_posix()
+        if rel.startswith("editor_components/"):
+            continue
+        coupled = _widget_imports(path)
+        allowed = UI_FROZEN_FILES.get(rel, set())
+        unregistered = coupled - allowed
+        assert not unregistered, (rel, sorted(unregistered))
+    # The L4 shell and the L3 assembly trio legitimately import yate.editor
+    # (shell ownership / R6's same-layer runtime cycle); the remaining keys
+    # are L3 collaborators that must never look upward.
+    same_layer: set[str] = {
+        "app.py",
+        "cli.py",
+        "editor.py",
+        "editor_compose.py",
+        "editor_dispatch.py",
+    }
+    for name in UI_FROZEN_FILES:
+        if name in same_layer:
             continue
         path = YATE / name
         for module in _yate_imports(path):
             assert not _imports_upward(module), (path, module)
-            if module.startswith("yate.editor_components"):
-                assert module in allowed, (path, module)
 
 
 def test_ui_frozen_files_carry_repayment_paths() -> None:

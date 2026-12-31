@@ -138,13 +138,15 @@ flowchart TD
   复杂度写进了架构——需要互引类型的模块（如 `editor.py` ⇄ `editor_compose.py`）只能
   运行时互相 import，形成模块级循环。这是**有意为之的后果**，不是意外；打断它需要
   先解冻 R6，不在常规波次权限内。
-- **R11 — 冻结 UI 耦合 + 限期偿还**：L3 流程模块（`flows/` 子包，名单见 §一）
-  **允许** import `editor_components`（存量耦合，冻结）；禁止向上 import
-  `yate.editor` / `yate.app`；**新增** `editor_components` 导入必须先在
+- **R11 — 冻结 UI 耦合 + 限期偿还**：L3/L4 协作者模块（`flows/` 子包 +
+  `editor.py` / `editor_compose.py` / `editor_dispatch.py` / `diagnostics.py` /
+  `app.py` / `cli.py`，名单见 §一）**允许** import `editor_components`（存量耦合，
+  冻结）；除 L4 的 `app.py` / `cli.py` 外禁止向上 import `yate.editor` /
+  `yate.app`；**新增** `editor_components` 导入必须先在
   `tests/test_architecture.py` 的 `UI_FROZEN_FILES` 白名单登记（键为 `yate/` 下
-  相对路径，带 `flows/` 前缀；**先登记后 import**）。守卫
-  `test_collaborators_keep_widget_coupling_frozen` 扫描全部 `yate/flows/*.py`——
-  未登记的 flow import `editor_components` 本身即违规。
+  相对路径；**先登记后 import**）。守卫
+  `test_collaborators_keep_widget_coupling_frozen` 扫描 `yate/` 全部模块
+  （`editor_components/` 自身除外）——未登记的 widget import 本身即违规。
   **限期偿还（2026-12-18，IL3XKW M3）**：登记不是永久权利——`UI_FROZEN_FILES`
   每个键必须同批在 `UI_FROZEN_REPAYMENT` 写明偿还路径（守卫
   `test_ui_frozen_files_carry_repayment_paths` 双向镜像执法）；已解耦
@@ -369,7 +371,7 @@ flowchart TD
 | 6 | `test_editor_components_does_not_import_upward` | R3 |
 | 7 | `test_app_features_package_is_gone` | R3 |
 | 8 | `test_keymaps_services_and_models_stay_ui_free` | R4 |
-| 9 | `test_collaborators_keep_widget_coupling_frozen` | R11 |
+| 9 | `test_collaborators_keep_widget_coupling_frozen` | R11（全仓 widget 耦合冻结：`editor_components/` 包外任一未登记 import 即红，登记键双向镜像） |
 | 10 | `test_editor_does_not_import_action_tables` | R5 |
 | 11 | `test_shell_loads_the_builtin_tables` | R7 |
 | 12 | `test_no_banned_identifier_names` | 命名守卫 |
