@@ -42,7 +42,7 @@ scene: python_coding
 | 私有成员 | 单下划线前缀 `_` | `_logger`、`_extract_options()` |
 | 强私有 | 双下划线前缀 `__`（仅限 name mangling 必需场景） | `__dict__`（语言内置） |
 | 类型变量 | `CamelCase` | `T = TypeVar("T")`（遗留；3.12 起由 PEP 695 语法隐式声明，见 §3.5） |
-| 异常 | `PascalCase` + `Error`/`Exception` 后缀 | `LspConnectionError`（`editor_lsp/client.py:76`） |
+| 异常 | `PascalCase` + `Error`/`Exception` 后缀 | `LspConnectionError`（`editor_lsp/client.py::LspConnectionError`） |
 
 **开放 API 命名（issue IKKS4C）**：开放 API 的公共成员禁止下划线前缀，私有实现
 必须带下划线。开放 API 指以下三个面的并集（任一命中即视为开放 API）：

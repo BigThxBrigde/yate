@@ -1146,6 +1146,111 @@ def test_layer_ranks_keys_appear_in_rule_text() -> None:
     assert missing == [], f"layer-rank keys absent from architecture-boundaries.md: {missing}"
 
 
+#: README heading and entry pattern for the ``yate/`` project-layout block.
+#: The block lists ``yate/`` first and its children indented by two spaces;
+#: repository-level siblings (``tests/`` / ``tools/`` ...) are unindented.
+_README_ENTRY_RE: re.Pattern[str] = re.compile(r"^  ([A-Za-z_][\w]*)(\.py|/)\s+#")
+
+
+def _readme_layout_entries(text: str, heading: str) -> tuple[set[str], set[str]]:
+    """Return the ``(module_files, package_dirs)`` entries under ``yate/``."""
+    start = text.index(heading)
+    fence = text.index("```", start)
+    body = text[fence + 3 : text.index("```", fence + 3)]
+    files: set[str] = set()
+    dirs: set[str] = set()
+    for line in body.splitlines():
+        match = _README_ENTRY_RE.match(line)
+        if match is None:
+            continue
+        target = files if match.group(2) == ".py" else dirs
+        target.add(match.group(1) + match.group(2))
+    return files, dirs
+
+
+def _readme_layout_violations(text: str, heading: str) -> list[str]:
+    """Return missing/extra ``yate/`` layout entries for one README block."""
+    files, dirs = _readme_layout_entries(text, heading)
+    actual_files = {
+        path.name for path in YATE.iterdir() if path.is_file() and path.suffix == ".py"
+    }
+    actual_dirs = {
+        path.name + "/"
+        for path in YATE.iterdir()
+        if path.is_dir() and path.name != "__pycache__"
+    }
+    missing = sorted((actual_files - files) | (actual_dirs - dirs))
+    extra = sorted((files - actual_files) | (dirs - actual_dirs))
+    violations: list[str] = []
+    if missing:
+        violations.append(f"{heading}: unlisted yate entries: {missing}")
+    if extra:
+        violations.append(f"{heading}: listed entries missing on disk: {extra}")
+    return violations
+
+
+def test_readme_structure_matches_the_tree() -> None:
+    """The README project-layout block mirrors the real ``yate/`` tree (P1-2).
+
+    The block is the repository's only structural guide, and it had drifted
+    for several waves: it still named the deleted ``completion.py``, used a
+    ``*_flows.py`` glob that never described the ``flows/`` package, and
+    omitted seven real root modules (3,002 lines).  This guard compares the
+    two directions -- every listed ``yate/*.py`` / top-level package must
+    exist, and every real root module / package must be listed -- for both
+    language editions, then asserts the two editions list the same entries.
+    A synthetic block proves the check bites on a ghost module.
+    """
+    readmes = (
+        (PROJECT / "README.md", "## Project layout"),
+        (PROJECT / "README.zh.md", "## 项目结构"),
+    )
+    for path, heading in readmes:
+        violations = _readme_layout_violations(
+            path.read_text(encoding="utf-8"), heading
+        )
+        assert not violations, violations
+    parsed = [
+        _readme_layout_entries(path.read_text(encoding="utf-8"), heading)
+        for path, heading in readmes
+    ]
+    assert parsed[0] == parsed[1], "README.md and README.zh.md layout entries diverge"
+
+    synthetic = (
+        "## Project layout\n\n```\nyate/\n"
+        "  ghost_module.py  # does not exist\n"
+        "```\n"
+    )
+    violations = _readme_layout_violations(synthetic, "## Project layout")
+    assert any("ghost_module.py" in item for item in violations), violations
+
+
+#: Rules cite symbols, never moving line numbers (arch-review P2-12): a bare
+#: ``path.py:NN`` anchor rots silently on any code move -- the single anchor
+#: in ``python-coding-style.md`` already pointed at the wrong line.  The
+#: corpus carries zero anchors; a new one must be rewritten to a symbol name.
+_RULE_LINE_ANCHOR_RE: re.Pattern[str] = re.compile(r"\b[\w/]+\.py:\d+")
+
+
+def test_rule_docs_cite_symbols_not_line_numbers() -> None:
+    """Rule documents use ``path.py::Symbol`` references, not ``path.py:NN``.
+
+    Line-number anchors are hand-copied coordinates with no guard able to
+    keep them attached to the symbol they claim; the one live example in
+    ``python-coding-style.md`` had drifted 28 lines.  Rewriting to a symbol
+    name makes the reference survive code movement, and this guard keeps a
+    future ``file:NN`` from being reintroduced (arch-review P2-12).
+    """
+    offenders: list[str] = []
+    for path in sorted((PROJECT / ".trae" / "rules").glob("*.md")):
+        for lineno, line in enumerate(
+            path.read_text(encoding="utf-8").splitlines(), start=1
+        ):
+            if _RULE_LINE_ANCHOR_RE.search(line):
+                offenders.append(f"{path.name}:{lineno}")
+    assert not offenders, offenders
+
+
 def test_rule_guard_table_covers_collected_cases() -> None:
     """The rule-text guard table and the live tests stay in lockstep (P1-1).
 

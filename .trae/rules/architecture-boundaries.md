@@ -426,6 +426,8 @@ flowchart TD
 | 63 | `test_ts_and_dev_grammar_groups_match` | E5 依赖双份同步（解析 `pyproject.toml`，断言 `dev` 与 `ts` 两个 extras 的 tree-sitter 规格集合相等，替代 `keep in sync` 注释） |
 | 64 | `test_rule_guard_table_covers_collected_cases` | P1-1 表格互查（AST 收集本文件全部 `test_*` 名与本表行名双向相等、编号从 1 无缺口；新增守卫不补表行即红，终结"手抄计数漂移"类） |
 | 65 | `test_editorconfig_parser_is_l0_ui_free` | R4/R12（editorconfig.py 纯 L0 UI-free、零上层依赖） |
+| 66 | `test_readme_structure_matches_the_tree` | P1-2 README 结构段 ↔ 真实树双向比对（列出的 `yate/*.py` / 顶层包必须存在，真实根模块与顶层包必须被列出；双语两份条目集一致；含"幽灵模块"负向演练） |
+| 67 | `test_rule_docs_cite_symbols_not_line_numbers` | P2-12 规范正文禁裸行号锚点（`.trae/rules/*.md` 不得出现 `path.py:NN`，一律改引 `path.py::Symbol`；防"手抄坐标"漂移类回潮） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 
