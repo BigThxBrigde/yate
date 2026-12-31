@@ -1,8 +1,11 @@
 # architecture-review-fixes-plan
 
+> **实施状态**：✅ 已实施 —— 2026-12-31 在 `feature/fix-architecture-review-fixes`
+> 完成全部 14 项；收尾门禁与复核记录见
+> [2026-12-31-architecture-review-fixes-closure.md](../reviews/2026-12-31-architecture-review-fixes-closure.md)
+
 - 日期：2026-12-31
 - 来源评审：[2026-12-31-architecture-review.md](../reviews/2026-12-31-architecture-review.md)（基线 `master` @ `15af93a5`，v0.2.20）
-- 实施状态：🟡 执行中 —— 2026-12-31 用户批准全量范围后在 `feature/fix-architecture-review-fixes` 执行
 - 执行基线：`master` @ `0915e2dd`（来源评审基线 `15af93a5` 之后的文档批次，工作区干净）；
   worktree `../yate-architecture-review-fixes` + 独立 `.venv`
 - 范围裁决（2026-12-31 用户批准）：**全部 14 项**；F-4 走①全仓扩登记；
@@ -73,7 +76,7 @@
 - **wave-c（改动面最大，末位）**：F-6（先拆两函数）→ F-13 → F-12
 
 每波收尾门禁：`python -m pyright`、`python -m pytest tests -q -n auto`、
-`python -m pytest tests/test_architecture.py -q`、覆盖率与冒烟按 `misc-rules §二` 的收尾门禁执行。
+`python -m pytest tests/architecture -q`、覆盖率与冒烟按 `misc-rules §二` 的收尾门禁执行。
 
 ## 五、验收对照
 
@@ -87,3 +90,29 @@
 | P2-12 | 规范正文不再出现裸 `file:NN` 锚点，或锚点由守卫校验 |
 | P1-4 | `overview.md` 计数与 `rglob("*.md")` 实测相等且 CI 会因不等而红 |
 | P2-11 | README-only 提交能触发至少一条包含 README 断言的守卫 |
+
+## 六、实施结果与偏离（2026-12-31 收尾实测）
+
+- 状态：14 项全部闭环；逐条证据、复核发现与门禁流水见
+  [2026-12-31-architecture-review-fixes-closure.md](../reviews/2026-12-31-architecture-review-fixes-closure.md)。
+- 偏离登记（`plan-before-execute.md` §二.4）：
+  1. **F-5 预算实现**：计划写"比对上一版 `SIZE_EXEMPT_LINE_COUNTS`"，实际落为静态
+     授权上限 `SIZE_EXEMPT_BUDGETS`（基线 +50，`editor.py` 恒等冻结）。理由：
+     在 worktree / CI 下解析 `git show HEAD:` 的旧表脆弱（浅克隆、未提交工作区都会
+     误判）；静态上限的变更在同一 diff 中可见，等价于"拆分评估结论"的评审闸门。
+  2. **F-6 登记面**：阈值按计划固定为 120 行；拆分两大函数后，其余 21 个 >120 行的
+     存量函数一并登记 `FUNC_EXEMPT`（计划只点名两个，但守卫会对全部超线函数判红），
+     每条附拆分评估结论。
+  3. **F-12 重组形态**：选择"按被测包分组"（而非统一改名）：
+     `tests/{app,architecture,core,flows,keys,lsp,services,syntax,term,tools,widgets}/`，
+     并把 3,350 行守卫按 R 条款拆为 6 个文件 + `_support.py`；测试文件名继续表达
+     行为而非逐模块同名。收尾复核另发现发布工具仍指向旧路径，已修复并新增
+     `test_tool_test_path_literals_exist` 守卫。
+- 收尾门禁（本机 worktree，独立 `.venv`）：`python -m pyright` 0 errors；
+  `pytest tests --cov=yate --cov-branch -n auto` 4681 passed / 10 skipped、
+  覆盖率 92.90%（阈值 75）；`pytest tests/architecture -q` 73 passed；
+  `python -m tools.docs.index --check` 计数一致；冒烟 129/129 场景、
+  1579/1579 检查通过。
+- 残余风险：`tests/widgets/test_hex_view.py` 在 `-n auto` 下曾出现一次执行器回收
+  超时，单进程与整批重跑均通过，未在 master 侧复现对照（复核记录登记为 SUSPECT，
+  非本波引入）。
