@@ -228,6 +228,7 @@
 | 157 | [`toggle-comment-plan.md`](toggle-comment-plan.md) | ✅ 已实施（核对 2026-11-20） |
 | 158 | [`which-key-auto-trigger-plan.md`](which-key-auto-trigger-plan.md) | ✅ 已实施（核对 2026-11-20） |
 | 159 | [`full-repo-sweep-review-fixes-plan.md`](full-repo-sweep-review-fixes-plan.md) | ✅ 已实施（门禁回归修复，2026-11-20） |
+| 160 | [`architecture-review-fixes-plan.md`](architecture-review-fixes-plan.md) | ❌ 未实施（2026-12-31 与来源评审 [`2026-12-31-architecture-review.md`](../reviews/2026-12-31-architecture-review.md) 同批落盘；来源评审只登记发现，排期在本计划） |
 
 ---
 
