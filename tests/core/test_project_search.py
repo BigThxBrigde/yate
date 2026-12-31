@@ -1,6 +1,6 @@
 """Headless tests for the project-wide search primitives (plan-a).
 
-Run with:  python -m pytest tests/test_project_search.py -v
+Run with:  python -m pytest tests/core/test_project_search.py -v
 """
 
 from __future__ import annotations

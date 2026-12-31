@@ -282,7 +282,7 @@ def _table_to_char(bounds: list[int], byte_col: int) -> int:
 #: It is a *total* order over every SYNTAX_KINDS key, so no pair can end up
 #: undecided: two same-span captures of equal rank would fall back to dict
 #: order, which is exactly the non-determinism this table removes.
-#: ``tests/test_ts_backend.py`` guards both properties.  Semantics from the top:
+#: ``tests/syntax/test_ts_backend.py`` guards both properties.  Semantics from the top:
 #: a call beats a plain name, a declared/element name beats the property
 #: catch-all (``css.scm``'s ``(class_name) @type`` inside a pseudo-class
 #: selector), a property key beats its bare string, and literals/comments --

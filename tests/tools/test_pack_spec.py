@@ -393,7 +393,7 @@ def test_lua_packages_when_pinned_match_the_pyproject_lua_extra() -> None:
     ``[lua]`` is the only installable source of lupa: a package present on
     one side only is either uninstallable or invisible to a frozen build --
     the same three-way agreement the ts side enforces in
-    ``tests/test_ts_backend.py::test_builtin_packs_match_packaging_manifests``.
+    ``tests/syntax/test_ts_backend.py::test_builtin_packs_match_packaging_manifests``.
     """
     pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     extras = cast("dict[str, list[str]]", pyproject["project"]["optional-dependencies"])

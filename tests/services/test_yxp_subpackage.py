@@ -24,13 +24,13 @@ from pathlib import Path
 #: surface, of which this patch surface is the exhaustive inventory.
 PATCH_SURFACE: frozenset[str] = frozenset({
     # write targets (patched on the facade namespace)
-    "write_record",            # tests/test_yxp.py L366, L385
-    "read_package",            # tests/test_yxp.py L392; tests/test_tools_yxp.py L225
-    "os",                      # tests/test_yxp.py L419 patches yxp.os.replace
-    "MAX_MEMBER_BYTES",        # tests/test_yxp.py L627, L646
-    "default_extensions_dir",  # tests/test_yxp.py L897/L913/L927/L955; tools L373
-    "uninstall_package",       # tests/test_cli.py L657 string patch
-    # read references in tests/test_yxp.py
+    "write_record",            # tests/services/test_yxp.py L366, L385
+    "read_package",            # tests/services/test_yxp.py L392; tests/tools/test_tools_yxp.py L225
+    "os",                      # tests/services/test_yxp.py L419 patches yxp.os.replace
+    "MAX_MEMBER_BYTES",        # tests/services/test_yxp.py L627, L646
+    "default_extensions_dir",  # tests/services/test_yxp.py L897/L913/L927/L955; tools L373
+    "uninstall_package",       # tests/services/test_cli.py L657 string patch
+    # read references in tests/services/test_yxp.py
     "_read_member",            # L656
     "_rollback_files",         # L700
     "_restore_stale_files",    # L726
@@ -47,7 +47,7 @@ PATCH_SURFACE: frozenset[str] = frozenset({
     "format_uninstall_report",
     "format_package_list",
     # public names referenced by yate/commands.py, yate/cli.py,
-    # tools/yxp/cli.py, tests/test_cli.py
+    # tools/yxp/cli.py, tests/services/test_cli.py
     "MANIFEST_NAME",
     "CHECKSUM_NAME",
     "NAME_RE",
@@ -112,7 +112,7 @@ def test_yxp_facade_all_names_resolve() -> None:
 
 def test_yxp_submodule_loggers_use_frozen_name() -> None:
     """Every submodule logs under "yate.services.yxp", not ``__name__``:
-    tests/test_yxp.py asserts caplog records on that frozen logger name."""
+    tests/services/test_yxp.py asserts caplog records on that frozen logger name."""
     import yate.services.yxp.install as install_mod
     import yate.services.yxp.manifest as manifest_mod
     import yate.services.yxp.records as records_mod

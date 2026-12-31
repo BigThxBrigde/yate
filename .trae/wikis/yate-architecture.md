@@ -133,9 +133,9 @@ flowchart TB
   构造时创建 `Editor` 并执行 `populate(self.editor.actions, self.editor)` /
   `register_commands(self.editor.commands, self.editor)` 灌入内置表
   （R7 规则：表模块导入 editor，editor 不得反向导入它们）。
-- **架构守护**：`tests/test_architecture.py` 在测试层强制约束上述分层
+- **架构守护**：`tests/architecture/` 在测试层强制约束上述分层
   （R1–R14 + 命名/T1/T2 + 回调别名/绝对导入/文件体量等守卫；用例数随守卫面
-  增长，以 `python -m pytest tests/test_architecture.py -q` 实测为准。
+  增长，以 `python -m pytest tests/architecture/ -q` 实测为准。
   R14 守护扩展机件只居
   `services/extensions/` 子包、插件只从门面导入）。
 
@@ -303,7 +303,7 @@ sequenceDiagram
   以 `python -m pytest tests/ --collect-only -q` 实测为准），
   含 `test_architecture.py`（架构守卫：R1–R14 + 命名/T1/T2 +
   回调别名/绝对导入/文件体量等约束，用例数以
-  `python -m pytest tests/test_architecture.py -q` 实测为准）；
+  `python -m pytest tests/architecture/ -q` 实测为准）；
   另有主题断言（如 `test_theme_palettes.py`）与扩展系统专项
   （事件枢纽、状态段、Lua 运行时、回滚作用域等）。
 - **`tools/`**：独立 CLI 工具集——`changelog/`（git + Gitee 生成双语

@@ -132,7 +132,7 @@ QUERIES_DIR: Path = Path(__file__).parent / "queries"
 # foreground color, matching the regex backend's visual density.
 #
 # Bundled queries may only use names registered here -- an unregistered name is
-# silently dropped by the backend, so ``tests/test_ts_backend.py`` guards the
+# silently dropped by the backend, so ``tests/syntax/test_ts_backend.py`` guards the
 # invariant statically.  These entries are the reserved vocabulary rather than
 # dead weight: extension-supplied grammars follow upstream tree-sitter
 # conventions and reach for names no bundled query happens to use.

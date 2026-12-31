@@ -1,7 +1,7 @@
 """Pilot tests for the generic LSP chooser screen (plan c, wave 2).
 
 Drives the real screen through a minimal host App (the empty-screen
-palette pattern from ``tests/test_marks_palette.py``): rows render with
+palette pattern from ``tests/widgets/test_marks_palette.py``): rows render with
 label, detail and ``file:line`` location, enter hands the selected row
 to the ``on_pick`` callback and dismisses, up/down wrap and stop the
 event (R10), empty rows paint a placeholder and ignore enter, and the

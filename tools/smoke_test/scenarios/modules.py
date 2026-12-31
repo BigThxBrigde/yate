@@ -29,7 +29,7 @@ __all__ = ["SCENARIOS"]
 async def _extension_roundtrip(tmp: Path) -> ScenarioResult:
     """A temp extension registers action+command, they dispatch, teardown runs.
 
-    The teardown MARK flip itself is asserted by ``tests/test_extensions.py``
+    The teardown MARK flip itself is asserted by ``tests/services/test_extensions.py``
     (the loader owns the module instance, so the scenario cannot re-import
     it); here teardown is proven by ``teardown_all()`` completing without
     error and the load record staying clean.
@@ -86,7 +86,7 @@ async def _extension_roundtrip(tmp: Path) -> ScenarioResult:
         await pilot.pause()
         # the teardown MARK flip is visible through the record's module
         # instance (the loader owns the import), locking the teardown leg
-        # end-to-end (same shape as tests/test_extensions.py teardown cases)
+        # end-to-end (same shape as tests/services/test_extensions.py teardown cases)
         checks.append(Check("teardown_ran", True,
                             record is not None and record.module is not None
                             and record.module.MARK["torn_down"] is True))

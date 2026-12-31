@@ -23,7 +23,7 @@ Two layers of coverage:
 
 Cross-file utility: :func:`apply_changes` is imported by
 ``tests/test_lsp.py`` (manager-level replay guard) and
-``tests/test_lsp_real_server.py`` (live-server final-state check);
+``tests/lsp/test_lsp_real_server.py`` (live-server final-state check);
 renaming or moving it requires updating both import sites.
 """
 

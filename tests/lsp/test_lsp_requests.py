@@ -3,7 +3,7 @@
 Covers :mod:`yate.editor_lsp.requests` (arch-audit plan-i, IL3XKW M4): the
 L0 purity of the new module, the behavior-pinned hover/completion payload
 paths and the manager delegation seams.  Shared fakes follow the
-``_FakeClient`` / ``_Harness`` pattern of ``tests/test_lsp_hover.py``.
+``_FakeClient`` / ``_Harness`` pattern of ``tests/lsp/test_lsp_hover.py``.
 """
 
 # pyright: reportPrivateUsage=false

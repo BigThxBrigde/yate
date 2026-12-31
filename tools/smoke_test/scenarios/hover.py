@@ -42,7 +42,7 @@ __all__ = ["SCENARIOS"]
 _HOVER_KEY: str = "f7"
 
 #: Text column offset of the editor gutter in the headless layout
-#: (same geometry assumption as ``tests/test_app_mouse.py``).
+#: (same geometry assumption as ``tests/widgets/test_app_mouse.py``).
 _GUTTER: int = 6
 
 

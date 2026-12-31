@@ -3,7 +3,7 @@
 Every case runs against the plan-a fake runner (no real git subprocess) and
 a spawn recorder that captures worker callables without running them, so
 no Textual app is mounted in the unit cases; the App-level lifecycle case
-follows the tests/test_app_idle.py ``asyncio.run`` precedent and rides the
+follows the tests/app/test_app_idle.py ``asyncio.run`` precedent and rides the
 degraded variant from plan-d section 4 (timer armed on mount, stopped on
 unmount -- the GitService runner is not injectable through the pilot
 construction, so the visual chrome path stays with the manual smoke test).

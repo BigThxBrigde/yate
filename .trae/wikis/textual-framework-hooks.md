@@ -42,7 +42,7 @@ Textual `App` 的内置方法，基类默认实现返回 `{}`。框架在构建�
 
 ### 相关约束
 
-`tests/test_theme_palettes.py::test_bridge_exact_mapping_for_every_builtin`
+`tests/widgets/test_theme_palettes.py::test_bridge_exact_mapping_for_every_builtin`
 断言桥接主题的变量表中不含 `doc-hit-background`（着色责任归手册屏自绘）。
 若未来恢复在 CSS 中引用 `$doc-hit-*`，需同步评估本 override 的兜底值。
 
@@ -141,8 +141,8 @@ Key / Mouse 记录。
 / 预览 worker 落笔处），且对 screen 自身与目标 widget 分别检查——列表窗格可能
 先于 screen 本体摘除。取证：`yate/editor_components/file_manager/screen.py`
 （`_wire_mount` docstring 与 `_restore_index` 注释）、
-`tests/test_app_file_manager.py`（pop 后 `is_mounted` 仍 `True` 而 `is_attached`
-翻 `False` 的分叉断言）、`tests/test_git_file_manager.py`（两态 monkeypatch
+`tests/keys/test_app_file_manager.py`（pop 后 `is_mounted` 仍 `True` 而 `is_attached`
+翻 `False` 的分叉断言）、`tests/widgets/test_git_file_manager.py`（两态 monkeypatch
 演练）。
 
 ### 拆解窗口的 `run_worker` 闸门
@@ -158,7 +158,7 @@ Key / Mouse 记录。
 - widget 级裸 `self.run_worker(...)` 直连 Textual 基类实现，**不经闸门**——
   同样的 teardown 窗口竞态对它们不设防。
 
-治理：`tests/test_architecture.py::test_worker_spawns_go_through_the_gated_spawn`
+治理：`tests/architecture/::test_worker_spawns_go_through_the_gated_spawn`
 以登记表双向比对冻结存量裸调用点（新点禁止；存量逐波收敛到注入动词后从登记表
 移除）。存量规模以该守卫的登记表为准，本文不写会漂移的计数。
 

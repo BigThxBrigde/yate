@@ -59,7 +59,7 @@ def _extension_api() -> ExtensionAPI:
     """An :class:`ExtensionAPI` over a minimal context (templates only set up)."""
     # MagicMock stands in for the collaborators a template never touches; R2/R6
     # forbid a narrow Protocol or a type-only import block, so a cast is the
-    # only compliant seam (the shape tests/test_highlight.py already uses).
+    # only compliant seam (the shape tests/syntax/test_highlight.py already uses).
     mock = cast(Any, MagicMock())
     ctx = ExtensionContext(
         session=mock,

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import ast
+from pathlib import Path
 
 from tests.architecture._support import (
     APP_IMPORTERS_ALLOWED,
@@ -41,6 +41,7 @@ from tests.architecture._support import (
     yate_imports,
 )
 
+
 def test_no_relative_imports() -> None:
     """Packages import absolutely: ``from .X`` / ``from ..X`` is banned
     everywhere (issue IKKS4C, python-coding-style 1.3) -- intra-package
@@ -55,12 +56,14 @@ def test_no_relative_imports() -> None:
                 offenders.append((rel, node.lineno))
     assert not offenders, offenders
 
+
 def test_only_cli_imports_app() -> None:
     """``YateApp`` is the composition root; lower layers never import it (R1)."""
     for path in yate_files():
         if path.name == "app.py" or path.name in APP_IMPORTERS_ALLOWED:
             continue
         assert "yate.app" not in yate_imports(path), path
+
 
 def test_editor_components_does_not_import_upward() -> None:
     """Widgets take concrete collaborators or callbacks: ``editor_components/*``
@@ -71,6 +74,7 @@ def test_editor_components_does_not_import_upward() -> None:
         for module in yate_imports(path):
             assert not imports_upward(module), (path, module)
 
+
 def test_app_features_package_is_gone() -> None:
     """The thin-delegate ``app_features`` layer stays deleted (R3 / R7).
 
@@ -80,6 +84,7 @@ def test_app_features_package_is_gone() -> None:
     regressions.
     """
     assert not (YATE / "app_features").exists()
+
 
 def test_keymaps_services_and_models_stay_ui_free() -> None:
     """``keymaps`` / ``services`` / ``keyproto`` / ``session.py`` /
@@ -100,6 +105,7 @@ def test_keymaps_services_and_models_stay_ui_free() -> None:
     for path in targets:
         for module in yate_imports(path):
             assert not module.startswith("yate.editor_components"), (path, module)
+
 
 def test_no_unregistered_upward_imports() -> None:
     """Every upward import edge is registered in the rule text (2026-10-17).
@@ -131,6 +137,7 @@ def test_no_unregistered_upward_imports() -> None:
         "section 1 / R14, then extend UPWARD_EDGES_FROZEN"
     )
 
+
 def test_ts_backend_never_imports_regex_backend() -> None:
     """The language registry lives in the package-top ``langdefs`` module:
     ``regex_backend`` and ``ts_backend`` depend on it in parallel, so
@@ -161,6 +168,7 @@ def test_ts_backend_never_imports_regex_backend() -> None:
                         violations.append((path, node.lineno))
     assert not violations, violations
 
+
 def test_editor_does_not_import_action_tables() -> None:
     """``actions.py`` / ``commands.py`` import the editor, so ``editor.py``
     must not import them back -- that would close an import cycle (R5)."""
@@ -170,6 +178,7 @@ def test_editor_does_not_import_action_tables() -> None:
             module == banned or module.startswith(banned + ".")
             for banned in EDITOR_FORBIDDEN_IMPORTS
         ), (path, module)
+
 
 def test_shell_loads_the_builtin_tables() -> None:
     """Only the shell loads the built-in tables into the editor (R7).
@@ -188,6 +197,7 @@ def test_shell_loads_the_builtin_tables() -> None:
     )
     assert importers == ["app.py"], importers
 
+
 def test_no_banned_identifier_names() -> None:
     """No protocol-ish / thin-delegate naming: ``*Feature``, ``*Host``,
     ``*Ops``, ``*Delegate`` and ``AppProtocol`` are banned (naming guard,
@@ -199,6 +209,7 @@ def test_no_banned_identifier_names() -> None:
             if name.endswith(BANNED_SUFFIXES):
                 assert name in BANNED_SUFFIX_WHITELIST, (path, name)
 
+
 def test_pane_model_lives_in_l1_session() -> None:
     """The pane tree model is L1 state, not a widget-package type layer:
     ``session.py`` owns it; ``editor_components`` imports it, never re-exports it."""
@@ -208,6 +219,7 @@ def test_pane_model_lives_in_l1_session() -> None:
     assert not (YATE / "editor_components" / "pane_types.py").exists()
     panes = (YATE / "editor_components" / "panes.py").read_text(encoding="utf-8")
     assert "backward compatibility" not in panes
+
 
 def test_app_annotations_are_precise() -> None:
     """``App[Any]`` / ``App[object]`` are banned across ``yate/``.
@@ -219,6 +231,7 @@ def test_app_annotations_are_precise() -> None:
     for path in yate_files():
         lines = imprecise_app_annotations(path)
         assert lines == [], (path, lines)
+
 
 def test_screen_annotations_are_precise() -> None:
     """``Screen[object]`` / ``Screen[Any]`` are banned across ``yate/``.
@@ -232,6 +245,7 @@ def test_screen_annotations_are_precise() -> None:
     for path in yate_files():
         lines = imprecise_screen_annotations(path)
         assert lines == [], (path, lines)
+
 
 def test_flow_modules_hold_no_app_handle() -> None:
     """Top-level modules other than ``editor.py`` never hold the App handle.
@@ -248,6 +262,7 @@ def test_flow_modules_hold_no_app_handle() -> None:
             continue
         lines = self_app_accesses(path)
         assert lines == [], (path, lines)
+
 
 def test_worker_spawns_go_through_the_gated_spawn() -> None:
     """Every ``run_worker`` call site is registered (arch-review P0-1).
@@ -274,6 +289,7 @@ def test_worker_spawns_go_through_the_gated_spawn() -> None:
         f"new={ {k: v for k, v in found.items() if WORKER_SPAWN_LEGACY_SITES.get(k) != v} } "
         f"dead={sorted(set(WORKER_SPAWN_LEGACY_SITES) - set(found))}"
     )
+
 
 def test_flow_constructors_within_param_budget() -> None:
     """Every ``flows/`` constructor stays within the M1 parameter budget.
@@ -318,6 +334,7 @@ def test_flow_constructors_within_param_budget() -> None:
                 offenders.append(f"{path.name}::{node.name} = {count}")
     assert offenders == [], offenders
 
+
 def test_assembly_order_matches_steps() -> None:
     """``compose_editor`` call order equals the ``ASSEMBLY_STEPS`` sequence.
 
@@ -347,6 +364,7 @@ def test_assembly_order_matches_steps() -> None:
     names = [step.name for step in compose.ASSEMBLY_STEPS]
     assert len(names) == len(set(names)), names
 
+
 def test_editor_lsp_package_root_is_light() -> None:
     """The ``editor_lsp`` package root never pulls in the manager (A1).
 
@@ -358,6 +376,7 @@ def test_editor_lsp_package_root_is_light() -> None:
     imports = module_imports(YATE / "editor_lsp" / "__init__.py")
     offenders = [name for name in imports if name.startswith("yate.editor_lsp.manager")]
     assert offenders == [], sorted(imports)
+
 
 def test_leaf_package_reexports_carry_exception_note() -> None:
     """Every re-exporting package documents the rule 3.5 exception (A1).
@@ -375,6 +394,7 @@ def test_leaf_package_reexports_carry_exception_note() -> None:
             continue
         assert "architecture-boundaries" in text, name
 
+
 def test_support_mouse_gate_lives_in_app_on_event() -> None:
     """``support_mouse = false`` drops mouse events in ``YateApp.on_event``
     before ``super().on_event`` forwards them (issue IKJRFK): the gate
@@ -382,6 +402,7 @@ def test_support_mouse_gate_lives_in_app_on_event() -> None:
     source = (YATE / "app.py").read_text(encoding="utf-8")
     gate, forward = mouse_gate_and_forward_lines(source)
     assert gate < forward
+
 
 def test_support_mouse_gate_after_forward_would_fail_the_guard() -> None:
     """Negative drill: a gate placed after the forward is detected as red.
@@ -391,6 +412,7 @@ def test_support_mouse_gate_after_forward_would_fail_the_guard() -> None:
     exact scenario."""
     gate, forward = mouse_gate_and_forward_lines(DRILLED_ON_EVENT_SOURCE)
     assert not (gate < forward)
+
 
 def test_extension_machinery_hides_behind_facade() -> None:
     """Extension machinery lives in ``services/extensions/`` and yate code
@@ -412,6 +434,7 @@ def test_extension_machinery_hides_behind_facade() -> None:
                 for target in EXTENSION_SUBMODULES
             ), (key, module)
 
+
 def test_extension_facade_exports_the_frozen_plugin_names() -> None:
     """The plugin-facing facade surface stays the frozen 14-name list (R14):
     the manual and every ``*.py.example`` import exactly these names from
@@ -421,6 +444,7 @@ def test_extension_facade_exports_the_frozen_plugin_names() -> None:
     assert tuple(facade.__all__) == EXTENSION_FACADE_NAMES
     for name in EXTENSION_FACADE_NAMES:
         assert getattr(facade, name, None) is not None, name
+
 
 def test_editorconfig_parser_is_l0_ui_free() -> None:
     """``editorconfig.py`` stays a pure L0 UI-free leaf (R4 / R12).

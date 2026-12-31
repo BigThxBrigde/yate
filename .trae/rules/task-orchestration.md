@@ -107,7 +107,7 @@ scene: task_orchestration
    ```powershell
    .venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/
    .venv\Scripts\python.exe -m pytest tests/ -q -n auto
-   .venv\Scripts\python.exe -m pytest tests/test_architecture.py -q
+   .venv\Scripts\python.exe -m pytest tests/architecture/ -q
    .venv\Scripts\python.exe -m pytest tests/ --cov=yate --cov-branch -n auto
    .venv\Scripts\python.exe -m tools.smoke_test run --jobs 4
    ```

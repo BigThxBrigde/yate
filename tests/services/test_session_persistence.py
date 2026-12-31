@@ -53,7 +53,7 @@ class _LogCapture(logging.Handler):
 
     The ``yate`` root logger never propagates (``propagate = False``, see
     ``yate/logs.py``), so pytest's caplog cannot see child-logger records;
-    attach this instead (the pattern ``tests/test_diagnostics.py`` uses).
+    attach this instead (the pattern ``tests/app/test_diagnostics.py`` uses).
     """
 
     def __init__(self) -> None:

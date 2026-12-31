@@ -53,7 +53,7 @@ How it works
 ------------
 
 The harness drives ``YateApp`` under ``pilot.run_test()`` exactly like
-``tests/test_app_textual.py``; it never touches a real terminal.  Every
+``tests/widgets/test_app_textual.py``; it never touches a real terminal.  Every
 scenario presses real keys and asserts on *app state* (buffer lines, cursor,
 ``doc.modified``, pane tree, ...), never on rendered text.
 

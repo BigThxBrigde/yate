@@ -204,7 +204,7 @@ target. Non-negotiable highlights (any violation is `[BLOCKER]` by definition):
 
 ### D11 Tests & Verification
 - Touched behavior has tests; guard-worthy violations become
-  `tests/test_architecture.py` cases, validated by a negative drill
+  `tests/architecture/` cases, validated by a negative drill
   (revert the fix, watch the guard fail, restore)
 - No real-sleep assertions: monkeypatch the window constant or poll with
   `wait_until`; `caplog` tests must set the `yate` logger `propagate=True`
@@ -287,7 +287,7 @@ For directory / repo audits (precedent:
 ```powershell
 .venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/
 .venv\Scripts\python.exe -m pytest tests/ -q -n auto
-.venv\Scripts\python.exe -m pytest tests/test_architecture.py -q
+.venv\Scripts\python.exe -m pytest tests/architecture/ -q
 .venv\Scripts\python.exe -m pytest tests/ --cov=yate --cov-branch -n auto
 .venv\Scripts\python.exe -m tools.smoke_test run --jobs 4
 .venv\Scripts\python.exe -m tools.changelog check
@@ -371,7 +371,7 @@ formal round (pre-merge review, audit round, or user-requested registration).
 
 ## Step 9: Registered Exemptions — Check Before Flagging
 
-These live in `tests/test_architecture.py` and the rule texts; a hit inside a
+These live in `tests/architecture/` and the rule texts; a hit inside a
 registered set is compliant (not a finding), a new hit outside them is a
 finding. Either way the report carries an **exemption ledger**: every
 candidate absorbed by a registered set is listed with its `file:line` and

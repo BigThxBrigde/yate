@@ -1,6 +1,6 @@
 """Regression tests for the wiki translator's temp-file write failure (m15).
 
-``tests/test_tools_translate.py`` owns the general translator coverage; this
+``tests/tools/test_tools_translate.py`` owns the general translator coverage; this
 module pins review finding m15 only: writing the stdin spill file to the
 temporary directory that can fail with ``OSError`` must be reported with the
 ``wiki-translate:`` prefix (exit 1) instead of a bare traceback -- the

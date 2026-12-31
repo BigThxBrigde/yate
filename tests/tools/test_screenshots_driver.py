@@ -9,7 +9,7 @@ screenshot tool indefinitely.
 
 # embed_icon_font's subprocess boundary and _run_one's post-processing
 # timing are the contracts under test (module-private seams, same convention
-# tests/test_screenshots_tool.py uses).
+# tests/tools/test_screenshots_tool.py uses).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

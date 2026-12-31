@@ -3,7 +3,7 @@
 Five scenarios exercise the navigation verbs without a real language
 server (the harness never starts one); a fake READY client is injected
 through ``register_server`` + ``set_client_factory`` exactly like
-``tests/test_hover_integration.py`` does:
+``tests/lsp/test_hover_integration.py`` does:
 
 * ``lsp_navigation_gd_jumps_across_files_in_both_keymaps`` -- a two-file
   project (``mathutil.py`` defines ``greet``, ``app.py`` imports and calls

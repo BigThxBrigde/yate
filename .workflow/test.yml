@@ -11,7 +11,7 @@
 # Compatibility:
 #   Gitee Go's shared runners are Linux-only; the suite itself is
 #   cross-platform -- Windows-specific assertions skip automatically (see the
-#   sys.platform guards in tests/test_terminal.py), winreg imports are
+#   sys.platform guards in tests/widgets/test_terminal.py), winreg imports are
 #   deferred inside functions, Textual pilot end-to-end tests run headless,
 #   and the real-LSP subprocess cases spawn a sleep stub via sys.executable
 #   instead of requiring a pylsp executable.

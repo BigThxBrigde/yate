@@ -504,7 +504,7 @@ python -m tools.release 0.3.0 --no-push # do everything except push
 
 The version must be strictly greater than the current `__version__` and the
 working tree must be clean for the two version files (`yate/__init__.py`,
-`tests/test_theme_palettes.py`). On failure the command raises and exits
+`tests/widgets/test_theme_palettes.py`). On failure the command raises and exits
 non-zero without rolling back — inspect `git status` / `git log` and recover
 manually (a two-commit + tag rollback is intentionally not automated).
 

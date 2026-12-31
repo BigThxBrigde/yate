@@ -1,6 +1,6 @@
 """LSP hover docs integration tests (plan h, run via pilot, no real server).
 
-The fake LSP client below is injected the way ``tests/test_app_lsp.py``
+The fake LSP client below is injected the way ``tests/lsp/test_app_lsp.py``
 injects its UI fake: ``register_server`` + ``set_client_factory``.  The
 client serves canned ``textDocument/hover`` payloads whose shape is set
 per test (docs / ``None`` / ``{}`` / whitespace / ``[]`` / raise / hang).

@@ -16,8 +16,8 @@ Two wiring notes frozen by the unchanged test suite:
 
 * the names the tests patch on this package namespace
   (``load_language_from_grammar`` / ``drop_ts_language``, string targets
-  in ``tests/test_extension_bridges.py`` and ``patch.object`` targets in
-  ``tests/test_ts_backend.py``) are re-exported here from
+  in ``tests/services/test_extension_bridges.py`` and ``patch.object`` targets in
+  ``tests/syntax/test_ts_backend.py``) are re-exported here from
   :mod:`yate.editor_syntax.ts_backend`, while their in-package caller
   (:class:`~yate.services.extensions.bridges.syntax_lsp.SyntaxExtensionBridge`)
   resolves them through a late-bound ``from
@@ -27,7 +27,7 @@ Two wiring notes frozen by the unchanged test suite:
   tracing.get_logger(__name__)`` (child logger names
   ``yate.services.extensions.bridges.<module>``): no test depends on the
   old single-module logger name -- the only caplog window targeting the
-  bridges domain (``tests/test_extension_bridges.py``) filters on the
+  bridges domain (``tests/services/test_extension_bridges.py``) filters on the
   ``"yate"`` root logger with ``propagate`` re-enabled, so child records
   arrive regardless of their exact logger name.
 """

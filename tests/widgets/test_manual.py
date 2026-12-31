@@ -152,7 +152,7 @@ def test_dismiss_within_debounce_window_leaves_no_pending_timer(
                 )
 
                 # Arm the debounce far beyond this test's lifetime (the same
-                # determinism trick as tests/test_app_render.py): with 0.12s a
+                # determinism trick as tests/widgets/test_app_render.py): with 0.12s a
                 # loaded runner can spend longer than that between the escape
                 # key and on_unmount, so the timer legitimately fires while the
                 # screen is still mounted and the silent-callback assertion

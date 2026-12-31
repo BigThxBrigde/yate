@@ -183,7 +183,7 @@ def run_version_tests(repo: Path) -> int:
             sys.executable,
             "-m",
             "pytest",
-            "tests/test_theme_palettes.py",
+            "tests/widgets/test_theme_palettes.py",
             "-q",
             "-k",
             "version",

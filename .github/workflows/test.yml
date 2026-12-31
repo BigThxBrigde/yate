@@ -93,7 +93,7 @@ jobs:
         # TERM is for the Textual pilot headless tests on Linux; Windows ignores it.
         # --cov uses the [tool.coverage.*] config in pyproject; the fail-under
         # threshold is NOT repeated here -- it has a single source of truth in
-        # [tool.coverage.report] (asserted by tests/test_gate_config.py), so a
+        # [tool.coverage.report] (asserted by tests/tools/test_gate_config.py), so a
         # bare --cov is exactly the CI gate locally and remotely.
         # -n auto: the pilot tests are wall-clock bound on Textual's per-key
         # sleep, so worker processes scale the suite near-linearly (measured
@@ -105,7 +105,7 @@ jobs:
         # render that parent as two widgets per sibling and
         # `Pilot._wait_for_screen` (30s) timed out with ~12k armed
         # callbacks on the py3.13 leg.  The nested tmp_path fixture in
-        # tests/test_file_manager.py caps the parent listing; balanced
+        # tests/widgets/test_file_manager.py caps the parent listing; balanced
         # chunks keep the worker temp roots small for every other test.
         env:
           TERM: xterm-256color

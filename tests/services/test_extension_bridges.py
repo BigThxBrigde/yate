@@ -1,7 +1,7 @@
 """Unit tests for ``yate.services.extensions.bridges`` (the four api.* bridges).
 
 Covers the Lsp / Highlight / Sprite bridges directly (the Syntax bridge's
-happy path lives in ``tests/test_ts_backend.py``; only its
+happy path lives in ``tests/syntax/test_ts_backend.py``; only its
 unresolvable-grammar rejection is pinned here).  The language and sprite
 registries are process globals, so autouse fixtures restore them around
 every test.

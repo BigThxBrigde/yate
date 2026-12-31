@@ -324,7 +324,7 @@ def reset_theme_state() -> Iterator[None]:
     delegates to :func:`_theme_state_reset`.
 
     The theme *registry* (``THEMES``) is intentionally left untouched:
-    ``tests/test_cli.py`` registers a custom theme at module import time and
+    ``tests/services/test_cli.py`` registers a custom theme at module import time and
     later tests assert its presence.
     """
     yield from _theme_state_reset()

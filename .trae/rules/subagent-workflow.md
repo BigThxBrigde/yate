@@ -39,7 +39,7 @@ scene: subagent_workflow
 
 ## 五、防意外中断与禁止反复重启
 
-> 依据：`cov-round2` 三个成员 spawn 成功、探活消息 `read: true`，但零回信、零产出，整批静默失效（`tests/test_fonts.py` 零 diff、`test_completion_popup.py` 未生成）。以下规则用于消除该失败模式。
+> 依据：`cov-round2` 三个成员 spawn 成功、探活消息 `read: true`，但零回信、零产出，整批静默失效（`tests/services/test_fonts.py` 零 diff、`test_completion_popup.py` 未生成）。以下规则用于消除该失败模式。
 
 1. **spawn 配置必须显式指定，不得吃默认值**：
    - 需要写文件 / 执行命令的成员，显式给 `acceptEdits`（确需时 `bypassPermissions`）。默认权限模式下，成员的写盘/命令动作会卡在无人应答的审批上，表现为"已读不回、零产出"——这是子代理意外中断的头号原因。

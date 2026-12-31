@@ -6,7 +6,7 @@ classification and the ``hunk_replacement`` triples that must align with
 ``TextBuffer.replace_range``.  No fixtures needed -- every case calls the
 engine directly.
 
-Run with:  python -m pytest tests/test_editor_core_diff.py -q
+Run with:  python -m pytest tests/core/test_editor_core_diff.py -q
 """
 
 from __future__ import annotations

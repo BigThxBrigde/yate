@@ -1,11 +1,11 @@
 """Editor-level wiring tests for the file-watch flow (plan-d section 6).
 
-The App-level lifecycle cases follow the tests/test_git_flows.py
+The App-level lifecycle cases follow the tests/flows/test_git_flows.py
 ``asyncio.run`` precedent (``YateApp(...).run_test``): the poll timer is
 armed on mount and dropped on unmount, and no case sleeps -- the
 ``set_interval`` tick (``file_watch_interval`` seconds) never fires inside
 a test's lifetime, and the poll/triage behavior itself is pinned by
-tests/test_file_watch_flows.py.  The ``:set`` applier / ``:reload``
+tests/flows/test_file_watch_flows.py.  The ``:set`` applier / ``:reload``
 command cases follow the test_session_commands.py / test_set_options.py
 stub-editor shape (a stub editor plus the real command registry; the flow
 side is the real :class:`~yate.flows.file_watch_flows.FileWatchFlows`

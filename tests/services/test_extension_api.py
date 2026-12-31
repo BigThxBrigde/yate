@@ -1,6 +1,6 @@
 """Unit tests for ``yate.services.extensions.api`` (the ExtensionAPI surface).
 
-Covers the gap ``tests/test_extensions.py`` does not: the ``bind_key``
+Covers the gap ``tests/services/test_extensions.py`` does not: the ``bind_key``
 decorator form and its ``both`` / ``normal`` / positional-keymap variants,
 the ``command`` decorator versus ``register_command``, the default
 descriptions, the narrow accessors, and the A13 rollback-scope edge cases
@@ -44,7 +44,7 @@ class _LogCapture(logging.Handler):
 
     The ``yate`` root logger never propagates (``propagate = False``, see
     ``yate/logs.py``), so pytest's caplog cannot see child-logger records;
-    attach this instead (the same pattern ``tests/test_extensions.py`` uses).
+    attach this instead (the same pattern ``tests/services/test_extensions.py`` uses).
     """
 
     def __init__(self) -> None:

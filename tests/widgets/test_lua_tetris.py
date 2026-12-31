@@ -8,7 +8,7 @@ deterministic: the piece source is pinned through ``tetris.set_piece_source``
 instead of the random Bag-7 generator.
 
 The ``:game`` command itself lives in ``games.lua`` and is covered by
-``tests/test_lua_engine.py``.
+``tests/services/test_lua_engine.py``.
 
 Marked ``@requires_lupa``: the whole module skips without the optional
 ``yate[lua]`` extra.

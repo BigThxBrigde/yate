@@ -4,7 +4,7 @@
 Drives the ``:cd`` registration in :mod:`yate.commands` against a real
 :class:`~yate.flows.document_flows.DocumentFlows` wired with recording
 stand-ins (no Textual app is started), mirroring the headless pattern of
-``tests/test_set_options.py``.  Covered: the root switch with tree
+``tests/app/test_set_options.py``.  Covered: the root switch with tree
 refresh, drive-root acceptance, the non-directory / missing-path
 warnings, the bare ``:cd`` report and the directory + drive completer.
 """

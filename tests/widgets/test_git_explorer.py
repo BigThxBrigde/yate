@@ -3,7 +3,7 @@
 The tree takes an injected ``status_of`` callable and colors file rows by
 their kind and directory rows by the aggregated child kind (heaviest wins,
 so deleted files surface on the parent directory row).  Tests build a real
-``ExplorerTree`` over a tmp ``Workspace`` (the ``tests/test_explorer.py``
+``ExplorerTree`` over a tmp ``Workspace`` (the ``tests/widgets/test_explorer.py``
 fixture precedent) and read the name span of the rebuilt node labels.
 """
 

@@ -170,7 +170,7 @@ async def _vim_registers_text_objects(tmp: Path) -> ScenarioResult:
         # j then "ap: the linewise paste lands *below* the cursor row, and
         # TextBuffer.paste leaves the cursor on the *last pasted row*
         # (yate/editor_core/buffer.py paste(), pinned by
-        # tests/test_editor_core.py) rather than on the row after the block.
+        # tests/core/test_editor_core.py) rather than on the row after the block.
         await pilot.press("j")
         await pilot.pause()
         checks.append(Check("moved_down", (1, 0), buffer.cursor))

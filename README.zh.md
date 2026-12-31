@@ -497,7 +497,7 @@ python -m tools.release 0.3.0 --no-push # 全部做完但不推送
 ```
 
 目标版本号必须严格大于当前 `__version__`，且两个版本文件
-（`yate/__init__.py`、`tests/test_theme_palettes.py`）不能有未提交改动。
+（`yate/__init__.py`、`tests/widgets/test_theme_palettes.py`）不能有未提交改动。
 中途失败会抛错并以非零码退出，不自动回滚——请查看 `git status` /
 `git log` 手工恢复（跨两个 commit + tag 的自动回滚故意不做）。
 

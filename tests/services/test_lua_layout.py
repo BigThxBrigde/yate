@@ -3,7 +3,7 @@
 Every sizing helper must work in display columns -- one per UTF-8 codepoint --
 because the games draw multi-byte glyphs (blocks, box drawing, icons) and a
 single byte-length mistake shifts a whole border.  These tests pin the
-contract at the unit level; ``tests/test_lua_games_visual.py`` re-checks it
+contract at the unit level; ``tests/services/test_lua_games_visual.py`` re-checks it
 against every rendered frame.
 """
 

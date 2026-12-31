@@ -12,8 +12,8 @@ Patch-surface note: ``SyntaxExtensionBridge`` resolves
 ``load_language_from_grammar`` / ``drop_ts_language`` through a
 late-bound ``from yate.services.extensions.bridges import ...`` lookup at
 call time, because the test suite patches those names on the package
-namespace (``tests/test_extension_bridges.py`` string targets,
-``tests/test_ts_backend.py`` ``patch.object`` targets).  The registered
+namespace (``tests/services/test_extension_bridges.py`` string targets,
+``tests/syntax/test_ts_backend.py`` ``patch.object`` targets).  The registered
 seam is the same one the ``yate/services/yxp/`` facade uses.
 """
 

@@ -2,7 +2,7 @@
 
 Tests construct a fresh, unmounted ``StatusBar`` over the concrete
 collaborators of a running ``YateApp`` status bar (the pattern
-``tests/test_git_statusbar.py`` uses) and assert on ``bar.render()`` text.
+``tests/widgets/test_git_statusbar.py`` uses) and assert on ``bar.render()`` text.
 """
 
 from __future__ import annotations

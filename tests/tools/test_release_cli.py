@@ -1,6 +1,6 @@
 """Regression tests for the release rollback exception coverage (review M4).
 
-``tests/test_release_tool.py`` owns the general release CLI coverage; this
+``tests/tools/test_release_tool.py`` owns the general release CLI coverage; this
 module pins the M4 fix plus the 2026-11-28 pr-review MAJORs: a mid-run
 failure that is *not* a ``RuntimeError`` (``OSError`` from the changelog
 write, or ``Ctrl+C`` / ``KeyboardInterrupt``) must trigger the same rollback
@@ -9,7 +9,7 @@ and a failing undo step must not skip the remaining rollback steps.
 """
 
 # _CHANGELOG_FILES and _stub-style collaborators are module-private but are
-# the pipeline contract under test (same convention tests/test_release_tool.py
+# the pipeline contract under test (same convention tests/tools/test_release_tool.py
 # uses).
 # pyright: reportPrivateUsage=false
 

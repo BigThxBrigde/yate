@@ -1,6 +1,6 @@
 """Unit tests for yate.editor_lsp.parsing: wire format -> buffer coordinates.
 
-``_parse_diagnostics`` already has coverage in tests/test_diagnostics.py;
+``_parse_diagnostics`` already has coverage in tests/app/test_diagnostics.py;
 this module covers the rest of the module's ``__all__`` surface: the UTF-16
 round trips, completion payload unwrapping, range normalization and
 completion item parsing.  The shared *doc* fixture is a three-line document
@@ -9,7 +9,7 @@ are exercised against real buffer lines.
 """
 
 # _-prefixed names are the module's __all__ surface (wave-a private-registry
-# precedent, same as tests/test_diagnostics.py).
+# precedent, same as tests/app/test_diagnostics.py).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

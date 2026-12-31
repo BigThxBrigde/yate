@@ -3,7 +3,7 @@
 Covers :mod:`yate.editor_lsp.navigation` pure parsers, the
 ``canonical_uri`` mapping in :mod:`yate.editor_lsp.protocol` and the thin
 request wrappers on :class:`yate.editor_lsp.manager.LspManager`, using the
-same ``_FakeClient`` / ``_Harness`` pattern as ``tests/test_lsp_hover.py``.
+same ``_FakeClient`` / ``_Harness`` pattern as ``tests/lsp/test_lsp_hover.py``.
 """
 
 # pyright: reportPrivateUsage=false

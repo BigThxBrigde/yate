@@ -368,7 +368,7 @@ def populate(registry: ActionRegistry, editor: Editor) -> None:
     Editing actions work on :attr:`ActionContext.buffer`; session-level
     actions call *editor* (the running editor).  The single registry entry
     stays here while the table itself is split into per-domain registrars,
-    so no function body owns the whole surface (review P2-6).
+    so no function body owns the whole surface.
     """
     _register_editing(registry)
     _register_navigation(registry, editor)

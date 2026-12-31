@@ -7,14 +7,14 @@ machine-readable report :func:`_write_json` produces, and the three exit codes
 of :func:`main`: ``0`` all green, ``2`` for "the filters matched nothing" and
 "there is no baseline to compare against".
 
-Not covered: the rendering of the report (that is ``tests/test_smoke_tool.py``)
+Not covered: the rendering of the report (that is ``tests/tools/test_smoke_tool.py``)
 and the scenario bodies themselves -- only one cheap shipped scenario is
 actually executed, to prove the ``exit 0`` path end to end.
 """
 
 # _worse / _write_json are module-private but part of the exit-code and report
 # contract under test, so the private-usage rule is relaxed file-wide (the same
-# convention tests/test_app_textual.py and 15 other modules use).
+# convention tests/widgets/test_app_textual.py and 15 other modules use).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

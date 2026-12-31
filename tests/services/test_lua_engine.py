@@ -9,7 +9,7 @@ glyph helper.
 """
 
 # _compile_chunk is the module's private compilation seam (pinned directly
-# by the chunkname tests below, same precedent as tests/test_data_store.py).
+# by the chunkname tests below, same precedent as tests/services/test_data_store.py).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

@@ -1,13 +1,13 @@
 """Regression tests for the ``zip_dist`` swap/rollback failure handling (m14).
 
-``tests/test_pack_zip.py`` owns the general archive coverage; this module
+``tests/tools/test_pack_zip.py`` owns the general archive coverage; this module
 pins review finding m14 only: a failed rollback must not silently delete the
 backup of the previous archive, and best-effort cleanup failures must be
 reported on stderr instead of passing silently.
 """
 
 # zip_dist's swap internals are exercised through the same monkeypatch
-# seams tests/test_pack_zip.py already uses (module-private but contractual).
+# seams tests/tools/test_pack_zip.py already uses (module-private but contractual).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

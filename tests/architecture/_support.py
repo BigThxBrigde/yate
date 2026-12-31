@@ -348,7 +348,7 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor_syntax/langdefs.py": 841,
     "editor_lsp/manager.py": 1007,
     "editor.py": 1030,
-    "commands.py": 973,
+    "commands.py": 983,
 }
 
 
@@ -360,7 +360,7 @@ SIZE_EXEMPT_BUDGETS: dict[str, int] = {
     "editor_syntax/langdefs.py": 891,
     "editor_lsp/manager.py": 1057,
     "editor.py": 1030,
-    "commands.py": 1023,
+    "commands.py": 1033,
 }
 
 
@@ -1196,7 +1196,7 @@ def print_hosts(path: Path) -> list[tuple[int, str]]:
 
 _INTERNAL_ID_RE: re.Pattern[str] = re.compile(
     r"\bI[KL][A-Z0-9]{4,}\b|\bwave[- ][a-z]\b|\bplan-[a-z]\b"
-    r"|\barch-audit\b|\barch-review\b|\bbig-module-split\b"
+    r"|\barch-audit\b|\barch-review\b|\bbig-module-split\b|\breview P\d+\b"
 )
 
 

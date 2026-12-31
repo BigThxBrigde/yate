@@ -2,7 +2,7 @@
 
 ``pyproject.toml`` lists the 26 tree-sitter requirements twice -- once in the
 ``dev`` group and once in the ``ts`` group -- because a bare ``.[dev]`` install
-must pass the pyright strict gate (the stubs ``tests/test_ts_backend.py`` and
+must pass the pyright strict gate (the stubs ``tests/syntax/test_ts_backend.py`` and
 ``yate/editor_syntax/ts_backend/`` need come from the same packages).  The only
 sync mechanism is the ``# keep in sync`` comment; when the ts group is upgraded
 and dev is forgotten, the strict type check silently drifts from the runtime

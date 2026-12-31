@@ -20,7 +20,7 @@ Two wiring notes frozen by the unchanged test suite
 (big-module-split-2 yxp plan-a correction, 2026-11-04):
 
 * every submodule creates its logger with the explicit frozen name
-  ``"yate.services.yxp"`` (not ``__name__``) -- ``tests/test_yxp.py``
+  ``"yate.services.yxp"`` (not ``__name__``) -- ``tests/services/test_yxp.py``
   asserts caplog records on that logger name;
 * the names the tests patch on this facade namespace or call directly
   (``write_record``, ``read_package``, ``default_extensions_dir``,

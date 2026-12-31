@@ -4,7 +4,7 @@ The bar pulls its git chip payload from an injected ``git_segment``
 callable (the same pull-model precedent as ``recording_label``).  Tests
 construct a fresh, unmounted ``StatusBar`` over the concrete collaborators
 of a running ``YateApp`` status bar (the pattern
-``tests/test_macro_statusbar.py`` uses); the rendered content is read
+``tests/widgets/test_macro_statusbar.py`` uses); the rendered content is read
 through ``bar.render()`` (a Textual :class:`~textual.content.Content`,
 whose spans carry rich styles), so the dirty dot's color is asserted as a
 hex string.

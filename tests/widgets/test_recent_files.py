@@ -120,7 +120,7 @@ def test_replace_all_dedupes_keeping_first_position(tmp_path: Path) -> None:
 
 
 # ------------------------------------------------------- palette integration
-# (wave-2 plan-c: pilot-driven, mirroring tests/test_palette.py conventions)
+# (wave-2 plan-c: pilot-driven, mirroring tests/widgets/test_palette.py conventions)
 
 
 class _Host(App[None]):

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import ast
+from pathlib import Path
+
 import pytest
 
 import tests.architecture._support as support
@@ -11,6 +12,7 @@ from tests.architecture._support import (
     YATE,
     assert_shared_key_bindings,
 )
+
 
 def test_hover_key_is_shared_and_identical() -> None:
     """The hover key is named once (keymaps/keys.py) in both keymaps (AC2)."""
@@ -23,6 +25,7 @@ def test_hover_key_is_shared_and_identical() -> None:
         runtime=(("vsc", HOVER_DOC_KEY, "show_hover_docs"),
                  ("vim", HOVER_DOC_KEY, "show_hover_docs")),
     )
+
 
 def test_lsp_navigation_keys_are_shared_and_identical() -> None:
     """LSP navigation keys are named once (keymaps/keys.py) in both keymaps."""
@@ -53,6 +56,7 @@ def test_lsp_navigation_keys_are_shared_and_identical() -> None:
         ),
     )
 
+
 def test_quickfix_keys_are_shared_and_identical() -> None:
     """Quickfix keys are named once (keymaps/keys.py) in both keymaps."""
     from yate.keymaps.keys import (
@@ -72,6 +76,7 @@ def test_quickfix_keys_are_shared_and_identical() -> None:
             ("vim", QUICKFIX_PANEL_KEY, "quickfix_open"),
         ),
     )
+
 
 def test_macro_keys_are_shared_and_identical() -> None:
     """The three macro keys come from shared L0 constants in both keymaps (AC3)."""
@@ -93,6 +98,7 @@ def test_macro_keys_are_shared_and_identical() -> None:
         ),
     )
 
+
 def test_soft_wrap_key_is_shared_and_identical() -> None:
     """The soft-wrap key is named once (keymaps/keys.py) in both keymaps."""
     from yate.keymaps.keys import SOFT_WRAP_KEY
@@ -104,6 +110,7 @@ def test_soft_wrap_key_is_shared_and_identical() -> None:
         runtime=(("vsc", SOFT_WRAP_KEY, "toggle_soft_wrap"),
                  ("vim", SOFT_WRAP_KEY, "toggle_soft_wrap")),
     )
+
 
 def test_jumplist_keys_are_shared_and_identical() -> None:
     """The jump-list / marks keys come from shared L0 constants (AC4)."""
@@ -135,6 +142,7 @@ def test_jumplist_keys_are_shared_and_identical() -> None:
         keys_owned=shared,
     )
 
+
 def test_toggle_comment_keys_are_shared_and_identical() -> None:
     """Ctrl+/ and ctrl+shift+/ each have one L0 source in both keymaps."""
     from yate.keymaps.keys import TOGGLE_COMMENT_KEY, TOGGLE_KEYMAP_KEY
@@ -151,6 +159,7 @@ def test_toggle_comment_keys_are_shared_and_identical() -> None:
         ),
         keys_owned=shared,
     )
+
 
 def test_keyguard_helper_discriminates_one_sided_drift(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -219,6 +228,7 @@ def test_keyguard_helper_discriminates_one_sided_drift(
     stub("vim", refs_const=True, literal=False, action="foo_action")
     check()
 
+
 def test_macro_take_pending_count_is_defined_on_both_keymaps_and_vsc_is_one() -> None:
     """``take_pending_count`` lives on the base and vim keymaps, not vsc.
 
@@ -248,6 +258,7 @@ def test_macro_take_pending_count_is_defined_on_both_keymaps_and_vsc_is_one() ->
     assert Keymap().take_pending_count() == 1
     assert VscKeymap().take_pending_count() == 1
     assert isinstance(VimKeymap().take_pending_count(), int)
+
 
 def test_option_definitions_have_single_source() -> None:
     """Legal ranges and candidate sets are declared only in OPTION_SPECS.

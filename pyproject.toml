@@ -19,7 +19,7 @@ yate = "yate.cli:main"
 
 [project.optional-dependencies]
 # dev includes the ts group: the pyright zero-diagnostics merge gate (strict,
-# whole repo) needs tree-sitter stubs for tests/test_ts_backend.py and
+# whole repo) needs tree-sitter stubs for tests/syntax/test_ts_backend.py and
 # yate/editor_syntax/ts_backend/, so a bare `.[dev]` install must type check.
 dev = [
     "pyright>=1.1.400",
@@ -124,7 +124,7 @@ venvPath = "."
 venv = ".venv"
 # pack/_common.py is ordinary Python and belongs under the same strict gate as
 # the rest.  The two .spec files are exec'd as scripts but pyright only analyses
-# .py, so they are covered by tests/test_pack_spec.py's AST guards instead.
+# .py, so they are covered by tests/tools/test_pack_spec.py's AST guards instead.
 include = ["yate", "tools", "tests", "pack"]
 exclude = ["**/__pycache__"]
 
@@ -138,10 +138,10 @@ filterwarnings = ["error::RuntimeWarning"]
 # Coverage is opt-in (``pytest --cov``) and stays OUT of addopts: a partial run
 # must not pay for instrumentation.  The gate threshold itself is
 # ``[tool.coverage.report] fail_under`` (single source of truth, asserted by
-# tests/test_gate_config.py), so a bare ``--cov`` reproduces the CI gate.
+# tests/tools/test_gate_config.py), so a bare ``--cov`` reproduces the CI gate.
 # Reproduce the CI gate locally:
 #   python -m pytest tests --cov=yate --cov-branch --cov-report=term-missing
-#   python -m pytest tests/test_config.py --cov=yate --cov-fail-under=0   # partial run
+#   python -m pytest tests/core/test_config.py --cov=yate --cov-fail-under=0   # partial run
 
 [tool.coverage.run]
 source = ["yate"]
@@ -161,7 +161,7 @@ omit = ["yate/__main__.py"]
 skip_empty = true
 # The gate threshold lives HERE (not only on the CI command lines) so a local
 # ``pytest tests --cov`` reproduces CI exactly and the value itself is
-# regression-tested by tests/test_gate_config.py.  coverage.py applies
+# regression-tested by tests/tools/test_gate_config.py.  coverage.py applies
 # fail_under to *every* ``--cov`` run, so a partial run must opt out with
 # ``--cov-fail-under=0`` -- which is why ``--cov`` itself stays opt-in and is
 # NOT in addopts (adding it there would tax every keystroke-speed test loop).

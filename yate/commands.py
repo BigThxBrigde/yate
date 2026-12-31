@@ -40,7 +40,7 @@ log = tracing.get_logger(__name__)
 
 #: ``:set`` lookup index: every accepted spelling -> its spec (A8 -- the
 #: option knowledge lives in :data:`yate.config.SET_OPTION_SPECS` only).
-#: Public so the guards in ``tests/test_set_options.py`` can pin the
+#: Public so the guards in ``tests/app/test_set_options.py`` can pin the
 #: table <-> apply contract without private access.
 SET_OPTION_INDEX: dict[str, SetOption] = {
     spelling: spec
@@ -407,6 +407,7 @@ def _register_file_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("q!", _qbang, "quit, discarding changes")
     reg("wq", _wq, "save and quit")
 
+
 def _register_pane_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register pane split / close commands."""
     reg = registry.register
@@ -440,6 +441,7 @@ def _register_pane_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("close", _close,
         "close the active pane (no-op on the last one; use :q to quit)")
     reg("cl", _close, "alias for :close")
+
 
 def _register_buffer_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register open / buffer / workspace commands."""
@@ -533,6 +535,7 @@ def _register_buffer_commands(registry: CommandRegistry, editor: Editor) -> None
     reg("trust", _trust,
         "trust the current workspace and load its ./extensions now")
 
+
 def _register_session_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register named-session persistence commands."""
     reg = registry.register
@@ -581,6 +584,7 @@ def _register_session_commands(registry: CommandRegistry, editor: Editor) -> Non
     reg("listsession", _listsession, "list saved sessions")
     reg("delsession", _delsession, "delete a saved session")
     reg("recent", _recent, "quick open over recently used files")
+
 
 def _register_option_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register :set / :theme / :filetype commands."""
@@ -661,6 +665,7 @@ def _register_option_commands(registry: CommandRegistry, editor: Editor) -> None
     reg("colorscheme", _theme, "alias for :theme",
         arg_completer=_make_theme_completer(editor))
 
+
 def _register_keymap_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register keymap switching and help commands."""
     reg = registry.register
@@ -704,6 +709,7 @@ def _register_keymap_commands(registry: CommandRegistry, editor: Editor) -> None
     reg("changelog", _changelog,
         "open the changelog (:changelog zh|en, default en)")
 
+
 def _register_ui_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register explorer / terminal / diagnostics / quickfix commands."""
     reg = registry.register
@@ -745,6 +751,7 @@ def _register_ui_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("cprev", _cprev, "go to the previous quickfix entry")
     reg("font", _font, "install the bundled Nerd Font")
 
+
 def _register_diff_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register diff and hex-view commands."""
     reg = registry.register
@@ -780,6 +787,7 @@ def _register_diff_commands(registry: CommandRegistry, editor: Editor) -> None:
         editor.overlays.toggle_hex_view()
 
     reg("hex", _hex, "toggle hex view for the current file")
+
 
 def _register_extension_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register .yxp extension-package commands."""
@@ -827,6 +835,7 @@ def _register_extension_commands(registry: CommandRegistry, editor: Editor) -> N
     reg("list-extensions", _list_extensions,
         "show the installed extension packages")
 
+
 def _register_keybinding_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register the key-conflict report command."""
     reg = registry.register
@@ -837,6 +846,7 @@ def _register_keybinding_commands(registry: CommandRegistry, editor: Editor) -> 
         editor.overlays.show_output("key conflicts", editor.whichkey.conflicts_report())
 
     reg("check-keys", _check_keys, "report key binding conflicts")
+
 
 def _register_macro_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register macro record / play commands."""
@@ -917,6 +927,7 @@ def _register_macro_commands(registry: CommandRegistry, editor: Editor) -> None:
     reg("macro-replay-last", _macro_replay_last, "repeat the last replay [count]",
         arg_completer=_complete_register)
 
+
 def _register_mark_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register mark and jump-list commands."""
     reg = registry.register
@@ -955,8 +966,7 @@ def register_commands(registry: CommandRegistry, editor: Editor) -> None:
     """Register the built-in ex commands on *registry*.
 
     The single registry entry stays here while the table itself is split into
-    per-domain registrars, so no function body owns the whole surface
-    (review P2-6).
+    per-domain registrars, so no function body owns the whole surface.
     """
     _register_file_commands(registry, editor)
     _register_pane_commands(registry, editor)

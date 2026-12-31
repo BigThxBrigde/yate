@@ -175,7 +175,7 @@ $env:PYTHONDONTWRITEBYTECODE='1'
 .venv\Scripts\python.exe -m pytest tests -q -n auto
 ```
 
-If a smoke check proves durable behavior, add it to `tests/test_app_textual.py`
+If a smoke check proves durable behavior, add it to `tests/widgets/test_app_textual.py`
 following that file's own pattern: a sync `def test_...` whose body drives an
 inner `async def scenario()` via `asyncio.run(...)` (the repo has no
 `IsolatedAsyncioTestCase`).

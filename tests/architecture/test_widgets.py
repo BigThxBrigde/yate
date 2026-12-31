@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 import ast
 import asyncio
 import logging
-import pytest
 import re
+from pathlib import Path
+
+import pytest
 
 from tests.architecture._support import (
     R9_SHELL_COMPOSERS,
@@ -30,6 +31,7 @@ from tests.architecture._support import (
     yate_files,
     yate_imports,
 )
+
 
 def test_collaborators_keep_widget_coupling_frozen() -> None:
     """Every module outside the widget package freezes its coupling (R11).
@@ -76,6 +78,7 @@ def test_collaborators_keep_widget_coupling_frozen() -> None:
         for module in yate_imports(path):
             assert not imports_upward(module), (path, module)
 
+
 def test_ui_frozen_files_carry_repayment_paths() -> None:
     """Every frozen UI-coupling key carries a repayment path (R11, M3).
 
@@ -90,6 +93,7 @@ def test_ui_frozen_files_carry_repayment_paths() -> None:
         assert path.isascii(), key
         assert path.strip() == path and path.strip(), key
 
+
 def test_log_calls_use_lazy_percent_formatting() -> None:
     """``log.*`` calls never format the message with an f-string: a lazy
     ``%`` placeholder keeps argument evaluation off while the trace level
@@ -97,6 +101,7 @@ def test_log_calls_use_lazy_percent_formatting() -> None:
     for path in yate_files():
         lines = fstring_log_calls(path)
         assert lines == [], (path, lines)
+
 
 def test_logging_never_touches_devtools_channel() -> None:
     """``self.log`` / ``self.app.log`` is Textual's devtools channel: yate
@@ -106,6 +111,7 @@ def test_logging_never_touches_devtools_channel() -> None:
     for path in yate_files():
         accesses = devtools_log_accesses(path)
         assert accesses == [], (path, accesses)
+
 
 def test_ui_free_layers_do_not_import_textual_app() -> None:
     """``textual.app`` (the shell and the devtools logger's home) stays out
@@ -121,6 +127,7 @@ def test_ui_free_layers_do_not_import_textual_app() -> None:
     for path in targets:
         assert path.exists(), f"stale UI-free guard target: {path}"
         assert "textual.app" not in module_imports(path), path
+
 
 def test_devtools_bridge_follows_app_lifecycle() -> None:
     """The R12 ``TextualHandler`` bridge is mounted on the tracing root in
@@ -149,6 +156,7 @@ def test_devtools_bridge_follows_app_lifecycle() -> None:
         # A crash between mount and unmount must not poison other tests.
         for handler in [h for h in root.handlers if isinstance(h, TextualHandler)]:
             root.removeHandler(handler)
+
 
 def test_devtools_bridge_forwards_only_while_tracing_enabled(
     monkeypatch: pytest.MonkeyPatch,
@@ -194,6 +202,7 @@ def test_devtools_bridge_forwards_only_while_tracing_enabled(
         for handler in [h for h in root.handlers if isinstance(h, TextualHandler)]:
             root.removeHandler(handler)
 
+
 def test_no_class_level_scrollbar_renderer_patch() -> None:
     """Slim scrollbars are injected per widget, never patched globally.
 
@@ -209,6 +218,7 @@ def test_no_class_level_scrollbar_renderer_patch() -> None:
             f"{path}: class-level ScrollBar.renderer patch is banned; "
             "use editor_components.scrollbars.apply_slim_scrollbars(widget)"
         )
+
 
 def test_editor_does_not_paint_widget_styles() -> None:
     """T2 governance (review_ui_refine_20260927): widgets own their theme.
@@ -228,6 +238,7 @@ def test_editor_does_not_paint_widget_styles() -> None:
         assert banned not in source, (
             f"editor.py must not contain {banned!r}: widgets paint themselves"
         )
+
 
 def test_r9_widget_ids_and_tcss_are_in_sync() -> None:
     """Shell CSS ids are attached by the shell composers; tcss ids resolve.
@@ -258,6 +269,7 @@ def test_r9_widget_ids_and_tcss_are_in_sync() -> None:
             continue
         orphan = tcss_ids(css.name) - defined
         assert not orphan, f"{css.name} references ids no widget attaches: {sorted(orphan)}"
+
 
 def test_key_dispatch_stops_after_handling() -> None:
     """``EditorView.on_key`` stops the event so keys dispatch once (R10).
@@ -292,6 +304,7 @@ def test_key_dispatch_stops_after_handling() -> None:
         ):
             called.add(node.func.attr)
     assert {"stop", "prevent_default"} <= called, f"on_key must stop + prevent_default, found {sorted(called)}"
+
 
 def test_scrollable_widgets_apply_theme_scrollbar_pair() -> None:
     """Scrollable widgets wire the slim renderer and the theme palette (R15).

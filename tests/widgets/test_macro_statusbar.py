@@ -3,7 +3,7 @@
 The bar pulls its indicator text from an injected ``recording_label``
 callable.  Tests construct a fresh, unmounted ``StatusBar`` over the
 concrete collaborators of a running ``YateApp`` status bar (the same
-pattern ``tests/test_ui_contributions.py`` uses), so no host protocol or
+pattern ``tests/services/test_ui_contributions.py`` uses), so no host protocol or
 L3 wiring is involved.  Rendered text is read as ``str(bar.render())``.
 """
 

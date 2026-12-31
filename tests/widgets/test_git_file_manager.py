@@ -4,7 +4,7 @@ Covers the pure model mapping (:func:`git_row_style`, the ``git_style``
 parameter of :func:`build_row_text`) and the screen's ``_rebuild_rows``
 wiring through an injected ``git_kind`` callback.  Rows are asserted from
 the built rich :class:`~rich.text.Text` spans (the
-``tests/test_file_manager_model.py`` precedent for the pure layer).
+``tests/widgets/test_file_manager_model.py`` precedent for the pure layer).
 """
 
 # tests legitimately poke at screen internals:

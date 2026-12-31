@@ -18,7 +18,7 @@ anything at all:
 
 Not covered: the scenario bodies themselves (they are the smoke suite, run by
 ``python -m tools.smoke_test``), the SVG extraction patterns and the reporter
-(``tests/test_smoke_tool.py``).
+(``tests/tools/test_smoke_tool.py``).
 
 The parallel runner (``--jobs``) is covered both ways: the payload rewrite that
 lets a worker hand a result back, and one real two-scenario shard run against
@@ -27,7 +27,7 @@ the registry.
 
 # _make_picklable is module-private but is the contract that keeps a worker's
 # result faithful, so the private-usage rule is relaxed file-wide (the same
-# convention tests/test_smoke_cli.py uses).
+# convention tests/tools/test_smoke_cli.py uses).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

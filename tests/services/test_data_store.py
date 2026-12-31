@@ -6,7 +6,7 @@ at a per-test temporary directory, so every write here lands in a throwaway
 """
 
 # _has_drive_prefix is the module's private portable-drive seam (pinned
-# directly by one test below, same precedent as tests/test_diagnostics.py).
+# directly by one test below, same precedent as tests/app/test_diagnostics.py).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

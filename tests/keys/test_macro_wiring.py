@@ -4,7 +4,7 @@ Covers the ``Editor.macro_flows`` contract, the factory-injected bound
 methods, the status-bar recording-label callback, the rule-text and
 guard-set synchronisation, and the R5 / R9 regressions.  Editors are built
 through the project's existing ``YateApp(target=...)`` construction, the
-same shape ``tests/test_macro_statusbar.py`` uses.
+same shape ``tests/widgets/test_macro_statusbar.py`` uses.
 """
 
 from __future__ import annotations

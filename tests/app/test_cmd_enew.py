@@ -4,7 +4,7 @@
 Drives the ``:enew`` registration in :mod:`yate.commands` against a
 headless editor stub (a real :class:`~yate.registries.CommandRegistry`
 wired with recording stand-ins, no Textual app is started), mirroring
-the headless pattern of ``tests/test_cmd_cd.py``.  Covered: bare
+the headless pattern of ``tests/app/test_cmd_cd.py``.  Covered: bare
 ``:enew`` and whitespace-only arguments still create exactly one
 unnamed buffer; a plain or quoted filename argument warns with the
 exact usage message and creates no buffer; the registration

@@ -32,6 +32,7 @@ from tests.architecture._support import (
     yate_files,
 )
 
+
 def test_rule_size_exemption_carries_no_line_count_table() -> None:
     """Section 3.7 of the rule keeps no line-count table (M5 anti-regression).
 
@@ -45,6 +46,7 @@ def test_rule_size_exemption_carries_no_line_count_table() -> None:
     end = text.index("8. **新增 L3 流程模块接入清单", start)
     assert not re.findall(r"\|\s*`[^`]+\.py`\s*\|\s*\d+\s*\|", text[start:end])
 
+
 def test_layer_ranks_keys_appear_in_rule_text() -> None:
     """Every ``LAYER_RANKS`` key is named in the rule text (arch-review P1-2).
 
@@ -57,6 +59,7 @@ def test_layer_ranks_keys_appear_in_rule_text() -> None:
     text = RULES.read_text(encoding="utf-8")
     missing = [key for key, _ in LAYER_RANKS if key not in text]
     assert missing == [], f"layer-rank keys absent from architecture-boundaries.md: {missing}"
+
 
 def test_readme_structure_matches_the_tree() -> None:
     """The README project-layout block mirrors the real ``yate/`` tree (P1-2).
@@ -93,6 +96,7 @@ def test_readme_structure_matches_the_tree() -> None:
     violations = readme_layout_violations(synthetic, "## Project layout")
     assert any("ghost_module.py" in item for item in violations), violations
 
+
 def test_rule_docs_cite_symbols_not_line_numbers() -> None:
     """Rule documents use ``path.py::Symbol`` references, not ``path.py:NN``.
 
@@ -113,6 +117,7 @@ def test_rule_docs_cite_symbols_not_line_numbers() -> None:
                         f"{path.relative_to(PROJECT).as_posix()}:{lineno}"
                     )
     assert not offenders, offenders
+
 
 def test_rule_guard_table_covers_collected_cases() -> None:
     """The rule-text guard table and the live tests stay in lockstep (P1-1).
@@ -139,6 +144,7 @@ def test_rule_guard_table_covers_collected_cases() -> None:
     assert table_ids == list(range(1, len(table_ids) + 1)), (
         "guard-table numbering must be gap-free from 1"
     )
+
 
 def test_comments_and_docstrings_stay_ascii() -> None:
     """Code comments and docstrings stay English (misc-rules section 4).
@@ -191,6 +197,7 @@ def test_comments_and_docstrings_stay_ascii() -> None:
 
     assert not offenders, offenders
 
+
 def test_no_new_internal_process_ids_in_comments() -> None:
     """Comments explain behaviour, not the private process that made them.
 
@@ -214,6 +221,34 @@ def test_no_new_internal_process_ids_in_comments() -> None:
     assert not grown, grown
     stale = sorted(set(INTERNAL_ID_BUDGET) - set(actual))
     assert not stale, f"cleaned files keep dead budget entries: {stale}"
+
+#: A relative test-file reference embedded in a tool string literal.
+_TEST_PATH_RE: re.Pattern[str] = re.compile(
+    r"\btests/[A-Za-z0-9_/]+test_[A-Za-z0-9_]+\.py\b"
+)
+
+
+def test_tool_test_path_literals_exist() -> None:
+    """Every ``tests/...`` literal in tool code names a file on disk.
+
+    The release version gate shells out to a specific test file; the package
+    reorganisation moved it under ``tests/widgets/`` and nothing caught the
+    stale literal because the release tests monkeypatched the runner.  Tool
+    test paths are executed in release and CI flows, so each literal must
+    resolve (comments and docstrings are not scanned: only real string
+    constants that can reach a subprocess).
+    """
+    stale: list[str] = []
+    for path in sorted((PROJECT / "tools").rglob("*.py")):
+        for node in ast.walk(parsed_tree(path)):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                for match in _TEST_PATH_RE.findall(node.value):
+                    if not (PROJECT / match).is_file():
+                        stale.append(
+                            f"{path.relative_to(PROJECT).as_posix()}: {match}"
+                        )
+    assert not stale, stale
+
 
 def test_no_debug_prints_in_library_modules() -> None:
     """``print()`` is banned outside the modules whose job is CLI output.
@@ -241,6 +276,7 @@ def test_no_debug_prints_in_library_modules() -> None:
         f"log = tracing.get_logger(__name__), or register the host in "
         f"PRINT_EXEMPT_SITES: {offenders}"
     )
+
 
 def test_no_machine_local_home_paths_in_sources() -> None:
     """Source files carry no absolute path into the author's home directory.

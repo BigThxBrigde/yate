@@ -1,6 +1,6 @@
 """Regression tests for the wiki publisher's "nothing to commit" probe (m18).
 
-``tests/test_pack_wiki.py`` owns the general wiki coverage; this module pins
+``tests/tools/test_pack_wiki.py`` owns the general wiki coverage; this module pins
 review finding m18 only: a clean worktree is detected via
 ``git status --porcelain`` (locale independent), never by matching the
 English commit-output text.

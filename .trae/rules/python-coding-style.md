@@ -361,7 +361,7 @@ entries = list(raw)  # type: ignore[arg-type]
 - 运行前确保 `pytest tests/ -q -n auto` 全部通过（并行跑法见 `misc-rules.md` §二；
   时序敏感用例用 `-n 1` 复核）
 - 禁止依赖真实睡眠时长做断言：防抖/轮询类用例把窗口常量 `monkeypatch` 到远大于
-  测试生命期（先例 `tests/test_app_render.py`），或用 `wait_until` 轮询谓词——
+  测试生命期（先例 `tests/widgets/test_app_render.py`），或用 `wait_until` 轮询谓词——
   并行负载下"睡够就行"的假设会 flake
 
 ---

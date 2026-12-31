@@ -20,7 +20,7 @@ __all__ = ["SCENARIOS"]
 class _FakePty:
     """In-memory PTY substitute so no real shell is ever spawned.
 
-    Mirrors the test-suite fake in ``tests/test_app_textual.py``: the
+    Mirrors the test-suite fake in ``tests/widgets/test_app_textual.py``: the
     constructor signature is what :meth:`TerminalView.start` calls through
     ``view_factory``, and the ``sent`` buffer records every byte the view
     writes, so the scenario can prove a swallowed key never reached the

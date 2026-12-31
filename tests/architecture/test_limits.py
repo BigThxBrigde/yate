@@ -24,6 +24,7 @@ from tests.architecture._support import (
     size_exemption_violations,
 )
 
+
 def test_source_files_within_size_threshold() -> None:
     """``yate/`` + ``tools/`` sources stay within the A11 size threshold.
 
@@ -40,6 +41,7 @@ def test_source_files_within_size_threshold() -> None:
     violations = size_exemption_violations()
     assert not violations, violations
 
+
 def test_size_exemption_line_counts_match_source() -> None:
     """``SIZE_EXEMPT_LINE_COUNTS`` is the single source of measured counts.
 
@@ -53,6 +55,7 @@ def test_size_exemption_line_counts_match_source() -> None:
     for key, count in SIZE_EXEMPT_LINE_COUNTS.items():
         path = YATE / key
         assert len(path.read_text(encoding="utf-8").splitlines()) == count, key
+
 
 def test_size_exemption_growth_within_budget() -> None:
     """Exempt files stay within their authorized size budget (M4 / P2-5).
@@ -89,6 +92,7 @@ def test_size_exemption_growth_within_budget() -> None:
             stacklevel=1,
         )
 
+
 def test_functions_within_size_budget() -> None:
     """Functions stay within the function-level budget or are registered.
 
@@ -117,6 +121,7 @@ def test_functions_within_size_budget() -> None:
         assert len(reason) >= 20, key
         assert reason.isascii(), key
 
+
 def test_editor_size_exemption_is_registered() -> None:
     """The exemption list is registered in BOTH the rule and the guard set.
 
@@ -135,6 +140,7 @@ def test_editor_size_exemption_is_registered() -> None:
     listed = set(re.findall(r"`([a-z_./]+\.py)`", text[start:end]))
     assert listed == set(SIZE_EXEMPT_FILES)
 
+
 def test_any_annotations_are_registered() -> None:
     """Every annotation-position ``Any`` in ``yate/`` lands in ``ANY_REGISTRY``.
 
@@ -147,6 +153,7 @@ def test_any_annotations_are_registered() -> None:
     hits = all_any_annotation_keys()
     assert hits <= set(ANY_REGISTRY), sorted(hits - set(ANY_REGISTRY))
 
+
 def test_any_registry_has_no_dead_entries() -> None:
     """Every ``ANY_REGISTRY`` entry still matches a live annotation position.
 
@@ -156,6 +163,7 @@ def test_any_registry_has_no_dead_entries() -> None:
     """
     dead = set(ANY_REGISTRY) - all_any_annotation_keys()
     assert dead == set(), sorted(dead)
+
 
 def test_type_ignores_are_registered() -> None:
     """Every ``# type: ignore`` in ``yate/`` lands in ``TYPE_IGNORE_REGISTRY``.
@@ -168,6 +176,7 @@ def test_type_ignores_are_registered() -> None:
     registered = {tuple(key.split("#", 1)) for key in TYPE_IGNORE_REGISTRY}
     assert hits <= registered, sorted(hits - registered)
 
+
 def test_type_ignore_registry_has_no_dead_entries() -> None:
     """Every ``TYPE_IGNORE_REGISTRY`` entry still matches a live suppression.
 
@@ -177,6 +186,7 @@ def test_type_ignore_registry_has_no_dead_entries() -> None:
     registered = {tuple(key.split("#", 1)) for key in TYPE_IGNORE_REGISTRY}
     dead = registered - type_ignore_sites()
     assert dead == set(), sorted(dead)
+
 
 def test_ts_and_dev_grammar_groups_match() -> None:
     """``dev`` and ``ts`` extras declare the identical tree-sitter set (E5).

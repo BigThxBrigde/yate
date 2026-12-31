@@ -1,7 +1,7 @@
 """Quickfix action / command registration and key dispatch guards (plan b).
 
 Pure dispatch tests: no Textual app, no editor widgets.  The dispatch stub
-follows the ``tests/test_toggle_comment.py`` pattern, except the raw-key
+follows the ``tests/keys/test_toggle_comment.py`` pattern, except the raw-key
 handler routes through the keymap under test (the real ``_handle_raw_key``
 does) so the pre-dispatch navigation branch is exercised, and an
 unconsumed raw key is recorded as ``raw:`` for the guard assertions.

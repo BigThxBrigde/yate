@@ -172,7 +172,7 @@ flowchart TD
   `log = tracing.get_logger(__name__)`（含无 App 上下文的驱动线程 / worker / 回调）。
   登记例外：子包化模块可显式冻结门面级 logger 名（如 `services/yxp/` 三子模块均用
   `tracing.get_logger("yate.services.yxp")`，保持子包化前后日志命名空间不变；须经
-  结构守卫 `tests/test_yxp_subpackage.py` 锁定，不得作为新建模块的默认写法）。
+  结构守卫 `tests/services/test_yxp_subpackage.py` 锁定，不得作为新建模块的默认写法）。
   **禁止**为访问 Textual devtools 日志（`app.log` / widget `self.log`）而
   `import textual.app` 或为 `app` 属性补类型注解，业务代码不得直连 devtools 通道。
   devtools 可视化由 L4 `YateApp` 统一桥接：`textual.logging.TextualHandler` 经
@@ -441,7 +441,7 @@ flowchart TD
 | 54 | `test_rule_size_exemption_carries_no_line_count_table` | §三.7 行数表防回潮（M5 红线自动化：豁免名单区段不得出现「反引号 `.py` 路径 + 纯数字」的表格计数行，行数只活在 `SIZE_EXEMPT_LINE_COUNTS`） |
 | 55 | `test_flow_constructors_within_param_budget` | M1 构造参数预算（AST 扫 `yate/flows/*.py` 全部 `*Flows`/`LspSync` 的 `__init__`，除 self 参数 ≤ 14；越线须先按主题打包 frozen `*Ui` 记录或拆分注入面） |
 | 56 | `test_assembly_order_matches_steps` | M1/m8 组装顺序即数据（AST 比对 `compose_editor` 体内调用序与 `ASSEMBLY_STEPS` 逐项一致并钉工厂身份，`name` 标签唯一） |
-| 57 | `test_worker_spawns_go_through_the_gated_spawn` | worker 生命周期不变式（arch-review P0-1；**2026-12-22 偿还完成**：widget 级 spawn 收敛到 `editor_components/worker_spawn.py` 的 `gated_widget_spawn`，六组件构造注入 `make_spawn`、gate 为 Editor 绑定的 `ed.is_shutting_down`，生命周期测试见 `tests/test_worker_spawn_gate.py`。AST 逐文件计数 `.run_worker(` 调用须与 `WORKER_SPAWN_LEGACY_SITES`（4 键：app.py / commands.py / editor.py app 级走闸门 + worker_spawn.py 唯一 widget 级闸门路径，含 unwired 回落）双向一致；新 widget 级调用一律禁止，须注入 `make_spawn`，登记只减不增） |
+| 57 | `test_worker_spawns_go_through_the_gated_spawn` | worker 生命周期不变式（arch-review P0-1；**2026-12-22 偿还完成**：widget 级 spawn 收敛到 `editor_components/worker_spawn.py` 的 `gated_widget_spawn`，六组件构造注入 `make_spawn`、gate 为 Editor 绑定的 `ed.is_shutting_down`，生命周期测试见 `tests/architecture/test_worker_spawn_gate.py`。AST 逐文件计数 `.run_worker(` 调用须与 `WORKER_SPAWN_LEGACY_SITES`（4 键：app.py / commands.py / editor.py app 级走闸门 + worker_spawn.py 唯一 widget 级闸门路径，含 unwired 回落）双向一致；新 widget 级调用一律禁止，须注入 `make_spawn`，登记只减不增） |
 | 58 | `test_r9_widget_ids_and_tcss_are_in_sync` | R9 id ↔ CSS 同步（arch-review P0-2：`app.tcss` 的 `#id` 选择器 ⊆ `editor.py` / `editor_compose.py` / `app.py` 传入的 id；其余组件 `.tcss` 的 `#id` 须在 `yate/` 某处有 `id="..."` 定义点，双向防漂移） |
 | 59 | `test_key_dispatch_stops_after_handling` | R10 单次派发（arch-review P0-2：AST 取 `EditorView.on_key` 方法体，断言 `event.stop()` 与 `event.prevent_default()` 双调用在位，未消费键不得冒泡二次派发） |
 | 60 | `test_type_ignores_are_registered` | P1-5 抑制登记（AST/tokenize 扫 `yate/**` 全部 `# type: ignore[...]`，`(路径#错误码)` 二元组须落 `TYPE_IGNORE_REGISTRY`，未登记即红） |
@@ -455,6 +455,7 @@ flowchart TD
 | 68 | `test_size_exemption_growth_within_budget` | P2-5 体量预算可执行化（`SIZE_EXEMPT_BUDGETS` 授权上限，超限即红；`editor.py` 恒等冻结；非豁免 >720 行以 warning 输出观察清单，不判红） |
 | 69 | `test_no_new_internal_process_ids_in_comments` | P2-9 注释防过程编号（`yate/` + `tools/` 注释/docstring 不得新增评审/审计/波次/issue 标记；`INTERNAL_ID_BUDGET` 只减不增、清零须删键） |
 | 70 | `test_functions_within_size_budget` | P2-6 函数级体量预算（模块级函数/方法 >120 行须拆分或登记 `FUNC_EXEMPT` 并附拆分结论；键双向镜像，拆分/缩写后须删登记） |
+| 71 | `test_tool_test_path_literals_exist` | P2-7 工具内测试路径存在性（`tools/**/*.py` 字符串字面量中的 `tests/...test_*.py` 必须在盘上存在；防重排后发布门禁指向已迁文件） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 

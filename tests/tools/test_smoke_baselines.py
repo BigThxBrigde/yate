@@ -8,7 +8,7 @@ trip through a temp directory, and every line shape ``diff_baseline`` can emit
 
 Not covered: the shipped ``tools/smoke_test/smoke_baselines/*.json`` contents
 (those are data, verified by the release gate's ``compare`` run) and the CLI
-plumbing around snapshot/compare, which lives in ``tests/test_smoke_cli.py``.
+plumbing around snapshot/compare, which lives in ``tests/tools/test_smoke_cli.py``.
 """
 
 from __future__ import annotations

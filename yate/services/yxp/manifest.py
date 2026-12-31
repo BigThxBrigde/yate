@@ -45,7 +45,7 @@ from yate.services.user_setup import default_base_dir
 
 #: Trace logger ("yate.services.yxp"); silent unless yate_trace is on.
 #: The name is frozen (not ``__name__``) so the unchanged caplog
-#: assertions in tests/test_yxp.py keep matching after the split.
+#: assertions in tests/services/test_yxp.py keep matching after the split.
 log = tracing.get_logger("yate.services.yxp")
 
 #: Reserved archive member holding the package manifest (JSON).

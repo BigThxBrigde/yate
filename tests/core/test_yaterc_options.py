@@ -10,7 +10,7 @@ home.
 """
 
 # _-prefixed names are the module's __all__ surface (wave-a private-registry
-# precedent, same as tests/test_diagnostics.py).
+# precedent, same as tests/app/test_diagnostics.py).
 # pyright: reportPrivateUsage=false
 
 from __future__ import annotations

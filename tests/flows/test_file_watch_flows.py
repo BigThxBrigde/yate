@@ -3,7 +3,7 @@
 Every case runs against a real :class:`~yate.session.EditorSession` holding
 real :class:`~yate.editor_core.Document` objects over tmp_path files and a
 spawn recorder that captures worker coroutines without running them (the
-tests/test_git_flows.py shape), so no Textual app is mounted in the unit
+tests/flows/test_git_flows.py shape), so no Textual app is mounted in the unit
 cases.  Guard cases assert on the spawn log; decision cases drive the
 captured coroutine with ``asyncio.run`` (test_git_flows.py precedent) so
 the stat sweep and the triage fan-out run for real.  No case sleeps: the

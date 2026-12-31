@@ -2,7 +2,7 @@
 
 The view takes an injected ``git_marks`` callable (pull model, called only
 when the diagnostic mark cell is blank).  Tests drive a real ``EditorView``
-through ``YateApp`` (the ``tests/test_app_render.py`` precedent) and inject
+through ``YateApp`` (the ``tests/widgets/test_app_render.py`` precedent) and inject
 the marks onto the view instance; segments are asserted from the returned
 :class:`~textual.strip.Strip` (the mark is the 4th gutter segment).
 """

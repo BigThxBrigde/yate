@@ -1,7 +1,7 @@
 """Core types, coverage tracking and the scenario runner.
 
 The smoke harness drives :class:`~yate.app.YateApp` under Textual's
-``pilot.run_test()`` exactly like ``tests/test_app_textual.py``; it never
+``pilot.run_test()`` exactly like ``tests/widgets/test_app_textual.py``; it never
 touches a real terminal.  This module holds everything that is *not*
 rendering (see :mod:`tools.smoke_test.report`) and *not* baseline storage
 (see :mod:`tools.smoke_test.baselines`):

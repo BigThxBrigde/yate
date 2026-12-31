@@ -390,18 +390,28 @@ def render_status_section(report: CorpusReport) -> str:
     return "\n".join(lines)
 
 
+def _status_section_text(text: str) -> str:
+    """Return overview.md's section 1, stopping at the following rule."""
+    start = text.index(STATUS_SECTION_HEADING)
+    end = text.find("\n---", start)
+    return text[start:] if end < 0 else text[start:end]
+
+
 def replace_status_section(text: str, report: CorpusReport) -> str:
     """Replace overview.md's section 1 with the freshly rendered block."""
     start = text.index(STATUS_SECTION_HEADING)
-    end = text.index("\n---", start)
+    end = text.find("\n---", start)
+    if end < 0:
+        return text[:start] + render_status_section(report)
     return text[:start] + render_status_section(report) + "\n" + text[end + 1 :]
 
 
 def status_section_counts(text: str) -> dict[str, int]:
-    """Parse the generated count bullets out of an overview.md text."""
+    """Parse the generated count bullets out of overview.md section 1."""
+    section = _status_section_text(text)
     values: dict[str, int] = {}
     for key, pattern in _STATUS_COUNT_PATTERNS:
-        match = pattern.search(text)
+        match = pattern.search(section)
         if match is not None:
             values[key] = int(match.group(1))
     return values
@@ -498,7 +508,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.write:
         text = overview_path.read_text(encoding="utf-8")
         overview_path.write_text(
-            replace_status_section(text, report), encoding="utf-8"
+            replace_status_section(text, report), encoding="utf-8", newline="\n"
         )
         print(f"rewrote {DOCUMENTS_DIR.as_posix()}/overview.md section 1")
         return 0
