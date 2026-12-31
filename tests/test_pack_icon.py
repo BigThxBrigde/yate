@@ -62,9 +62,22 @@ def _install_fake_pillow(monkeypatch: pytest.MonkeyPatch, fail: bool = False) ->
 @pytest.fixture
 def source(tmp_path: Path) -> Path:
     """A stub source image; the fake Pillow never parses its bytes."""
-    path = tmp_path / "yate.jpg"
-    path.write_bytes(b"not-a-real-jpeg")
+    path = tmp_path / "yate.png"
+    path.write_bytes(b"not-a-real-png")
     return path
+
+
+def test_default_source_exists() -> None:
+    """The documented regeneration path points at a shipped asset.
+
+    ``python -m tools.pack icon`` is the only documented way to rebuild the
+    committed ``pack/yate.ico``; its default input kept pointing at the
+    pre-2026-12 ``.jpg`` logo after the asset moved to ``.png`` (arch-review
+    P1-1), so the icon pipeline's regeneration ability was broken while the
+    committed ``.ico`` kept builds green.  The default must resolve to a real
+    file so that rot fails here instead of at the first rebuild.
+    """
+    assert icon.DEFAULT_SOURCE.is_file(), icon.DEFAULT_SOURCE
 
 
 def test_build_icon_writes_the_target_through_a_temporary_file(

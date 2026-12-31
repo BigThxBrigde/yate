@@ -392,13 +392,13 @@ resolve.
 
 ### Executable icon
 
-The Windows executable carries the yate logo (`yate/yate.jpg`) as its icon.
+The Windows executable carries the yate logo (`yate/yate.png`) as its icon.
 PyInstaller only accepts a real icon file, so the logo is converted into the
 committed `pack/yate.ico` (one file holding every size from 16 to 256 px)
 that both specs reference. Regenerate it after changing the logo:
 
 ```powershell
-python -m tools.pack icon                      # yate/yate.jpg -> pack/yate.ico
+python -m tools.pack icon                      # yate/yate.png -> pack/yate.ico
 python -m tools.pack icon --source logo.png    # or from any other image
 python -m tools.pack icon --size 256 --size 64 # custom sizes (repeatable)
 ```

@@ -1,8 +1,8 @@
 """Build the Windows executable icon from the yate logo.
 
 PyInstaller's ``EXE(icon=...)`` accepts a ``.ico`` on Windows (or ``.icns``
-on macOS) -- the JPEG logo cannot be handed to it directly, so
-``yate/yate.jpg`` is converted into the multi-resolution ``pack/yate.ico``
+on macOS) -- the PNG logo cannot be handed to it directly, so
+``yate/yate.png`` is converted into the multi-resolution ``pack/yate.ico``
 that both specs (``pack/yate.spec``, ``pack/yate-onefile.spec``) reference.
 
 The conversion needs Pillow, which is only ever required on the machine
@@ -29,7 +29,7 @@ _IMAGE_MODULE: str = "PIL.Image"
 
 
 #: Logo shipped with the package -- the single source for the icon.
-DEFAULT_SOURCE: Path = repo_root() / "yate" / "yate.jpg"
+DEFAULT_SOURCE: Path = repo_root() / "yate" / "yate.png"
 #: Icon consumed by the PyInstaller specs.
 DEFAULT_TARGET: Path = repo_root() / "pack" / "yate.ico"
 

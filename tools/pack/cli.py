@@ -2,7 +2,7 @@
 
 Commands::
 
-    python -m tools.pack icon                  # yate/yate.jpg -> pack/yate.ico
+    python -m tools.pack icon                  # yate/yate.png -> pack/yate.ico
     python -m tools.pack icon --source logo.png --target out.ico
     python -m tools.pack icon --size 256 --size 64
     python -m tools.pack rosters               # product bitmaps -> roster.svg
@@ -48,7 +48,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     icon_cmd = subparsers.add_parser(
         "icon",
-        help="build pack/yate.ico from the yate logo (yate/yate.jpg)",
+        help="build pack/yate.ico from the yate logo (yate/yate.png)",
         description="Convert the yate logo into the multi-resolution Windows "
                     "icon referenced by pack/yate.spec and "
                     "pack/yate-onefile.spec.",

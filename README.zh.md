@@ -396,12 +396,12 @@ numpy 后端）拖了进来，而 yate 唯一用到 Pillow 的地方，是用
 
 ### 可执行程序图标
 
-Windows 可执行程序使用 yate 的 logo（`yate/yate.jpg`）作为图标。PyInstaller
+Windows 可执行程序使用 yate 的 logo（`yate/yate.png`）作为图标。PyInstaller
 只接受真正的图标文件，因此 logo 会被转换成已入库的 `pack/yate.ico`（单文件内含
 16–256 px 各档尺寸），两个 spec 都引用它。更换 logo 后重新生成：
 
 ```powershell
-python -m tools.pack icon                      # yate/yate.jpg -> pack/yate.ico
+python -m tools.pack icon                      # yate/yate.png -> pack/yate.ico
 python -m tools.pack icon --source logo.png    # 也可指定其它图片
 python -m tools.pack icon --size 256 --size 64 # 自定义尺寸（可重复）
 ```
