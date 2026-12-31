@@ -114,6 +114,7 @@ import logging
 import re
 import sys
 import tokenize
+import warnings
 from pathlib import Path
 
 import pytest
@@ -575,6 +576,29 @@ SIZE_EXEMPT_LINE_COUNTS: dict[str, int] = {
     "editor.py": 1030,
     "commands.py": 909,
 }
+
+#: Authorized ceiling for every exempt file (audit M4, executable since the
+#: 2026-12-31 review): an exempt file may shrink freely, but growth beyond
+#: its budget fails.  Budgets start at the measured count + 50 lines --
+#: except ``editor.py``, frozen exactly at its post-slimming count (M1.3:
+#: any growth must split, never renew the exemption).  Raising a budget
+#: requires a split assessment in the same change; the rule text carries no
+#: numbers (single source: this map, checked by the size-budget guard).
+SIZE_EXEMPT_BUDGETS: dict[str, int] = {
+    "keymaps/vim.py": 1821,
+    "editor_components/file_manager/screen.py": 1112,
+    "editor_components/view.py": 1039,
+    "editor_core/buffer.py": 1641,
+    "editor_syntax/langdefs.py": 891,
+    "editor_lsp/manager.py": 1057,
+    "editor.py": 1030,
+    "commands.py": 959,
+}
+
+#: Observation line for non-exempt sources: the guard warns above this so a
+#: file approaching the 800-line threshold is visible without turning the
+#: threshold into a compliance target (review P2-5).
+NEAR_THRESHOLD_LINES: int = 720
 
 #: Code points a code comment or docstring must not carry (misc-rules
 #: section 4: every comment and in-code doc is English).  The ranges are
@@ -1234,6 +1258,42 @@ def test_size_exemption_line_counts_match_source() -> None:
     for key, count in SIZE_EXEMPT_LINE_COUNTS.items():
         path = YATE / key
         assert len(path.read_text(encoding="utf-8").splitlines()) == count, key
+
+
+def test_size_exemption_growth_within_budget() -> None:
+    """Exempt files stay within their authorized size budget (M4 / P2-5).
+
+    The 800-line rule was a compliance target in practice: the exemption map
+    could be raised in the same commit that grew the file, and the rule text
+    said the >50-line budget was review-enforced with no guard.  Each exempt
+    file now carries an authorized ceiling here; shrinking is always fine,
+    growth past the ceiling fails.  ``editor.py`` is pinned to its current
+    count (M1.3 hard freeze).  Non-exempt files above the observation line
+    are reported as a warning -- a complexity signal, not a red build.
+    """
+    assert set(SIZE_EXEMPT_BUDGETS) == set(SIZE_EXEMPT_FILES)
+    over: list[str] = []
+    for key, budget in SIZE_EXEMPT_BUDGETS.items():
+        count = len((YATE / key).read_text(encoding="utf-8").splitlines())
+        if count > budget:
+            over.append(f"{key}: {count} > {budget}")
+    assert not over, over
+
+    near: list[str] = []
+    for path in _source_files():
+        base = YATE if YATE in path.parents else PROJECT
+        key = path.relative_to(base).as_posix()
+        if key in SIZE_EXEMPT_FILES:
+            continue
+        count = len(path.read_text(encoding="utf-8").splitlines())
+        if count > NEAR_THRESHOLD_LINES:
+            near.append(f"{key}: {count}")
+    if near:
+        warnings.warn(
+            "non-exempt sources above the observation line "
+            f"({NEAR_THRESHOLD_LINES}): {', '.join(sorted(near))}",
+            stacklevel=1,
+        )
 
 
 def test_rule_size_exemption_carries_no_line_count_table() -> None:

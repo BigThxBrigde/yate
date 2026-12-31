@@ -280,11 +280,16 @@ flowchart TD
    - 行数唯一事实源：实测行数只登记在 `tests/test_architecture.py` 的
      `SIZE_EXEMPT_LINE_COUNTS`（守卫 `test_size_exemption_line_counts_match_source`
      逐项比对 `splitlines()`）；本节不再携带数字，改文件时只回填该表。
-   - 增量预算（2026-12-18，IL3XKW M4）：豁免文件单次修改净增 **>50 行**
-     （`splitlines()` 口径）必须先附拆分评估结论（拆缝在哪、为何本次不拆），
-     否则不得续豁免；评审环节执法，不设自动守卫。
-   - `editor.py` 硬约束（IL3XKW M1.3）：组装瘦身（arch-audit plan-g）完成后
-     其豁免行数冻结为当次实测值；后续 wave 再触发增长须先拆分（新工厂/新子模块），
+   - 增量预算（2026-12-18，IL3XKW M4；2026-12-31 评审 P2-5 改为可执行）：
+     每个豁免文件在 `tests/test_architecture.py` 的 `SIZE_EXEMPT_BUDGETS` 登记
+     授权上限（初始 = 基线实测 + 50 行；`editor.py` 恒等冻结）；实测行数超过
+     上限即红（守卫 `test_size_exemption_growth_within_budget`）。上限只在同批
+     附「拆分评估结论（拆缝在哪、为何本次不拆）」时才得手工上调，评审可见；
+     只缩不涨的改动无需改上限。
+   - 观察信号（P2-5）：非豁免源文件 >720 行时，同一守卫以 warning 打印观察
+     清单（不判红）——800 行是复杂度信号，不是合规目标。
+   - `editor.py` 硬约束（IL3XKW M1.3）：其预算等于组装瘦身后的实测值
+     （`SIZE_EXEMPT_BUDGETS`），任何增长直接判红，须先拆分（新工厂/新子模块），
      不得以续豁免吸收。
    - 观察注记（IL3XKW m9，plan-g 评估登记）：`session.py` 双职责（文档模型属主 +
      窗格树模型属主）**不拆**——拆 `DocSession`/`PaneTree` 触及全部 flows 与
@@ -430,6 +435,7 @@ flowchart TD
 | 65 | `test_editorconfig_parser_is_l0_ui_free` | R4/R12（editorconfig.py 纯 L0 UI-free、零上层依赖） |
 | 66 | `test_readme_structure_matches_the_tree` | P1-2 README 结构段 ↔ 真实树双向比对（列出的 `yate/*.py` / 顶层包必须存在，真实根模块与顶层包必须被列出；双语两份条目集一致；含"幽灵模块"负向演练） |
 | 67 | `test_rule_docs_cite_symbols_not_line_numbers` | P2-12 规范正文禁裸行号锚点（`.trae/rules/*.md` 不得出现 `path.py:NN`，一律改引 `path.py::Symbol`；防"手抄坐标"漂移类回潮） |
+| 68 | `test_size_exemption_growth_within_budget` | P2-5 体量预算可执行化（`SIZE_EXEMPT_BUDGETS` 授权上限，超限即红；`editor.py` 恒等冻结；非豁免 >720 行以 warning 输出观察清单，不判红） |
 
 架构测试失败 = 阻塞合并，不得用豁免注释绕过。
 
