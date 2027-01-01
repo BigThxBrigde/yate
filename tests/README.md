@@ -56,4 +56,4 @@ but enforces layer boundaries; it is a guard suite, not behaviour coverage.)
 - Architecture guards: `architecture/`, backed by
   `docs/architecture/boundaries.md` §六.
 - Dependency-group drift guard (dev vs ts, review item A6):
-  `tools/test_dependency_groups.py`.
+  `tests/tools/test_dependency_groups.py`.
