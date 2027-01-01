@@ -331,7 +331,7 @@ sequenceDiagram
 - **`tools/`**：独立 CLI 工具集——`changelog/`（git + Gitee 生成双语
   changelog）、`docs/`（计划文档总纲计数报告 `tools.docs.index`）、
   `mdlint/`（pymarkdownlnt 包装的 Markdown lint）、`pack/`（打包前生成 +
-  `--dist` zip；含 wiki 发布管线 `pack/wiki/`，收集 `.trae/` 与双语手册
+  `--dist` zip；含 wiki 发布管线 `tools/pack/wiki/`，收集 `.trae/` 与双语手册
   发布到 Gitee/GitHub wiki）、`release/`（一键发布自动化）、
   `screenshots/`（pilot 驱动的 README 截图画廊）、`smoke_test/`（分场景
   端到端冒烟测试，含扩展与自定义主题场景）、`translate/`（Markdown
