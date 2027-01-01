@@ -51,3 +51,24 @@
 - 全部为 Markdown 文字修改，`git revert` / 分支丢弃即可回滚；
 - 唯一易错点：F3c 改写分派顺序表时需对照 `editor.py::handle_key` 现状（591 行起）
   核实分支顺序未变——已核对，顺序未变，仅行号失效。
+
+## 六、执行回填（2026-12-31）
+
+- F1–F3 全部按方案落地；4 笔提交：方案文档 / 状态修正 / tests 路径 /
+  wiki 对齐（另含计数回写一笔，见下）。
+- **偏离一（计划内未预见）**：F3c 核对分派体时发现逻辑已迁
+  `editor_dispatch.py::_handle_key`，且分支顺序相对 wiki 旧表**有变**——
+  新增 hover 收起（不消费）、`toggle_keymap`（`ctrl+/`）、`alt+shift+f`
+  文件管理器三个分支，`ctrl+p` 语义变为 `overlays.open_file_palette`。
+  按实测现状整表重写（14 行、去行号列），mermaid 注记同步。
+- **偏离二（计划内未预见）**：F1 状态修正触发 `tools.docs.index --check`
+  计数漂移（总纲 §一 速览 156/3 → 157/2，总数 +1 来自本任务计划文档自身），
+  以 `--write` 回写并单独提交 `docs(plans): refresh the overview counts...`；
+  回写后 `--check` 绿。
+- 验收实测：`pytest tests/architecture tests/tools/test_docs_index.py -q`
+  EXIT=0（>720 行 warning 为既定观察清单，非失败）；
+  相对链接探针 47 文件 0 失效；反引号路径探针仅余 4 处总纲历史叙事
+  （`tools/probe_keys.py` / `yate/tracing.py` / `yate/interfaces.py` /
+  `yate/crash.py`，均为「已删除/未落地」的故意记载，按非目标保留）；
+  `tools.docs.index --check` 绿。
+- 纯文档变更，按 `misc-rules.md` §三豁免全量门禁；未推送、未合流。
