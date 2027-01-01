@@ -20,7 +20,7 @@ flowchart LR
     subgraph L3["L3 · 调度"]
         ED["editor.py::Editor"]
         ACT["actions.py / commands.py<br/>内置表"]
-        FLOWS["flows/*<br/>(completion/document/window/<br/>prompt/shell/overlay/mouse<br/>+ lsp_sync)"]
+        FLOWS["flows/* —— 20 个流程模块<br/>(completion/document/window/prompt/shell/overlay/<br/>extension/hover/mouse/lsp_sync/lsp_navigation/<br/>file_manager/chunked/macro/navigation/quickfix/<br/>git/file_watch/session/whichkey)"]
     end
     subgraph L2["L2 · 组件 (editor_components/)"]
         EV["EditorView / panes.py<br/>chrome / statusbar / commandline<br/>explorer / palette / modals<br/>diff/screen / diff/pane / manual<br/>terminal / completion / screensaver<br/>highlighting / welcome / scrollbars<br/>theme/(hub+facade) / theme/themes / theme/files / cells<br/>icons"]
@@ -82,9 +82,9 @@ flowchart LR
 
 ### 1.3 Editor 持有关系
 
-`yate/editor.py::Editor` 是 L3 枢纽，持有以下对象（`editor.py:82-328` 的
-`_build_models` / `_build_widgets` / `_build_pane_stack` / `_build_key_ui`
-四个工厂构造装配）：
+`yate/editor.py::Editor` 是 L3 枢纽，持有以下对象。装配由
+`yate/editor_compose.py` 完成：组装顺序即数据（`editor_compose.py::ASSEMBLY_STEPS`，
+守卫钉死），按域拆分的 `_build_*` 工厂一族按表逐步构造并注入协作者：
 
 ```mermaid
 flowchart TB
@@ -108,6 +108,17 @@ flowchart TB
         EXT["extension_flows: ExtensionFlows"]
         MS["mouse_flows: MouseFlows"]
         LS["lsp_sync: LspSync"]
+        FMR["file_manager_flows: FileManagerFlows"]
+        HV["hover: HoverFlows"]
+        LSN["lsp_navigation: LspNavigationFlows"]
+        CHK["chunked_flows: ChunkedFlows"]
+        MAC["macro_flows: MacroFlows"]
+        NAV["navigation_flows: NavigationFlows"]
+        QF["quickfix_flows: QuickFixFlows"]
+        GIT["git_flows: GitFlows"]
+        FW["file_watch_flows: FileWatchFlows"]
+        SESF["session_flows: SessionFlows"]
+        WK["whichkey: WhichKeyFlows"]
     end
     subgraph WIDGETS["UI 组件 (L2 editor_components/)"]
         PB["prompt_bar: PromptBar"]
@@ -134,8 +145,9 @@ flowchart TB
   `register_commands(self.editor.commands, self.editor)` 灌入内置表
   （R7 规则：表模块导入 editor，editor 不得反向导入它们）。
 - **架构守护**：`tests/architecture/` 在测试层强制约束上述分层
-  （R1–R14 + 命名/T1/T2 + 回调别名/绝对导入/文件体量等守卫；用例数随守卫面
-  增长，以 `python -m pytest tests/architecture/ -q` 实测为准。
+  （R1–R15 + 命名/T1/T2 + 回调别名/绝对导入/文件体量等守卫；守卫清单以
+  `docs/architecture/boundaries.md` §六 为准，用例数以
+  `python -m pytest tests/architecture/ -q` 实测为准。
   R14 守护扩展机件只居
   `services/extensions/` 子包、插件只从门面导入）。
 
@@ -158,7 +170,7 @@ flowchart TB
 | `keyproto/` | 键弦模型与 Windows 键输入驱动（L0 叶包，2026-09-28 新增核对） | `chords.py::KeyChord` + VK/修饰位常量、`aliases.py`（弦→Textual 键名 / →C0 字节）、`key_codec.py::event_to_raw` / `textual_key_to_raw`、`frames.py`（Windows Terminal `win32-input-mode` 键帧解码）、`driver_windows.py::YateWindowsDriver` |
 | `editor_sprites/` | 屏保精灵子系统（L0 叶包：纯数据 + 纯渲染，无 Textual/rich/IO，2026-09-28 新增核对） | `characters.py`（27 个角色的帧/调色板注册表，`character_names` / `get_character` / `shuffle_order`）、`render.py::render_rows` / `walk_x`、`chars/`（24 个角色位图模块 + 共享 `_shared.py`） |
 | `services/` | 平台服务 | `extensions/` 子包（扩展系统机件：R14 门面 `__init__` 再导出冻结插件导入路径 + `api.py`（`ExtensionAPI`/`ExtensionContext` 与 A13 回滚作用域）+ `bridges/` 子包（十座 `api.*` 桥 + `StatusSegment`）+ `loader.py`（发现/装载/回滚驱动/teardown）+ `lua/` 子包（lupa Lua 桥））、`events.py`（`EditorEvent` / `EventHub` 扩展事件枢纽，由 Editor 构造注入）、`workspace.py`、`fonts.py`、`user_setup.py`、`trust.py`（工作区信任门控）、`shell.py`、`clipboard.py`（pyperclip 降级安全包装）、`idle_tracker.py::IdleTracker`（屏保空闲打点，无定时器/线程） |
-| `flows/*`（`*_flows.py` + `lsp_sync.py`） | 从 `editor.py` 抽出的流程模块（`yate/flows/` 子包；由 `Editor` 构造，一律不反向导入 UI 层） | `document_flows.py::DocumentFlows`、`window_flows.py::WindowFlows`、`prompt_flows.py::PromptFlows`、`shell_flows.py::ShellFlows`、`extension_flows.py::ExtensionFlows`（扩展加载 + `:trust` 信任确认 + yaterc `language_servers` 注册）、`overlay_flows.py::OverlayFlows`（palette / help / manual / diff 推屏）、`mouse_flows.py::MouseFlows`、`completion_flows.py::CompletionFlows`、`lsp_sync.py::LspSync` |
+| `flows/*`（20 个流程模块，由 `Editor` 构造，一律不反向导入 UI 层） | 从 `editor.py` 抽出的流程模块（`yate/flows/` 子包） | `completion_flows.py::CompletionFlows`（补全）、`document_flows.py::DocumentFlows`、`window_flows.py::WindowFlows`、`prompt_flows.py::PromptFlows`、`shell_flows.py::ShellFlows`、`extension_flows.py::ExtensionFlows`（扩展加载 + `:trust` 信任确认 + yaterc `language_servers` 注册）、`overlay_flows.py::OverlayFlows`（palette / help / manual / diff 推屏）、`mouse_flows.py::MouseFlows`、`lsp_sync.py::LspSync`、`hover_flows.py::HoverFlows`、`lsp_navigation_flows.py::LspNavigationFlows`、`file_manager_flows.py::FileManagerFlows`、`chunked_flows.py::ChunkedFlows`、`macro_flows.py::MacroFlows`、`navigation_flows.py::NavigationFlows`、`quickfix_flows.py::QuickFixFlows`、`git_flows.py::GitFlows`、`file_watch_flows.py::FileWatchFlows`、`session_flows.py::SessionFlows`、`whichkey_flows.py::WhichKeyFlows` |
 | `extensions/`（顶层，区别于 `services/extensions/` 机件子包） | 内置扩展示例 | `python_lsp.py`（内置 Python LSP 扩展）+ 7 个 `*.py.example` 示例（batch / diff / example_ext / fsharp / git / ini / yatesh 语法）+ `lua.example` 与 Lua API 库 `_yate.lua`（`require("yate")`）及 IDE lint 定义 `_yate.d.lua`；C# 等语言高亮属**内置**语法层（`editor_syntax/ts_backend/queries/csharp.scm` 等），不在本目录 |
 | 其他 | `logs.py`（crash/tracing）、`paths.py::load_tcss`（打包资源读取）、`diagnostics.py`、`dist_meta.py`（解析自身 Requires-Dist，供 `--diag` 与 PyInstaller spec 共用）、`resources/`（**`app.tcss` 外壳 CSS**、字体、manual/changelog 文档、主题示例） | |
 
@@ -181,10 +193,11 @@ flowchart TB
 | `screensaver.py::ScreensaverScreen` | 全屏屏保（`ModalScreen`，精灵队列调度与自我消解；不含精灵数据本身） |
 | `scrollbars.py` | 细滚动条按 widget 实例注入（`apply_slim_scrollbars(widget)`） |
 | `theme/__init__.py` | 主题广播枢纽 + 门面再导出（主题数据/校验/Textual 桥在 `theme/themes.py`、字符几何在 `cells.py`、自定义主题文件加载在 `theme/files.py`；历史导入面不变） |
-
-> `keys.py` 已不存在：Textual 键名 → raw 字节翻译于 2026-09-28 核对确认已迁至
-> L0 叶包 `yate/keyproto/key_codec.py`（`event_to_raw` / `textual_key_to_raw`）。
 | `icons.py` | Nerd Font 字形 |
+
+> 注：`editor_components/keys.py` 已不存在——Textual 键名 → raw 字节翻译于
+> 2026-09-28 核对确认已迁至 L0 叶包 `yate/keyproto/key_codec.py`
+> （`event_to_raw` / `textual_key_to_raw`）。
 
 ## 4. 事件流：按键 → 动作 → 命令
 
@@ -200,7 +213,7 @@ sequenceDiagram
 
     W->>A: 未消费的键
     A->>E: event (Key)
-    Note over E: 按序短路检查：<br/>1. 模态框<br/>2. 手动补全 ctrl+space<br/>3. terminal 切换<br/>4. 补全弹窗按键<br/>5. vim ctrl+w 前缀<br/>6. alt+shift+p 命令面板<br/>7. prompt_bar 激活 → return False<br/>8. 全局 chord (alt+shift+s / ctrl+shift+e / ctrl+1 / ctrl+p)<br/>9. explorer_focused → return False
+    Note over E: 按序短路检查：<br/>1. 模态框<br/>2. hover 收起（不消费）<br/>3. 手动补全 ctrl+space<br/>4. terminal 切换<br/>5. 补全弹窗按键<br/>6. vim ctrl+w 前缀<br/>7. alt+shift+p 命令面板<br/>8. prompt_bar 激活 → return False<br/>9. ctrl+/ 键位切换<br/>10. alt+shift+s 屏保 / alt+shift+f 文件管理器<br/>11. 全局 chord (ctrl+shift+e / ctrl+1 / ctrl+p)<br/>12. explorer_focused → return False
     alt 被分支消费
         E-->>A: True (R10: 不再冒泡)
     else 落到键位方案
@@ -218,20 +231,25 @@ sequenceDiagram
     Note over CR: ":命令" 路径不走按键分派：<br/>prompt_bar 提交 → Editor.run_command(text) → CommandRegistry
 ```
 
-`Editor.handle_key`（`editor.py:590-694`）的实际分派顺序与短路点：
+`Editor.handle_key`（薄委托，分派体在 `editor_dispatch.py::_handle_key`；
+本文按约定只引符号、不引行号）的实际分派顺序与短路点：
 
-| # | 行号 | 分支 | 命中时 |
-| --- | --- | --- | --- |
-| 1 | `editor.py:602-603` | 模态框（`has_modal_screen()`） | `return False`，输入归模态屏所有 |
-| 2 | `editor.py:624-628` | 手动补全（`ctrl+space` / `ctrl+@`） | `completion.request(manual=True)` |
-| 3 | `editor.py:629-631` | terminal 切换（`TOGGLE_KEYS`） | `terminal_panel.toggle()` |
-| 4 | `editor.py:638-651` | 补全弹窗（`tab`/`enter`/`up`/`down`/`escape`） | 接受候选 / 上下选择 / 关闭 |
-| 5 | `editor.py:654-655` | vim `ctrl+w` 窗口前缀 | `window_flows.try_window_prefix` |
-| 6 | `editor.py:660-662` | `alt+shift+p` | `overlays.open_command_palette()` |
-| 7 | `editor.py:663-666` | `prompt_bar.active_mode` | **提前 `return False`**：`:command` 输入中不劫键 |
-| 8 | `editor.py:671-684` | 全局 chord（`alt+shift+s` 屏保、`ctrl+shift+e` 侧栏、`ctrl+1`、`ctrl+p`） | 各自执行 action |
-| 9 | `editor.py:685-686` | `explorer_focused()` | `return False`：侧栏自己消费按键 |
-| 10 | `editor.py:687-694` | `event_to_raw()` → `handle_raw_key()` | 进入活动键位方案（见上方序列图） |
+| # | 分支 | 命中时 |
+| --- | --- | --- |
+| 1 | 模态框（`has_modal_screen()`） | `return False`，输入归模态屏所有 |
+| 2 | 悬停卡收起（`hover.dismiss()`） | 不消费，继续分派（R10） |
+| 3 | 手动补全（`ctrl+space` / `ctrl+@`，命令行未激活） | `completion.request(manual=True)` |
+| 4 | terminal 切换（`TOGGLE_KEYS`） | `terminal_panel.toggle()` |
+| 5 | 补全弹窗（`tab`/`enter`/`up`/`down`/`escape`） | 接受候选 / 上下选择 / 关闭 |
+| 6 | vim `ctrl+w` 窗口前缀 | `window_flows.try_window_prefix` |
+| 7 | `alt+shift+p` | `overlays.open_command_palette()` |
+| 8 | `prompt_bar.active_mode` | **提前 `return False`**：`:command` 输入中不劫键 |
+| 9 | 键位方案切换（`ctrl+/` / `ctrl+shift+/`，`_KEYMAP_TOGGLE_NAMES`） | `toggle_keymap` action |
+| 10 | `alt+shift+s` | `toggle_screensaver` action |
+| 11 | `alt+shift+f` | `file_manager` action（文件管理器覆盖层） |
+| 12 | `ctrl+shift+e` / `ctrl+1` / `ctrl+p` | `focus_explorer` / `focus_editor` / `overlays.open_file_palette` |
+| 13 | `explorer_focused()` | `return False`：侧栏自己消费按键 |
+| 14 | `event_to_raw()` → `handle_raw_key()` | 进入活动键位方案（见上方序列图） |
 
 - 两个注册表在 `YateApp.__init__` 中由 `populate` / `register_commands`
   一次性灌入；扩展可通过 `ExtensionAPI` 追加。
@@ -256,9 +274,9 @@ sequenceDiagram
 
 - **LSP**：`LspManager` UI 无关；server 来自 yaterc `language_servers` 声明
   与扩展 `api.lsp.register`；editor 在文档生命周期点挂钩
-  （启动挂钩见 `editor.py:477-478` → `extension_flows.py:49` `load_extensions()`
-  与 `:104` `register_configured_servers()`；headless `--diag` 走
-  `cli.py:379-380`），诊断经 `on_event` 回调驱动
+  （启动挂钩调 `extension_flows.load_extensions()` 与
+  `extension_flows.register_configured_servers()`；headless `--diag` 在
+  `cli.py` 打印诊断报告前走同一对调用），诊断经 `on_event` 回调驱动
   UI 重绘，并经 `EventHub` 发出 `DIAGNOSTICS_UPDATED`。
 - **内置终端**：`pty_proc.py` 起 PTY → `emulator.py` 把字节流驱动成单元格
   网格 → `TerminalPanel` 渲染。
@@ -299,14 +317,23 @@ sequenceDiagram
 
 ## 7. 测试与工具链
 
-- **`tests/`**：pytest，`test_*.py` 按模块一一对应（数量随测试面增长，
-  以 `python -m pytest tests/ --collect-only -q` 实测为准），
-  含 `test_architecture.py`（架构守卫：R1–R14 + 命名/T1/T2 +
-  回调别名/绝对导入/文件体量等约束，用例数以
+- **`tests/`**：pytest，按被测包分组到子目录
+  （`app/` `architecture/` `core/` `flows/` `keys/` `lsp/` `services/`
+  `syntax/` `term/` `tools/` `widgets/`，目录即包级地图、文件名即行为地图，
+  见 `tests/README.md`）。架构守卫套件居 `tests/architecture/`
+  （`_support.py` 登记表 + 按主题拆分的守卫文件：依赖方向 / 文档 / 键位 /
+  体量 / 协议 / 组件六组，条款为 R1–R15 + 命名/T1/T2 + 回调别名 /
+  绝对导入等约束，守卫清单以
+  `docs/architecture/boundaries.md` §六 为准，用例数以
   `python -m pytest tests/architecture/ -q` 实测为准）；
-  另有主题断言（如 `test_theme_palettes.py`）与扩展系统专项
+  另有主题断言（如 `widgets/test_theme_palettes.py`）与扩展系统专项
   （事件枢纽、状态段、Lua 运行时、回滚作用域等）。
 - **`tools/`**：独立 CLI 工具集——`changelog/`（git + Gitee 生成双语
-  changelog）、`pack/`（图标打包）、`release/`、`smoke_test/`（分场景
+  changelog）、`docs/`（计划文档总纲计数报告 `tools.docs.index`）、
+  `mdlint/`（pymarkdownlnt 包装的 Markdown lint）、`pack/`（打包前生成 +
+  `--dist` zip；含 wiki 发布管线 `pack/wiki/`，收集 `.trae/` 与双语手册
+  发布到 Gitee/GitHub wiki）、`release/`（一键发布自动化）、
+  `screenshots/`（pilot 驱动的 README 截图画廊）、`smoke_test/`（分场景
   端到端冒烟测试，含扩展与自定义主题场景）、`translate/`（Markdown
-  文档翻译 CLI）。
+  翻译 CLI）、`yxp/`（`.yxp` 扩展包脚手架/打包/校验）、
+  `lint_lua.py`（内置 Lua 扩展的语法 + 风格检查）。
