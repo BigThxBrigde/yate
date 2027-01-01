@@ -48,9 +48,8 @@
 - [`win-keybinding-protocol-plan.md`](win-keybinding-protocol-plan.md) —— `keyproto/` 已落地 5 模块；`kitty.py`、`negotiate.py`、`--key-protocol`、`tools/probe_keys.py` 未落地
 - [`wt-keybinding-fix-plan.md`](wt-keybinding-fix-plan.md) —— SP1–SP3 已执行；后续路线由 `keybinding-fix-wt-plans/keybinding-fix-wt-steps-plan-g.md` 承接
 
-### ❌ 未实施（3 篇）
+### ❌ 未实施（2 篇）
 
-- [`any-elimination-plan.md`](any-elimination-plan.md) —— 状态块自述「未开始」；索引按机械口径登记，产物完成情况以该文 §7 为准
 - [`dap-support-plan.md`](dap-support-plan.md) —— `yate/editor_dap*` 实测零文件；`extensions/python_dap.py`、`yate/docs/dap.*.md` 不存在；`config.py` 无 `debug_options`
 - [`highlight-comment-flicker-plan.md`](highlight-comment-flicker-plan.md) —— 无专属产物；前置 `typing-flicker-debounce-plan.md` 已实施但本篇未做
 
@@ -229,7 +228,7 @@
 | 157 | [`toggle-comment-plan.md`](toggle-comment-plan.md) | ✅ 已实施（核对 2026-11-20） |
 | 158 | [`which-key-auto-trigger-plan.md`](which-key-auto-trigger-plan.md) | ✅ 已实施（核对 2026-11-20） |
 | 159 | [`full-repo-sweep-review-fixes-plan.md`](full-repo-sweep-review-fixes-plan.md) | ✅ 已实施（门禁回归修复，2026-11-20） |
-| 160 | [`architecture-review-fixes-plan.md`](architecture-review-fixes-plan.md) | ❌ 未实施（2026-12-31 与来源评审 [`2026-12-31-architecture-review.md`](../reviews/2026-12-31-architecture-review.md) 同批落盘；来源评审只登记发现，排期在本计划） |
+| 160 | [`architecture-review-fixes-plan.md`](architecture-review-fixes-plan.md) | ✅ 已实施（核对 2026-12-31：14 提交闭环，收尾记录 [`../reviews/2026-12-31-architecture-review-fixes-closure.md`](../reviews/2026-12-31-architecture-review-fixes-closure.md)；分支 `feature/fix-architecture-review-fixes` 待合入 master） |
 
 ---
 

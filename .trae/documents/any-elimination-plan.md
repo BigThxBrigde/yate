@@ -1,12 +1,14 @@
 # 全仓 `Any` 消除方案（any-elimination-plan）
 
-> **状态**：⏸ 待批准（本文件只做方案，未改动任何代码；工作树仍为 `master` @ `0754764c` 干净态）
+> **状态**：✅ 已实施（核对 2026-12-31；批准后按 §7 波次执行完毕）
 > **取证环境**：Python 3.12 基线，`.venv` 内 textual 8.2.8 / tree-sitter 0.25.x / lupa 2.x
 > **取证基线**：`.venv\Scripts\python.exe -m pyright yate/ tests/ tools/ pack/`
 > 实测 **486 files analyzed / 0 error / 0 warning**
 > **规则来源**：`.trae/rules/python-coding-style.md` §3.3、
-> `.trae/rules/architecture-boundaries.md` §三.3 / §五 / R2 / R4 / R6 / R14
-> **实施状态**：未开始。批准后按 §7 波次执行。
+> `docs/architecture/boundaries.md` §三.3 / §五 / R2 / R4 / R6 / R14
+> **实施状态**：已完成——注解位 `Any` 由 `ANY_REGISTRY` 登记制守卫
+> （`tests/architecture/_support.py`，双向守卫 `test_any_annotations_are_registered` /
+> `test_any_registry_has_no_dead_entries`）。
 > **执行与评审事实记录**：[2026-12-15-any-elimination.md](../reviews/2026-12-15-any-elimination.md)、
 > [2026-12-15-pr-review-any-elimination.md](../reviews/2026-12-15-pr-review-any-elimination.md)
 
